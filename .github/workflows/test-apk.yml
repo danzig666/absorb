@@ -107,23 +107,10 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.apk.outputs.tag }}
-          BRANCH: ${{ github.ref_name }}
         run: |
-          {
-            echo "Test build of \`$BRANCH\` at $(git rev-parse --short HEAD)."
-            echo
-            echo "Installs as **Absorb Dev**, beside the regular app."
-            echo
-            echo "## Changes"
-            BASE=$(git merge-base HEAD "origin/${{ github.event.repository.default_branch }}" || true)
-            if [ -n "$BASE" ]; then
-              git log --format='- %s' "$BASE..HEAD"
-            else
-              git log -1 --format='- %s'
-            fi
-          } > notes.md
+          sed '/^<!--/,/-->$/d' CHANGELOG-DEV.md > notes.md
           gh release create "$TAG" out/*.apk \
             --target "$GITHUB_SHA" \
             --prerelease \
-            --title "Absorb Dev $TAG" \
+            --title "Absorb ${TAG/dev-/Dev }" \
             --notes-file notes.md

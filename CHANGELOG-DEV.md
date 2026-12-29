@@ -1,0 +1,46 @@
+<!-- Everything Absorb Dev adds to upstream Absorb, newest first, always as
+     bullet points. Add a bullet with every change you'd notice in the app;
+     the Test APK workflow uses this file as the release notes. -->
+
+Based on upstream Absorb 1.12.1 (build 301).
+
+## 29 December 2026
+
+- Fell asleep: **Listen in** at points across the stretch you slept through, with the list staying open and a Go back button
+- Fell asleep: works when the book isn't loaded in the player, as in the morning
+- Fell asleep: a night played without a sleep timer points to where you dozed off, not to the morning
+- Fell asleep: quick play-and-pause presses in the night count as one short play
+- Fell asleep: listening on another device no longer shows up as listening here
+- Fell asleep: opening the app while the sleep timer runs counts as being awake
+- Fell asleep: works for podcast episodes, each with its own history
+- Downloaded and offline books record their position about once a minute, so nights show up for them too
+- Playback History shows when another app paused the book
+
+## 2 November 2026
+
+- Fell asleep: plays under three minutes are hidden behind a button
+- Fell asleep: the stretch the sleep timer ended is picked first
+- Test builds are always signed with the same key, so they update each other
+
+## 25 October 2026
+
+- Fell asleep: finds listening that started or stopped without a play or pause entry
+- **Recent app exits** in Settings → Issues & Support shows why Android closed the app
+- The settings version line shows which build is installed
+
+## 24 October 2026
+
+- **Where did I fall asleep?** in the card's More menu and in Playback History, with the last sign of you in each stretch
+- Fell asleep: jump to a clock time
+- Fell asleep: read what was playing and tap the last line you remember
+- Shaking, snoozing and setting the sleep timer are kept in Playback History
+- Playback History keeps many more nights
+- **Parakeet Redux** as a second transcription engine: 25 European languages with punctuation, about a 260 MB download
+- **Transcribe whole book** from the book details, in the background, and it carries on where it left off
+
+## Installing
+
+- Installs as **Absorb Dev**, beside the regular app; Android arm64 only
+- Updates over builds from 2 November 2026 (`a9679987`) on; for older ones back up your settings and uninstall Absorb Dev first
+- The signing key is public, so only install Absorb Dev from this repository
+- Parakeet: NVIDIA Parakeet TDT 0.6B v3, made smaller by Moondream, CC BY 4.0
