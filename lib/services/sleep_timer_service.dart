@@ -566,6 +566,7 @@ class SleepTimerService extends ChangeNotifier {
       type: type,
       positionSeconds: _player.position.inMilliseconds / 1000.0,
       detail: detail,
+      episodeId: _player.currentEpisodeId,
     );
   }
 
@@ -928,6 +929,7 @@ class SleepTimerService extends ChangeNotifier {
   /// Resume operations when app is foregrounded.
   void onAppForegrounded() {
     _isBackgrounded = false;
+    if (isActive && _isPlaybackActive) noteAwake('Opened the app');
     if (isActive && _accelSub == null) {
       _startShakeDetection();
       debugPrint('[SleepTimer] Resumed shake detection (foregrounded)');

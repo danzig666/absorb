@@ -6063,9 +6063,9 @@
   "comicNoPages": "No pages found in this comic.",
   "sleepSpotButton": "Fell asleep?",
   "sleepSpotTitle": "Where did I fall asleep?",
-  "sleepSpotIntro": "Find your spot from the last thing you did while awake, from the clock, or from the words you remember.",
-  "sleepSpotNoAwake": "Nothing recorded yet. Starting the sleep timer, shaking to extend it or snoozing it from your headphones marks that you were still awake.",
-  "sleepSpotClockTitle": "Jump to a clock time",
+  "sleepSpotIntro": "Pick the stretch you dozed off in, then listen in at a few points until you hear the last bit you remember.",
+  "sleepSpotNoAwake": "Nothing recorded for this one in the past week.",
+  "sleepSpotClockTitle": "Remember the time?",
   "sleepSpotPickTime": "Pick a time",
   "sleepSpotAtTime": "At {time} the book was at {position}",
   "@sleepSpotAtTime": {
@@ -6078,16 +6078,6 @@
       }
     }
   },
-  "sleepSpotNoHistoryForTime": "The playback history doesn't reach back to {time}.",
-  "@sleepSpotNoHistoryForTime": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "sleepSpotJump": "Jump here",
-  "sleepSpotShowText": "Show text",
   "sleepSpotTextTitle": "What was playing around {time}",
   "@sleepSpotTextTitle": {
     "placeholders": {
@@ -6096,7 +6086,7 @@
       }
     }
   },
-  "sleepSpotTextHint": "Tap the last line you remember to carry on from there.",
+  "sleepSpotTextHint": "Tap the last line you remember to listen from there.",
   "sleepSpotNoText": "There's no transcript of this part yet.",
   "sleepSpotTranscribe": "Transcribe this part",
   "sleepSpotTranscribing": "Transcribing {done} of {total}...",
@@ -6112,8 +6102,6 @@
   },
   "sleepSpotEarlier": "Earlier",
   "sleepSpotLater": "Later",
-  "sleepSpotNeedsActive": "Start playing this book first, then jump.",
-  "sleepSpotNoPodcastText": "Reading back the text works for audiobooks only.",
   "transcriptionEngineSection": "Engine",
   "transcriptionEngineWhisper": "Whisper",
   "transcriptionEngineParakeet": "Parakeet",
@@ -6175,26 +6163,6 @@
   "bookTranscribeBatteryNotif": "Stopped: battery low. Plug in to carry on.",
   "bookTranscribeFailedNotif": "Transcription stopped after repeated errors.",
   "sleepSpotSessionsTitle": "Recent listening",
-  "sleepSpotSessionsHint": "Pick the stretch you fell asleep in. Plays under three minutes are left out.",
-  "sleepSpotSessionAwake": "Last awake {time} at {position}",
-  "@sleepSpotSessionAwake": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      },
-      "position": {
-        "type": "String"
-      }
-    }
-  },
-  "sleepSpotSessionNoAwake": "Started at {position}",
-  "@sleepSpotSessionNoAwake": {
-    "placeholders": {
-      "position": {
-        "type": "String"
-      }
-    }
-  },
   "sleepSpotSessionTimer": "Sleep timer stopped it at {position}",
   "@sleepSpotSessionTimer": {
     "placeholders": {
@@ -6212,9 +6180,7 @@
     }
   },
   "sleepSpotSessionOngoing": "Still playing",
-  "sleepSpotSessionAccidental": "Under three minutes, probably by accident",
   "sleepSpotSessionFromButton": "Started from the headphones",
-  "sleepSpotJumpToStop": "Where it stopped",
   "sleepSpotShowEarlier": "Show earlier",
   "sleepSpotSessionStopped": "Stopped at {position}",
   "@sleepSpotSessionStopped": {
@@ -6228,13 +6194,47 @@
   "appExitsSubtitle": "How the app stopped the last few times, from Android's own record",
   "appExitsHint": "When playback stopped with nothing in the history, the reason is usually here: a crash, low memory, or the system closing the app.",
   "appExitsNone": "Nothing recorded.",
-  "sleepSpotShowShort": "Show {count} short plays",
-  "@sleepSpotShowShort": {
+  "sleepSpotHideShort": "Hide short plays",
+  "sleepSpotSessionLastSign": "Last sign of you {time}, at {position}",
+  "@sleepSpotSessionLastSign": {
     "placeholders": {
-      "count": {
+      "time": {
+        "type": "String"
+      },
+      "position": {
         "type": "String"
       }
     }
   },
-  "sleepSpotHideShort": "Hide short plays"
+  "sleepSpotNothingAtTime": "Nothing was playing around {time}.",
+  "@sleepSpotNothingAtTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "sleepSpotShowShort": "{count, plural, one{Show 1 short play} other{Show {count} short plays}}",
+  "@sleepSpotShowShort": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sleepSpotSessionShort": "Under three minutes",
+  "sleepSpotListenTitle": "Listen in",
+  "sleepSpotListenHint": "Go down the times until it stops sounding familiar, then go back one. This stays open, and Go back undoes it all.",
+  "sleepSpotEnd": "End",
+  "sleepSpotCantPlay": "Couldn't start this one. Check your connection, or press play first.",
+  "sleepSpotListening": "Listening from {position}",
+  "@sleepSpotListening": {
+    "placeholders": {
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "sleepSpotGoBack": "Go back",
+  "sleepSpotKeep": "Stay here"
 }

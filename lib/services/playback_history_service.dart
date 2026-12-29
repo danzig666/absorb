@@ -39,12 +39,16 @@ class PlaybackEvent {
   final double positionSeconds;
   final DateTime timestamp;
   final String? detail;
+  /// The podcast episode this belongs to. History is stored per show, and
+  /// positions only mean something within one episode. Null for books.
+  final String? episodeId;
 
   PlaybackEvent({
     required this.type,
     required this.positionSeconds,
     required this.timestamp,
     this.detail,
+    this.episodeId,
   });
 
   Map<String, dynamic> toJson() => {
@@ -52,6 +56,7 @@ class PlaybackEvent {
         'pos': positionSeconds,
         'ts': timestamp.millisecondsSinceEpoch,
         if (detail != null) 'detail': detail,
+        if (episodeId != null) 'ep': episodeId,
       };
 
   factory PlaybackEvent.fromJson(Map<String, dynamic> json) {
@@ -63,6 +68,7 @@ class PlaybackEvent {
       positionSeconds: (json['pos'] as num).toDouble(),
       timestamp: DateTime.fromMillisecondsSinceEpoch(json['ts'] as int),
       detail: json['detail'] as String?,
+      episodeId: json['ep'] as String?,
     );
   }
 
@@ -167,39 +173,37 @@ class PlaybackHistoryService {
     required PlaybackEventType type,
     required double positionSeconds,
     String? detail,
+    String? episodeId,
   }) {
-    final at = DateTime.now();
-    final next = _queue.then((_) => _log(itemId, type, positionSeconds, detail, at));
+    final event = PlaybackEvent(
+      type: type,
+      positionSeconds: positionSeconds,
+      timestamp: DateTime.now(),
+      detail: detail,
+      episodeId: episodeId,
+    );
+    final next = _queue.then((_) => _log(itemId, event));
     _queue = next.catchError((_) {});
     return next;
   }
 
-  Future<void> _log(
-    String itemId,
-    PlaybackEventType type,
-    double positionSeconds,
-    String? detail,
-    DateTime at,
-  ) async {
-    final event = PlaybackEvent(
-      type: type,
-      positionSeconds: positionSeconds,
-      timestamp: at,
-      detail: detail,
-    );
+  static bool _isSync(PlaybackEvent e) =>
+      e.type == PlaybackEventType.syncServer ||
+      e.type == PlaybackEventType.syncLocal;
 
+  Future<void> _log(String itemId, PlaybackEvent event) async {
     final key = 'playback_history_$itemId';
     final existing = await ScopedPrefs.getStringList(key);
 
-    // Server syncs land every 20 seconds and would push the evening out of
+    // Syncs land several times a minute and would push the evening out of
     // the history overnight. A run of them keeps one every few minutes plus
     // the latest - plenty to tell where the book was at any time.
-    if (type == PlaybackEventType.syncServer && existing.length >= 2) {
+    if (_isSync(event) && existing.length >= 2) {
       try {
         final last = PlaybackEvent.fromJson(jsonDecode(existing.last));
         final prev = PlaybackEvent.fromJson(jsonDecode(existing[existing.length - 2]));
-        if (last.type == PlaybackEventType.syncServer &&
-            prev.type == PlaybackEventType.syncServer &&
+        if (_isSync(last) &&
+            _isSync(prev) &&
             event.timestamp.difference(prev.timestamp) < _syncKeepEvery) {
           existing.removeLast();
         }

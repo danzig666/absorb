@@ -4,9 +4,7 @@ import 'playback_history_service.dart';
 class SleepSpot {
   final DateTime at;
   final double positionSeconds;
-  /// The history entry this spot came from, when it came from one.
-  final PlaybackEvent? event;
-  const SleepSpot(this.at, this.positionSeconds, {this.event});
+  const SleepSpot(this.at, this.positionSeconds);
 }
 
 /// One stretch of listening: from pressing play to whatever stopped it.
@@ -16,17 +14,16 @@ class ListeningSession {
   final double startPosition;
   final double endPosition;
   /// What ended it (sleep timer, pause...), or null while it is still going
-  /// or when it stopped without a pause being recorded.
+  /// or when it stopped without anything being recorded.
   final PlaybackEvent? endEvent;
   /// Playing right now.
   final bool stillPlaying;
-  /// The last thing only an awake listener does inside it.
-  final SleepSpot? lastAwake;
+  /// The last sign of the listener before it played on untouched - from here
+  /// to [untouchedUntil] is where they fell asleep.
+  final SleepSpot spot;
+  final DateTime untouchedUntil;
   /// Started by a headphone or other media button press.
   final bool fromMediaButton;
-  /// Under three minutes of actual playback: most likely a button pressed
-  /// by accident or a fumble in the night, not real listening.
-  final bool likelyAccidental;
   /// How long it actually played.
   final Duration played;
 
@@ -36,19 +33,22 @@ class ListeningSession {
     required this.startPosition,
     required this.endPosition,
     required this.endEvent,
-    this.stillPlaying = false,
-    required this.lastAwake,
+    required this.stillPlaying,
+    required this.spot,
+    required this.untouchedUntil,
     required this.fromMediaButton,
-    required this.likelyAccidental,
-    this.played = Duration.zero,
+    required this.played,
   });
 
-  Duration get length => end.difference(start);
+  /// Under three minutes of actual playback: a button pressed by accident or
+  /// a fumble in the night, not listening.
+  bool get isShort => played < const Duration(minutes: 3) && !stillPlaying;
   bool get endedBySleepTimer => endEvent?.type == PlaybackEventType.sleepTimer;
 
-  /// Where to go back to for this session: just after the last awake sign,
-  /// or failing that where it started.
-  SleepSpot get spot => lastAwake ?? SleepSpot(start, startPosition);
+  /// Ended with nobody there to end it: the sleep timer ran out, or playback
+  /// simply died.
+  bool get endedUnattended =>
+      endedBySleepTimer || (endEvent == null && !stillPlaying);
 }
 
 /// One stretch of the timeline between two history entries. While playing
@@ -62,21 +62,23 @@ class _Segment {
   final PlaybackEvent? to;
   const _Segment(this.t0, this.t1, this.p0, this.p1, this.playing, [this.to]);
 
+  Duration get length => t1.difference(t0);
+
   double positionAt(DateTime t) {
-    final span = t1.difference(t0).inMilliseconds;
+    final span = length.inMilliseconds;
     if (span <= 0 || !playing) return p1;
     final f = (t.difference(t0).inMilliseconds / span).clamp(0.0, 1.0);
     return p0 + (p1 - p0) * f;
   }
 }
 
-/// Rebuilds where the book was at any wall-clock moment from the per-book
-/// playback history, so someone who dozed off can say "I remember 23:40" or
-/// "I last shook the phone" instead of hunting with the scrubber.
+/// Rebuilds where the book was at any wall-clock moment from the playback
+/// history, so someone who dozed off can say "I remember 23:40" or "I last
+/// shook the phone" instead of hunting with the scrubber.
 ///
-/// The history holds play, pause, seek and the regular server syncs, each
-/// with its time and position. Between two of them playback either sat still
-/// or ran at the listening speed, which is enough to fill in the gaps.
+/// The history holds play, pause, seeks and regular syncs, each with its time
+/// and position. Between two of them playback either sat still or ran at the
+/// listening speed, which is enough to fill in the gaps.
 class SleepSpotFinder {
   /// Oldest first.
   final List<PlaybackEvent> events;
@@ -85,10 +87,10 @@ class SleepSpotFinder {
 
   SleepSpotFinder._(this.events, this._segments, this._livePlaying);
 
-  /// [history] in any order (the history service hands it back newest first).
-  /// [speed] is the book's speed, used until the history says otherwise.
-  /// [livePosition] is the player's position right now when this book is the
-  /// one loaded, and [livePlaying] whether it is playing at this moment.
+  /// [history] newest first, as the history service hands it back, and all
+  /// from one book or one episode. [speed] is the listening speed, used until
+  /// the history shows otherwise. [livePosition] is the player's position
+  /// right now when this is what's loaded, [livePlaying] whether it plays.
   factory SleepSpotFinder(
     List<PlaybackEvent> history, {
     double speed = 1.0,
@@ -98,14 +100,11 @@ class SleepSpotFinder {
   }) {
     // Stable by time: entries logged in the same millisecond (the sleep
     // timer's own entry and the pause it causes) keep their order.
-    final indexed = [for (var i = 0; i < history.length; i++) (i, history[i])];
-    final newestFirst = history.length > 1 &&
-        history.first.timestamp.isAfter(history.last.timestamp);
-    indexed.sort((a, b) {
-      final c = a.$2.timestamp.compareTo(b.$2.timestamp);
-      if (c != 0) return c;
-      return newestFirst ? b.$1.compareTo(a.$1) : a.$1.compareTo(b.$1);
-    });
+    final indexed = history.reversed.indexed.toList()
+      ..sort((a, b) {
+        final c = a.$2.timestamp.compareTo(b.$2.timestamp);
+        return c != 0 ? c : a.$1.compareTo(b.$1);
+      });
     final events = [for (final e in indexed) e.$2];
     return SleepSpotFinder._(
       events,
@@ -114,32 +113,67 @@ class SleepSpotFinder {
     );
   }
 
-  bool get isEmpty => events.isEmpty;
+  static bool _stops(PlaybackEvent e) => switch (e.type) {
+        PlaybackEventType.pause ||
+        PlaybackEventType.bookFinished ||
+        PlaybackEventType.sleepTimer =>
+          true,
+        PlaybackEventType.sessionEnd => !(e.detail ?? '').contains('hot-swap'),
+        _ => false,
+      };
 
-  // Seeks log the spot they left from, so where they landed only shows up in
-  // the next entry. Everything else logs where playback is after it.
-  static bool _landingUnknown(PlaybackEventType t) =>
-      t == PlaybackEventType.seek || t == PlaybackEventType.autoRewind;
+  /// Entries only a running player makes. Reaching one means playback was
+  /// alive right up to it; after the others the app may have died and come
+  /// back in between.
+  static bool _provesAlive(PlaybackEvent e) => switch (e.type) {
+        PlaybackEventType.pause ||
+        PlaybackEventType.sleepTimer ||
+        PlaybackEventType.bookFinished ||
+        PlaybackEventType.awake ||
+        PlaybackEventType.syncServer ||
+        PlaybackEventType.syncLocal ||
+        PlaybackEventType.skipForward ||
+        PlaybackEventType.skipBackward ||
+        PlaybackEventType.speedChange =>
+          true,
+        PlaybackEventType.seek => !_isServerJump(e),
+        _ => false,
+      };
 
-  static bool _stops(PlaybackEvent e) {
-    switch (e.type) {
-      case PlaybackEventType.pause:
-      case PlaybackEventType.bookFinished:
-      case PlaybackEventType.sleepTimer:
-        return true;
-      case PlaybackEventType.sessionEnd:
-        return !(e.detail ?? '').contains('hot-swap');
-      default:
-        return false;
-    }
-  }
+  static bool _isServerJump(PlaybackEvent e) =>
+      (e.detail ?? '').contains('adopted server position');
+
+  static bool _isSkip(PlaybackEvent? e) =>
+      e?.type == PlaybackEventType.skipForward ||
+      e?.type == PlaybackEventType.skipBackward;
 
   static double? _parseSpeed(String? detail) {
-    if (detail == null) return null;
-    final m = RegExp(r'([0-9]+(?:\.[0-9]+)?)x').firstMatch(detail);
+    final m = RegExp(r'([0-9]+(?:\.[0-9]+)?)x').firstMatch(detail ?? '');
     final v = m == null ? null : double.tryParse(m.group(1)!);
     return (v != null && v > 0) ? v : null;
   }
+
+  static final _seekTarget = RegExp(r'→\s*(?:(\d+):)?(\d{1,2}):(\d{2})\s*$');
+
+  /// Where playback is just after [e]. Seeks log the spot they left from;
+  /// where they landed is in the detail ("10:00 → 30:00") or, failing that,
+  /// only shows in the next entry - null here.
+  static double? _positionAfter(PlaybackEvent e) {
+    if (e.type != PlaybackEventType.seek && e.type != PlaybackEventType.autoRewind) {
+      return e.positionSeconds;
+    }
+    final m = _seekTarget.firstMatch(e.detail ?? '');
+    if (m == null) return null;
+    return int.parse(m.group(1) ?? '0') * 3600.0 +
+        int.parse(m.group(2)!) * 60 +
+        int.parse(m.group(3)!);
+  }
+
+  // Syncs land at least this often while playing, so a longer silence is
+  // either an old history without them or an app that wasn't running.
+  static const _syncGapSeconds = 420;
+
+  static bool _isListeningPace(double rate) => rate >= 0.25 && rate <= 5.0;
 
   static List<_Segment> _buildSegments(
     List<PlaybackEvent> events,
@@ -159,83 +193,72 @@ class SleepSpotFinder {
         speed = _parseSpeed(e.detail) ?? speed;
       }
 
-      final isLast = i == events.length - 1;
-      final DateTime t1;
-      final double? end;
-      final PlaybackEvent? to = isLast ? null : events[i + 1];
-      if (!isLast) {
-        t1 = events[i + 1].timestamp;
-        end = events[i + 1].positionSeconds;
-        // Not every start or stop makes it into the history (a fresh
-        // streaming session, a pause the system made). The position says it
-        // anyway: moving at a listening pace between two entries means
-        // playing, standing still means not.
-        if (e.type != PlaybackEventType.play &&
-            !_stops(e) &&
-            !_landingUnknown(e.type)) {
-          final secs = t1.difference(e.timestamp).inMilliseconds / 1000.0;
-          final delta = end - e.positionSeconds;
-          if (secs >= 10) {
-            final rate = delta / secs;
-            if (rate >= 0.25 && rate <= 5.0) {
-              playing = true;
-            } else if (delta.abs() < (secs * 0.05 > 2 ? secs * 0.05 : 2)) {
-              playing = false;
-            }
-          }
-        }
-      } else {
-        // Run the last stretch up to now only when the player can vouch for
-        // where it is; otherwise the timeline stops at the last entry.
-        if (livePosition == null) break;
-        t1 = now.isAfter(e.timestamp) ? now : e.timestamp;
-        end = livePosition;
-        if (!livePlaying) playing = false;
-      }
+      final to = i + 1 < events.length ? events[i + 1] : null;
+      // The last stretch runs up to now only when the player can vouch for
+      // where it is; otherwise the timeline stops at the last entry.
+      if (to == null && livePosition == null) break;
       final t0 = e.timestamp;
+      final t1 = to?.timestamp ?? (now.isAfter(t0) ? now : t0);
       final secs = t1.difference(t0).inMilliseconds / 1000.0;
-      final unknownStart = _landingUnknown(e.type);
+      final p0 = _positionAfter(e);
+      // A skip logs where it landed, not where it left from, so it says
+      // nothing about the stretch before it but that it was playing on.
+      final end = _isSkip(to) && playing && p0 != null
+          ? p0 + secs * speed
+          : to?.positionSeconds ?? livePosition!;
+      final delta = p0 == null ? 0.0 : end - p0;
+      final rate = secs > 0 ? delta / secs : 0.0;
+
+      // Not every start or stop makes it into the history. The position says
+      // it anyway: moving at a listening pace between two close entries means
+      // playing, standing still means not. Only close ones - over a longer
+      // gap the book may have moved on another device.
+      if (p0 != null && secs >= 10 && e.type != PlaybackEventType.play && !_stops(e)) {
+        if (!playing && secs <= _syncGapSeconds && _isListeningPace(rate)) {
+          playing = true;
+        } else if (playing && delta.abs() < (secs * 0.05).clamp(2.0, 60.0)) {
+          playing = false;
+        }
+      }
 
       if (!playing) {
-        final p = unknownStart ? end : e.positionSeconds;
+        final p = p0 ?? end;
         segs.add(_Segment(t0, t1, p, p, false, to));
         continue;
       }
-      if (unknownStart) {
+      if (p0 == null) {
         // Count back from where the next entry found it.
-        final p0 = (end - secs * speed).clamp(0.0, end);
+        final from = (end - secs * speed).clamp(0.0, double.infinity);
+        segs.add(_Segment(t0, t1, from < end ? from : end, end, true, to));
+        continue;
+      }
+      final alive = secs <= _syncGapSeconds ||
+          (to == null ? livePlaying : _provesAlive(to)) ||
+          rate >= speed * 0.85;
+      if (secs < 1 || (alive && _isListeningPace(rate))) {
+        // A steady stretch also tells us the real speed.
+        if (secs >= 15 && alive && !_isSkip(to)) speed = rate;
         segs.add(_Segment(t0, t1, p0, end, true, to));
         continue;
       }
-      final p0 = e.positionSeconds;
-      final rate = secs > 0 ? (end - p0) / secs : 0.0;
-      // Anything from a crawl to the fastest speed setting reads as steady
-      // playback. The speed may not be in the history at all, so a long
-      // enough steady stretch also tells us what it really was.
-      if (secs <= 0 || (rate >= 0.25 && rate <= 5.0)) {
-        if (secs >= 60) speed = rate;
-        segs.add(_Segment(t0, t1, p0, end, true, to));
-        continue;
-      }
-      // The next entry doesn't line up with steady playback - the app was
-      // likely killed mid-play, or playback stalled. Play on at speed until
-      // the position it was next seen at, then hold there.
-      final target = end > p0 ? end : p0;
-      final reachSecs = (target - p0) / speed;
-      if (reachSecs <= 0 || reachSecs >= secs) {
-        final p1 = p0 + secs * speed;
-        segs.add(_Segment(t0, t1, p0, p1 < target ? p1 : target, true, to));
+      // Doesn't line up with steady playback: the app died and came back, or
+      // the position was moved from elsewhere. Play on at speed up to where
+      // it was next seen, then hold there.
+      final reach = delta / speed;
+      if (reach <= 0) {
+        segs.add(_Segment(t0, t1, p0, p0, false, to));
+      } else if (reach >= secs) {
+        segs.add(_Segment(t0, t1, p0, p0 + secs * speed, true, to));
       } else {
-        final mid = t0.add(Duration(milliseconds: (reachSecs * 1000).round()));
-        segs.add(_Segment(t0, mid, p0, target, true));
-        segs.add(_Segment(mid, t1, target, target, false, to));
+        final mid = t0.add(Duration(milliseconds: (reach * 1000).round()));
+        segs.add(_Segment(t0, mid, p0, end, true));
+        segs.add(_Segment(mid, t1, end, end, false, to));
       }
     }
     return segs;
   }
 
-  /// Where the book was at [t], or null when the history doesn't reach back
-  /// that far.
+  /// Where the book was at [t], or null when the history doesn't reach it.
   double? positionAt(DateTime t) {
     if (_segments.isEmpty || t.isBefore(_segments.first.t0)) return null;
     for (final s in _segments) {
@@ -244,23 +267,17 @@ class SleepSpotFinder {
     return _segments.last.p1;
   }
 
-  /// Earliest and latest moment the timeline covers.
-  DateTime? get coveredFrom => _segments.isEmpty ? null : _segments.first.t0;
-  DateTime? get coveredUntil => _segments.isEmpty ? null : _segments.last.t1;
-
   /// When playback passed [position], picking the pass closest to [near]
   /// (the same stretch of a book can be played on several nights).
-  DateTime? timeAtPosition(double position, {DateTime? near}) {
+  DateTime? timeAtPosition(double position, {required DateTime near}) {
     DateTime? best;
-    int? bestGap;
-    final ref = near ?? DateTime.now();
+    Duration? bestGap;
     for (final s in _segments) {
       if (!s.playing || s.p1 <= s.p0) continue;
       if (position < s.p0 || position > s.p1) continue;
       final f = (position - s.p0) / (s.p1 - s.p0);
-      final t = s.t0.add(Duration(
-          milliseconds: (s.t1.difference(s.t0).inMilliseconds * f).round()));
-      final gap = t.difference(ref).inMilliseconds.abs();
+      final t = s.t0.add(s.length * f);
+      final gap = t.difference(near).abs();
       if (bestGap == null || gap < bestGap) {
         bestGap = gap;
         best = t;
@@ -269,31 +286,30 @@ class SleepSpotFinder {
     return best;
   }
 
-  static bool _isAwakeSignal(PlaybackEvent e) {
+  /// Something only an awake listener does. Presses of play count when they
+  /// started something: the app also logs one when it reloads mid-listen.
+  static bool _isSign(PlaybackEvent e, Set<PlaybackEvent> starts) {
+    final d = e.detail ?? '';
     switch (e.type) {
       case PlaybackEventType.awake:
-      case PlaybackEventType.seek:
       case PlaybackEventType.skipForward:
       case PlaybackEventType.skipBackward:
       case PlaybackEventType.speedChange:
         return true;
+      case PlaybackEventType.seek:
+        return !_isServerJump(e);
       case PlaybackEventType.play:
-        // Resumes the app does by itself say nothing about the listener.
-        final d = e.detail ?? '';
-        return !(d.contains('Auto-resumed') ||
-            d.contains('rebuilt') ||
-            d.contains('Switched'));
+        return starts.contains(e) &&
+            !(d.contains('Auto-resumed') || d.contains('Switched'));
       default:
         return false;
     }
   }
 
-  // Less playback than this in a session is a button pressed by accident or
-  // a fumble in the night, not listening. Measured in time actually played.
-  static const _accidentPlayed = Duration(minutes: 3);
-  // A pause up to this long, picked up again where it stopped, is still the
-  // same session (a fumbled press and press again).
+  // A pause up to this long that carries on from about the same spot is still
+  // the same session (a fumbled press and press again).
   static const _rejoinPause = Duration(seconds: 90);
+  static const _rejoinDistance = 60.0;
 
   /// Listening sessions, newest first, going back [within]: each unbroken
   /// run of playback on the timeline, however it started or stopped.
@@ -303,6 +319,13 @@ class SleepSpotFinder {
   }) {
     final cutoff = (now ?? DateTime.now()).subtract(within);
     final segs = _segments;
+    final starts = <PlaybackEvent>{};
+    for (final (i, e) in events.indexed) {
+      if (e.type != PlaybackEventType.play) continue;
+      final before = segs.where((s) => identical(s.to, e)).lastOrNull;
+      if (i == 0 || before == null || !before.playing) starts.add(e);
+    }
+
     final out = <ListeningSession>[];
     var i = 0;
     while (i < segs.length) {
@@ -310,133 +333,136 @@ class SleepSpotFinder {
         i++;
         continue;
       }
-      // Run on through playing stretches, and through a short pause that
-      // carries on from the same spot.
       var k = i;
-      while (k + 1 < segs.length) {
-        final next = segs[k + 1];
-        if (next.playing) {
-          k++;
-        } else if (next.t1.difference(next.t0) <= _rejoinPause &&
-            k + 2 < segs.length &&
-            segs[k + 2].playing &&
-            (segs[k + 2].p0 - next.p1).abs() < 30) {
-          k += 2;
-        } else {
+      var played = segs[i].length;
+      for (var m = i + 1; m < segs.length; m++) {
+        if (!segs[m].playing) continue;
+        // A pause is several entries long (the pause, a sync, a rewind...).
+        if (m > k + 1 &&
+            (segs[m].t0.difference(segs[k].t1) > _rejoinPause ||
+                (segs[m].p0 - segs[k].p1).abs() > _rejoinDistance)) {
           break;
         }
+        k = m;
+        played += segs[m].length;
       }
-      var played = 0;
-      for (var x = i; x <= k; x++) {
-        if (segs[x].playing) {
-          played += segs[x].t1.difference(segs[x].t0).inMilliseconds;
-        }
-      }
-      final first = segs[i];
-      final last = segs[k];
-      final start = first.t0;
-      final end = last.t1;
-      final stopper = last.to != null && _stops(last.to!) ? last.to : null;
-      final still = last.to == null && k == segs.length - 1 && _livePlaying;
-
-      PlaybackEvent? awake;
-      var fromButton = false;
-      final from = start.subtract(const Duration(seconds: 5));
-      for (final e in events) {
-        if (e.timestamp.isBefore(from.subtract(const Duration(seconds: 1)))) continue;
-        if (e.timestamp.isAfter(end)) break;
-        if (e.type == PlaybackEventType.clickDebounce &&
-            !(e.detail ?? '').contains('suppressed') &&
-            e.timestamp.difference(start).inSeconds.abs() <= 3) {
-          fromButton = true;
-        }
-        if (e.timestamp.isBefore(from) || !_isAwakeSignal(e)) continue;
-        awake = e;
-      }
-      SleepSpot? spot;
-      if (awake != null) {
-        final at = awake.timestamp.add(const Duration(seconds: 1));
-        spot = SleepSpot(awake.timestamp, positionAt(at) ?? awake.positionSeconds,
-            event: awake);
-      }
-
-      final accidental =
-          Duration(milliseconds: played) < _accidentPlayed && !still;
-      if (!start.isBefore(cutoff)) {
-        out.add(ListeningSession(
-          start: start,
-          end: end,
-          startPosition: first.p0,
-          endPosition: last.p1,
-          endEvent: stopper,
-          stillPlaying: still,
-          lastAwake: spot,
-          fromMediaButton: fromButton,
-          likelyAccidental: accidental,
-          played: Duration(milliseconds: played),
-        ));
+      if (!segs[i].t0.isBefore(cutoff)) {
+        out.add(_session(segs[i], segs[k], k == segs.length - 1, played, starts));
       }
       i = k + 1;
     }
     return out.reversed.toList();
   }
 
-  /// The session to offer first: the latest one the sleep timer ended in
-  /// the past day - that is where you fell asleep - else the newest real
-  /// one, else simply the newest.
-  ListeningSession? likelySleepSession({DateTime? now}) {
-    final all = sessions(now: now);
-    final dayAgo = (now ?? DateTime.now()).subtract(const Duration(hours: 24));
-    for (final s in all) {
-      if (s.start.isBefore(dayAgo)) break;
-      if (!s.likelyAccidental && s.endedBySleepTimer) return s;
+  ListeningSession _session(_Segment first, _Segment last, bool isLatest,
+      Duration played, Set<PlaybackEvent> starts) {
+    final start = first.t0;
+    final end = last.t1;
+    final to = last.to;
+    final stopper = to != null && _stops(to) ? to : null;
+    final still = to == null && isLatest && _livePlaying;
+
+    var fromButton = false;
+    final signs = <DateTime>[start];
+    for (final e in events) {
+      if (e.timestamp.isBefore(start.subtract(const Duration(seconds: 3)))) continue;
+      if (e.timestamp.isAfter(end)) break;
+      if (e.type == PlaybackEventType.clickDebounce &&
+          !(e.detail ?? '').contains('suppressed') &&
+          e.timestamp.difference(start).inSeconds <= 3) {
+        fromButton = true;
+      }
+      if (_isSign(e, starts) && e.timestamp.isAfter(start)) {
+        signs.add(e.timestamp);
+      }
     }
-    for (final s in all) {
-      if (!s.likelyAccidental) return s;
+
+    // Nobody ended it: they were asleep at the end, so it was after the very
+    // last sign. If someone did (woke up and pressed pause, or is here now),
+    // the sleep is the longest stretch without a sign.
+    var pick = signs.length - 1;
+    final unattended =
+        stopper?.type == PlaybackEventType.sleepTimer || (stopper == null && !still);
+    DateTime until(int n) => n + 1 < signs.length ? signs[n + 1] : end;
+    if (!unattended) {
+      for (var n = signs.length - 2; n >= 0; n--) {
+        if (until(n).difference(signs[n]) > until(pick).difference(signs[pick])) {
+          pick = n;
+        }
+      }
     }
-    return all.isEmpty ? null : all.first;
+    // Just after the sign: a skip or a seek lands somewhere new, and you
+    // heard on from there.
+    final at = signs[pick];
+    final position = pick == 0
+        ? first.p0
+        : positionAt(at.add(const Duration(milliseconds: 500))) ?? first.p0;
+
+    return ListeningSession(
+      start: start,
+      end: end,
+      startPosition: first.p0,
+      endPosition: last.p1,
+      endEvent: stopper,
+      stillPlaying: still,
+      spot: SleepSpot(at, position),
+      untouchedUntil: until(pick),
+      fromMediaButton: fromButton,
+      played: played,
+    );
   }
 
-  /// The latest time the sleep timer paused playback, or failing that the
-  /// latest pause of any kind.
-  PlaybackEvent? get lastSleep {
-    PlaybackEvent? anyPause;
-    for (final e in events.reversed) {
-      if (e.type == PlaybackEventType.sleepTimer) return e;
-      if (anyPause == null && e.type == PlaybackEventType.pause) anyPause = e;
-    }
-    return anyPause;
+  /// The session to offer first: the latest real one that ended with nobody
+  /// there to end it, as long as it was within a day of the last listening
+  /// (the book may be picked up again only days later), else the newest real
+  /// one.
+  static ListeningSession? likelySleepSession(List<ListeningSession> sessions) {
+    final real = [for (final s in sessions) if (!s.isShort) s];
+    if (real.isEmpty) return null;
+    final cutoff = real.first.end.subtract(const Duration(hours: 24));
+    return real
+            .where((s) => s.endedUnattended && s.end.isAfter(cutoff))
+            .firstOrNull ??
+        real.first;
   }
 
-  /// The last thing only an awake listener does (shaking to extend the timer,
-  /// snoozing it, pressing play, skipping...) before the last sleep pause.
-  /// Its position is where the book was just after it, since a skip or a seek
-  /// moves you somewhere new and you heard on from there.
-  SleepSpot? lastAwake() {
-    final sleep = lastSleep;
-    final limit = sleep?.timestamp;
-    for (final e in events.reversed) {
-      if (limit != null && e.timestamp.isAfter(limit)) continue;
-      if (!_isAwakeSignal(e)) continue;
-      final at = e.timestamp.add(const Duration(seconds: 1));
-      final pos = positionAt(at) ?? e.positionSeconds;
-      return SleepSpot(e.timestamp, pos, event: e);
+  /// Moments to try across the stretch where they fell asleep, evenly spaced
+  /// on the clock.
+  List<SleepSpot> checkpoints(ListeningSession s) {
+    final total = s.untouchedUntil.difference(s.spot.at);
+    final step = Duration(
+        minutes: const [5, 10, 15, 30, 60]
+            .firstWhere((m) => total.inMinutes / m <= 12, orElse: () => 60));
+    final out = [s.spot];
+    for (var t = s.spot.at.add(step);
+        t.isBefore(s.untouchedUntil.subtract(const Duration(minutes: 1)));
+        t = t.add(step)) {
+      final p = positionAt(t);
+      if (p != null) out.add(SleepSpot(t, p));
     }
-    return null;
+    return out;
   }
 
-  /// [time] on the most recent day the history can place it.
-  SleepSpot? spotAtClockTime(int hour, int minute, {DateTime? now}) {
+  /// Where the book was at a clock time, on whichever recent day something
+  /// was playing around then - the one closest to [near] when there are
+  /// several. Null when nothing was.
+  SleepSpot? spotAtClockTime(int hour, int minute, {DateTime? near, DateTime? now}) {
     final today = now ?? DateTime.now();
+    final ref = near ?? today;
+    const slack = Duration(minutes: 10);
+    SleepSpot? best;
     for (var back = 0; back < 14; back++) {
-      final day = today.subtract(Duration(days: back));
-      final t = DateTime(day.year, day.month, day.day, hour, minute);
+      final t = DateTime(today.year, today.month, today.day - back, hour, minute);
       if (t.isAfter(today)) continue;
-      final from = coveredFrom;
-      if (from == null || t.isBefore(from)) return null;
-      final pos = positionAt(t);
-      if (pos != null) return SleepSpot(t, pos);
+      final playing = _segments.any((s) =>
+          s.playing && s.t0.subtract(slack).isBefore(t) && s.t1.add(slack).isAfter(t));
+      final p = playing ? positionAt(t) : null;
+      if (p == null) continue;
+      if (best == null ||
+          t.difference(ref).abs() < best.at.difference(ref).abs()) {
+        best = SleepSpot(t, p);
+      }
     }
-    return null;
+    return best;
   }
 }

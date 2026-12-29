@@ -36,6 +36,7 @@ import 'feature_hint.dart';
 import 'listening_session_card.dart';
 import 'notes_sheet.dart';
 import 'overlay_toast.dart';
+import 'play_from_position.dart';
 import 'sleep_spot_sheet.dart';
 import 'sleep_timer_sheet.dart';
 import 'transcription_download_prompt.dart';
@@ -1094,44 +1095,10 @@ class _SimpleBookmarkSheetState extends State<SimpleBookmarkSheet> {
   }
 
   Future<void> _startPlaybackAt(double positionSeconds) async {
-    final api = context.read<AuthProvider>().apiService;
-    if (api == null) return;
-    final lib = context.read<LibraryProvider>();
-    final player = widget.player;
-    final fullItem = await api.getLibraryItem(widget.itemId);
-    if (fullItem == null) return;
-    final media = fullItem['media'] as Map<String, dynamic>? ?? {};
-    final metadata = media['metadata'] as Map<String, dynamic>? ?? {};
-    final title = metadata['title'] as String? ?? '';
-    var author = metadata['authorName'] as String? ?? '';
-    final coverUrl = lib.getCoverUrl(widget._key);
-    var duration = (media['duration'] is num) ? (media['duration'] as num).toDouble() : 0.0;
-    var chapters = (media['chapters'] as List<dynamic>?) ?? [];
-    // A podcast bookmark belongs to one episode, so play that episode - its
-    // own duration and chapters, not the show's.
-    String? episodeTitle;
-    final epId = widget.episodeId;
-    if (epId != null) {
-      final ep = ((media['episodes'] as List<dynamic>?) ?? const [])
-          .whereType<Map<String, dynamic>>()
-          .where((e) => e['id'] == epId)
-          .firstOrNull;
-      if (ep == null) return;
-      episodeTitle = ep['title'] as String?;
-      if (author.isEmpty) author = title; // the show stands in for the author
-      duration = (ep['duration'] as num?)?.toDouble() ??
-          ((ep['audioFile'] as Map<String, dynamic>?)?['duration'] as num?)?.toDouble() ??
-          0.0;
-      chapters = (ep['chapters'] as List<dynamic>?) ?? const [];
-    }
-    await player.playItem(
-      api: api, itemId: widget.itemId,
-      title: episodeTitle ?? title, author: author, coverUrl: coverUrl,
-      totalDuration: duration, chapters: chapters,
-      episodeId: epId, episodeTitle: episodeTitle,
-      startTime: positionSeconds, forceStartTime: true,
-      libraryId: fullItem['libraryId'] as String?,
-    );
+    await playFromPosition(context, widget.player,
+        itemId: widget.itemId,
+        episodeId: widget.episodeId,
+        positionSeconds: positionSeconds);
     AppShell.goToAbsorbingGlobal();
   }
 

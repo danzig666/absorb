@@ -11141,14 +11141,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sleepSpotIntro =>
-      'Find your spot from the last thing you did while awake, from the clock, or from the words you remember.';
+      'Pick the stretch you dozed off in, then listen in at a few points until you hear the last bit you remember.';
 
   @override
   String get sleepSpotNoAwake =>
-      'Nothing recorded yet. Starting the sleep timer, shaking to extend it or snoozing it from your headphones marks that you were still awake.';
+      'Nothing recorded for this one in the past week.';
 
   @override
-  String get sleepSpotClockTitle => 'Jump to a clock time';
+  String get sleepSpotClockTitle => 'Remember the time?';
 
   @override
   String get sleepSpotPickTime => 'Pick a time';
@@ -11159,24 +11159,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String sleepSpotNoHistoryForTime(String time) {
-    return 'The playback history doesn\'t reach back to $time.';
-  }
-
-  @override
-  String get sleepSpotJump => 'Jump here';
-
-  @override
-  String get sleepSpotShowText => 'Show text';
-
-  @override
   String sleepSpotTextTitle(String time) {
     return 'What was playing around $time';
   }
 
   @override
   String get sleepSpotTextHint =>
-      'Tap the last line you remember to carry on from there.';
+      'Tap the last line you remember to listen from there.';
 
   @override
   String get sleepSpotNoText => 'There\'s no transcript of this part yet.';
@@ -11194,14 +11183,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get sleepSpotLater => 'Later';
-
-  @override
-  String get sleepSpotNeedsActive =>
-      'Start playing this book first, then jump.';
-
-  @override
-  String get sleepSpotNoPodcastText =>
-      'Reading back the text works for audiobooks only.';
 
   @override
   String get transcriptionEngineSection => 'Engine';
@@ -11288,20 +11269,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sleepSpotSessionsTitle => 'Recent listening';
 
   @override
-  String get sleepSpotSessionsHint =>
-      'Pick the stretch you fell asleep in. Plays under three minutes are left out.';
-
-  @override
-  String sleepSpotSessionAwake(String time, String position) {
-    return 'Last awake $time at $position';
-  }
-
-  @override
-  String sleepSpotSessionNoAwake(String position) {
-    return 'Started at $position';
-  }
-
-  @override
   String sleepSpotSessionTimer(String position) {
     return 'Sleep timer stopped it at $position';
   }
@@ -11315,14 +11282,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sleepSpotSessionOngoing => 'Still playing';
 
   @override
-  String get sleepSpotSessionAccidental =>
-      'Under three minutes, probably by accident';
-
-  @override
   String get sleepSpotSessionFromButton => 'Started from the headphones';
-
-  @override
-  String get sleepSpotJumpToStop => 'Where it stopped';
 
   @override
   String get sleepSpotShowEarlier => 'Show earlier';
@@ -11347,10 +11307,54 @@ class AppLocalizationsJa extends AppLocalizations {
   String get appExitsNone => 'Nothing recorded.';
 
   @override
-  String sleepSpotShowShort(String count) {
-    return 'Show $count short plays';
+  String get sleepSpotHideShort => 'Hide short plays';
+
+  @override
+  String sleepSpotSessionLastSign(String time, String position) {
+    return 'Last sign of you $time, at $position';
   }
 
   @override
-  String get sleepSpotHideShort => 'Hide short plays';
+  String sleepSpotNothingAtTime(String time) {
+    return 'Nothing was playing around $time.';
+  }
+
+  @override
+  String sleepSpotShowShort(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show $count short plays',
+      one: 'Show 1 short play',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sleepSpotSessionShort => 'Under three minutes';
+
+  @override
+  String get sleepSpotListenTitle => 'Listen in';
+
+  @override
+  String get sleepSpotListenHint =>
+      'Go down the times until it stops sounding familiar, then go back one. This stays open, and Go back undoes it all.';
+
+  @override
+  String get sleepSpotEnd => 'End';
+
+  @override
+  String get sleepSpotCantPlay =>
+      'Couldn\'t start this one. Check your connection, or press play first.';
+
+  @override
+  String sleepSpotListening(String position) {
+    return 'Listening from $position';
+  }
+
+  @override
+  String get sleepSpotGoBack => 'Go back';
+
+  @override
+  String get sleepSpotKeep => 'Stay here';
 }

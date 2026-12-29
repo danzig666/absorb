@@ -19206,19 +19206,19 @@ abstract class AppLocalizations {
   /// No description provided for @sleepSpotIntro.
   ///
   /// In en, this message translates to:
-  /// **'Find your spot from the last thing you did while awake, from the clock, or from the words you remember.'**
+  /// **'Pick the stretch you dozed off in, then listen in at a few points until you hear the last bit you remember.'**
   String get sleepSpotIntro;
 
   /// No description provided for @sleepSpotNoAwake.
   ///
   /// In en, this message translates to:
-  /// **'Nothing recorded yet. Starting the sleep timer, shaking to extend it or snoozing it from your headphones marks that you were still awake.'**
+  /// **'Nothing recorded for this one in the past week.'**
   String get sleepSpotNoAwake;
 
   /// No description provided for @sleepSpotClockTitle.
   ///
   /// In en, this message translates to:
-  /// **'Jump to a clock time'**
+  /// **'Remember the time?'**
   String get sleepSpotClockTitle;
 
   /// No description provided for @sleepSpotPickTime.
@@ -19233,24 +19233,6 @@ abstract class AppLocalizations {
   /// **'At {time} the book was at {position}'**
   String sleepSpotAtTime(String time, String position);
 
-  /// No description provided for @sleepSpotNoHistoryForTime.
-  ///
-  /// In en, this message translates to:
-  /// **'The playback history doesn\'t reach back to {time}.'**
-  String sleepSpotNoHistoryForTime(String time);
-
-  /// No description provided for @sleepSpotJump.
-  ///
-  /// In en, this message translates to:
-  /// **'Jump here'**
-  String get sleepSpotJump;
-
-  /// No description provided for @sleepSpotShowText.
-  ///
-  /// In en, this message translates to:
-  /// **'Show text'**
-  String get sleepSpotShowText;
-
   /// No description provided for @sleepSpotTextTitle.
   ///
   /// In en, this message translates to:
@@ -19260,7 +19242,7 @@ abstract class AppLocalizations {
   /// No description provided for @sleepSpotTextHint.
   ///
   /// In en, this message translates to:
-  /// **'Tap the last line you remember to carry on from there.'**
+  /// **'Tap the last line you remember to listen from there.'**
   String get sleepSpotTextHint;
 
   /// No description provided for @sleepSpotNoText.
@@ -19292,18 +19274,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Later'**
   String get sleepSpotLater;
-
-  /// No description provided for @sleepSpotNeedsActive.
-  ///
-  /// In en, this message translates to:
-  /// **'Start playing this book first, then jump.'**
-  String get sleepSpotNeedsActive;
-
-  /// No description provided for @sleepSpotNoPodcastText.
-  ///
-  /// In en, this message translates to:
-  /// **'Reading back the text works for audiobooks only.'**
-  String get sleepSpotNoPodcastText;
 
   /// No description provided for @transcriptionEngineSection.
   ///
@@ -19443,24 +19413,6 @@ abstract class AppLocalizations {
   /// **'Recent listening'**
   String get sleepSpotSessionsTitle;
 
-  /// No description provided for @sleepSpotSessionsHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Pick the stretch you fell asleep in. Plays under three minutes are left out.'**
-  String get sleepSpotSessionsHint;
-
-  /// No description provided for @sleepSpotSessionAwake.
-  ///
-  /// In en, this message translates to:
-  /// **'Last awake {time} at {position}'**
-  String sleepSpotSessionAwake(String time, String position);
-
-  /// No description provided for @sleepSpotSessionNoAwake.
-  ///
-  /// In en, this message translates to:
-  /// **'Started at {position}'**
-  String sleepSpotSessionNoAwake(String position);
-
   /// No description provided for @sleepSpotSessionTimer.
   ///
   /// In en, this message translates to:
@@ -19479,23 +19431,11 @@ abstract class AppLocalizations {
   /// **'Still playing'**
   String get sleepSpotSessionOngoing;
 
-  /// No description provided for @sleepSpotSessionAccidental.
-  ///
-  /// In en, this message translates to:
-  /// **'Under three minutes, probably by accident'**
-  String get sleepSpotSessionAccidental;
-
   /// No description provided for @sleepSpotSessionFromButton.
   ///
   /// In en, this message translates to:
   /// **'Started from the headphones'**
   String get sleepSpotSessionFromButton;
-
-  /// No description provided for @sleepSpotJumpToStop.
-  ///
-  /// In en, this message translates to:
-  /// **'Where it stopped'**
-  String get sleepSpotJumpToStop;
 
   /// No description provided for @sleepSpotShowEarlier.
   ///
@@ -19533,17 +19473,77 @@ abstract class AppLocalizations {
   /// **'Nothing recorded.'**
   String get appExitsNone;
 
-  /// No description provided for @sleepSpotShowShort.
-  ///
-  /// In en, this message translates to:
-  /// **'Show {count} short plays'**
-  String sleepSpotShowShort(String count);
-
   /// No description provided for @sleepSpotHideShort.
   ///
   /// In en, this message translates to:
   /// **'Hide short plays'**
   String get sleepSpotHideShort;
+
+  /// No description provided for @sleepSpotSessionLastSign.
+  ///
+  /// In en, this message translates to:
+  /// **'Last sign of you {time}, at {position}'**
+  String sleepSpotSessionLastSign(String time, String position);
+
+  /// No description provided for @sleepSpotNothingAtTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was playing around {time}.'**
+  String sleepSpotNothingAtTime(String time);
+
+  /// No description provided for @sleepSpotShowShort.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Show 1 short play} other{Show {count} short plays}}'**
+  String sleepSpotShowShort(int count);
+
+  /// No description provided for @sleepSpotSessionShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Under three minutes'**
+  String get sleepSpotSessionShort;
+
+  /// No description provided for @sleepSpotListenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen in'**
+  String get sleepSpotListenTitle;
+
+  /// No description provided for @sleepSpotListenHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Go down the times until it stops sounding familiar, then go back one. This stays open, and Go back undoes it all.'**
+  String get sleepSpotListenHint;
+
+  /// No description provided for @sleepSpotEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get sleepSpotEnd;
+
+  /// No description provided for @sleepSpotCantPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start this one. Check your connection, or press play first.'**
+  String get sleepSpotCantPlay;
+
+  /// No description provided for @sleepSpotListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening from {position}'**
+  String sleepSpotListening(String position);
+
+  /// No description provided for @sleepSpotGoBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back'**
+  String get sleepSpotGoBack;
+
+  /// No description provided for @sleepSpotKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay here'**
+  String get sleepSpotKeep;
 }
 
 class _AppLocalizationsDelegate

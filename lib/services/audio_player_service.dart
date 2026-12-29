@@ -1847,12 +1847,28 @@ class AudioPlayerService extends ChangeNotifier {
     double? overridePosition,
   }) {
     if (_currentItemId == null) return;
+    if (type == PlaybackEventType.syncServer) _lastHistoryBeat = DateTime.now();
     _history.log(
       itemId: _currentItemId!,
       type: type,
       positionSeconds: overridePosition ?? position.inMilliseconds / 1000.0,
       detail: detail,
+      episodeId: _currentEpisodeId,
     );
+  }
+
+  DateTime _lastHistoryBeat = DateTime(2000);
+
+  /// Offline and downloaded playback has no server syncs to mark time with,
+  /// so an app killed in the night left nothing between Play and the next
+  /// morning. Note the position about once a minute while playing; the history
+  /// thins these out.
+  void _historyBeat(double positionSeconds) {
+    if (_player?.playing != true) return;
+    final now = DateTime.now();
+    if (now.difference(_lastHistoryBeat).inSeconds < 60) return;
+    _lastHistoryBeat = now;
+    _logEvent(PlaybackEventType.syncLocal, overridePosition: positionSeconds);
   }
 
   static String _formatPos(Duration d) {
@@ -3205,6 +3221,10 @@ class AudioPlayerService extends ChangeNotifier {
               // prompts rewind like a manual pause, gated by activationDelay.
               await service._player?.pause();
               service._lastPauseTime = DateTime.now();
+              service._logEvent(
+                PlaybackEventType.pause,
+                detail: 'Paused by another app',
+              );
               // Keep the spot on this phone, though: without it a server copy
               // up to a sync behind could be taken for newer (GH #440).
               unawaited(service._saveProgressLocal(service.position));
@@ -6961,7 +6981,7 @@ class AudioPlayerService extends ChangeNotifier {
       duration: _totalDuration,
       speed: speed,
     );
-    // _logEvent(PlaybackEventType.syncLocal); // too noisy for history
+    _historyBeat(ct);
   }
 
   DateTime _lastServerSync = DateTime.now();
