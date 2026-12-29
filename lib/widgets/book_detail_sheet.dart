@@ -1,6 +1,7 @@
 import '../services/book_transcriber.dart';
 import 'book_transcribe_sheet.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'dart:math' as math;
+import 'expressive.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -8,7 +9,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'overlay_toast.dart';
 import 'narration_download_dialog.dart';
@@ -16,11 +16,19 @@ import '../services/media_overlay.dart';
 import '../services/narration_service.dart';
 import '../services/read_listen_sync.dart';
 import '../services/book_dock.dart';
+import '../services/whole_books.dart';
+import 'provider_logo.dart';
+import '../services/bookorbit_email.dart';
 import '../services/bookorbit_mapper.dart';
 import 'absorb_placement.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:palette_generator/palette_generator.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import '../utils/cover_accent.dart';
+import '../tv/tv_book_screen.dart' show openTvBook;
+import '../utils/app_platform.dart';
+import '../utils/audible_url.dart';
+import '../utils/desktop_workspace.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:http/http.dart' as http;
@@ -31,6 +39,8 @@ import 'package:intl/intl.dart';
 import '../l10n/app_localizations.dart';
 import '../utils/read_status.dart';
 import 'book_stats_sheet.dart';
+import 'book_activity_card.dart';
+import '../screens/reading_log_screen.dart';
 import '../services/book_stats_service.dart';
 import '../services/wording.dart';
 import '../providers/auth_provider.dart';
@@ -42,6 +52,8 @@ import '../services/bookmark_preview_player.dart';
 import '../services/bookmark_service.dart';
 import '../services/download_service.dart';
 import '../services/narrated_books.dart';
+import 'book_files_sheet.dart';
+import 'bookorbit_send_sheet.dart';
 import '../services/transcription_service.dart';
 import '../services/ebook_cache.dart';
 import '../services/progress_sync_service.dart';
@@ -55,39 +67,115 @@ import 'author_books_sheet.dart';
 import 'narrator_books_sheet.dart';
 import 'series_books_sheet.dart';
 import 'absorbing_shared.dart';
+import 'action_pill.dart';
+import 'grow_in.dart';
 import 'html_description.dart';
+import 'companion_rating_section.dart';
+import '../services/companion_ratings.dart';
+import '../services/companion_notes.dart';
+import '../services/companion_reading.dart';
+import '../services/companion_service.dart';
+import 'recommend_sheet.dart';
+import 'listen_from_spot.dart';
 import 'metadata_lookup_sheet.dart';
 import 'playlist_picker_sheet.dart';
 import 'collection_picker_sheet.dart';
 import 'delete_confirm_dialog.dart';
 import 'absorb_wave_icon.dart';
+import '../utils/phone_sideways.dart';
+import 'adaptive_modal.dart';
+import 'book_details_card.dart';
+import 'book_dock_batch.dart';
+import 'book_dock_join_sheet.dart';
+import 'flip_to_player.dart';
 import 'stackable_sheet.dart';
+import 'tonal_book_theme.dart';
+import '../services/web_address.dart';
 import 'ebook_router.dart';
 import '../utils/duration_format.dart';
 import '../utils/share_origin.dart';
+import '../utils/local_path.dart';
+import '../utils/haptics.dart';
+import 'card_backdrop.dart';
+import 'reduce_motion.dart';
 
 // ─── BOOK DETAIL BOTTOM SHEET ───────────────────────────────
 
+/// A book's details, the size and place of a player card. Opened from a
+/// cover they grow out of it, and given a player card as [front] they are its
+/// back, which it turns over to. [grownFrom] is the cover they grow out of
+/// when it isn't the one tapped.
 void showBookDetailSheet(
   BuildContext context,
   String itemId, {
+  TurnsOver? front,
+  CoverOriginState? grownFrom,
+  Map<String, dynamic>? item,
   String? sourcePlaylistId,
   String? sourceCollectionId,
   String? sourceCollectionName,
 }) {
-  showStackableSheet(
-    context: context,
-    useSafeArea: true,
-    initialChildSize: 0.85,
-    maxChildSize: 0.95,
-    builder: (ctx, sc) => _BookDetailSheetContent(
-      itemId: itemId,
-      scrollController: sc,
-      sourcePlaylistId: sourcePlaylistId,
-      sourceCollectionId: sourceCollectionId,
-      sourceCollectionName: sourceCollectionName,
+  if (AppPlatform.isTv) {
+    openTvBook(context, {'id': itemId});
+    return;
+  }
+  final origin = front == null ? grownFrom ?? CoverOrigin.within(context) : null;
+  final lib = context.read<LibraryProvider>();
+  showStackableCard(
+    context,
+    address: WebLocation.bookPopup(itemId),
+    BookDetailsCardRoute(
+      workspace: isDesktopWorkspace(context),
+      still: PlayerSettings.einkMode || MediaQuery.disableAnimationsOf(context),
+      front: front,
+      origin: origin,
+      from: front == null ? cardSpot(context) : null,
+      cover: origin == null ? null : fullSizeCover(lib, itemId, square: origin.isSquare),
+      onClosed: stackableCardClosed,
+      builder: (ctx, sc) => TonalBookTheme(
+      card: !isDesktopWorkspace(context),
+      child: _BookDetailSheetContent(
+        itemId: itemId,
+        scrollController: sc,
+        initialItem: (lib.isOffline ? _keptItem(itemId) : null) ??
+            WholeBooks.of(context.read<AuthProvider>(), itemId) ??
+            item ??
+            origin?.widget.item,
+        coverShown: front?.backCover != null,
+        sourcePlaylistId: sourcePlaylistId,
+        sourceCollectionId: sourceCollectionId,
+        sourceCollectionName: sourceCollectionName,
+      ),
+      ),
     ),
   );
+}
+
+/// The book as it was saved with its download or kept ebook.
+Map<String, dynamic>? _keptItem(String itemId) {
+  final sessionData =
+      DownloadService().getInfo(itemId).sessionData ?? DownloadService().keptEbook(itemId)?.sessionData;
+  if (sessionData == null) return null;
+  try {
+    final session = jsonDecode(sessionData) as Map<String, dynamic>;
+    // Prefer full libraryItem if it wasn't stripped
+    final whole = session['libraryItem'] as Map<String, dynamic>?;
+    if (whole != null) return whole;
+    // Build a synthetic item from session-level fields (mediaMetadata,
+    // chapters, duration) which survive the libraryItem strip.
+    final meta = session['mediaMetadata'] as Map<String, dynamic>?;
+    if (meta == null) return null;
+    return {
+      'id': itemId,
+      'media': {
+        'metadata': meta,
+        'duration': session['duration'],
+        'chapters': session['chapters'],
+      },
+    };
+  } catch (_) {
+    return null;
+  }
 }
 
 /// Long-press shortcut: a compact sheet with Absorb + Download up top and the
@@ -106,14 +194,17 @@ void showQuickActionsSheet(
     useSafeArea: true,
     initialChildSize: 0.6,
     maxChildSize: 0.92,
-    builder: (ctx, sc) => _BookDetailSheetContent(
-      itemId: itemId,
-      scrollController: sc,
-      quick: true,
-      initialItem: initialItem,
-      sourcePlaylistId: sourcePlaylistId,
-      sourceCollectionId: sourceCollectionId,
-      sourceCollectionName: sourceCollectionName,
+    desktopWidth: 520,
+    builder: (ctx, sc) => TonalBookTheme(
+      child: _BookDetailSheetContent(
+        itemId: itemId,
+        scrollController: sc,
+        quick: true,
+        initialItem: initialItem,
+        sourcePlaylistId: sourcePlaylistId,
+        sourceCollectionId: sourceCollectionId,
+        sourceCollectionName: sourceCollectionName,
+      ),
     ),
   );
 }
@@ -155,7 +246,7 @@ class BookDetailInfoChip extends StatelessWidget {
             size: 12,
             color: onTap != null
                 ? cs.tertiary
-                : cs.onSurface.withValues(alpha: 0.3),
+                : fadedInk(context, 0.3),
           ),
           const SizedBox(width: 4),
           Flexible(
@@ -185,6 +276,10 @@ class _BookDetailSheetContent extends StatefulWidget {
   final String? sourcePlaylistId;
   final String? sourceCollectionId;
   final String? sourceCollectionName;
+
+  /// The player card has a cover for the book, whatever the copy it was
+  /// opened with says.
+  final bool coverShown;
   const _BookDetailSheetContent({
     required this.itemId,
     required this.scrollController,
@@ -193,6 +288,7 @@ class _BookDetailSheetContent extends StatefulWidget {
     this.sourcePlaylistId,
     this.sourceCollectionId,
     this.sourceCollectionName,
+    this.coverShown = false,
   });
   @override State<_BookDetailSheetContent> createState() => _BookDetailSheetContentState();
 }
@@ -201,6 +297,15 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   Map<String, dynamic>? _item;
   Map<String, dynamic>? _rating;
   String? _asin;
+  // What people on this server gave the book, when it has an Absorb
+  // companion with ratings on, and on BookOrbit your own stars.
+  late final BookRatingsModel _serverRatings = BookRatingsModel(widget.itemId);
+  bool _canRecommend = false;
+  // Your own note on this book, kept by the companion on a server with no
+  // place for one. Null when there is no companion to keep it.
+  String? _companionNote;
+  // Other people on the server who share what they read and are on this book.
+  List<BookReader> _alsoReading = const [];
   // BookOrbit only: its "more like this" picks for the book.
   List<Map<String, dynamic>> _similar = const [];
   bool _similarLoaded = false;
@@ -211,6 +316,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   // up; BookOrbit tells its web page over a socket Absorb doesn't keep.
   Timer? _dockPoll;
   bool _isLoading = true;
+  // Opened on a list's short copy, and the server hasn't sent the rest.
+  bool _shortCopy = false;
+  // What the top of the card has shown, so only a first time is animated.
+  final _arrived = <String>{};
   bool _bookmarksExpanded = false;
   BookmarkPreviewPlayer? _preview;
   bool? _loggedPreviewVisible;
@@ -231,6 +340,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   // surfaces fall back to it; Save/Send still need the server's file entry.
   Map<String, dynamic>? _cachedEbookFallback;
   ColorScheme? _rawCoverScheme;
+  Color? _coverSeed;
   String? _coverSchemeUrl; // URL the current scheme was derived from
 
   double get _displaySpeed {
@@ -242,7 +352,19 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   /// The cover-derived scheme, unless the user has chosen a manual app color
   /// and opted to use it everywhere - then book pages wear that color too.
   ColorScheme? get _coverScheme {
-    if (colorSourceNotifier.value == 'manual' && useColorEverywhereNotifier.value) {
+    if (PlayerSettings.einkMode) return null;
+    final everywhere = colorSourceNotifier.value == 'manual' && useColorEverywhereNotifier.value;
+    // A details card on the Tonal card background is in the player card's
+    // colors already.
+    if (_cardLook && detailsCardBackground() == 'tonal' && cardBackdropColor(_coverSeed) != null) {
+      return Theme.of(context).colorScheme;
+    }
+    // Under the Tonal background the sheet's theme is already in this book's
+    // color (or the picked one), with an accent that reads on it.
+    if (tonalLook && (everywhere || _rawCoverScheme != null)) {
+      return Theme.of(context).colorScheme;
+    }
+    if (everywhere) {
       return manualColorScheme(manualSeedNotifier.value, Theme.of(context).brightness);
     }
     return _rawCoverScheme;
@@ -268,11 +390,30 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final auth = context.read<AuthProvider>();
     final api = auth.apiService;
     if (item == null || api == null || auth.isBookOrbit || _localNarration != null) return;
-    if (!PlayerSettings.isEbookOnly(item, countNarration: false)) return;
+    final narration = NarrationService.instance;
+    // A read along beside the audiobook is looked for quietly, ready for the
+    // reader. Finding one only takes Sync position away.
+    if (!PlayerSettings.isEbookOnly(item, countNarration: false)) {
+      if (narration.hasReadAlongToLookFor(api, item)) {
+        unawaited(narration.findReadAlong(api, item).then((o) {
+          if (o != null && mounted) setState(() {});
+        }));
+      }
+      return;
+    }
+    // The package says it reads itself aloud: that settles the buttons while
+    // the timings are still coming.
+    void narrated(double? duration) {
+      if (duration == null || duration <= 0 || !mounted) return;
+      debugPrint('[Narration] ${widget.itemId}: narrated by its package - showing it as an audiobook now');
+      unawaited(NarratedBooks.set(widget.itemId, duration).then((_) {
+        if (mounted && _lookingForNarration) setState(() => _lookingForNarration = false);
+      }));
+    }
     final ebookFile = resolveEbookFile(item);
-    final unknown = ebookFile != null &&
-        ebookExtFromFile(ebookFile) == '.epub' &&
-        !NarratedBooks.checked(widget.itemId);
+    final readAlongToFind = narration.hasReadAlongToLookFor(api, item);
+    final unknown = readAlongToFind ||
+        (ebookFile != null && ebookExtFromFile(ebookFile) == '.epub' && !NarratedBooks.checked(widget.itemId));
     if (unknown) {
       setState(() => _lookingForNarration = true);
       // A slow server doesn't hold the buttons back for long.
@@ -284,21 +425,22 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       });
     }
     MediaOverlay? o;
+    // A read along kept beside a plain primary EPUB is the book's audio.
+    if (readAlongToFind) {
+      try {
+        o = await narration.findReadAlong(api, item, onNarrated: narrated);
+        if (o != null) await narration.markAudiobook(widget.itemId, o);
+      } catch (e) {
+        debugPrint('[ReadAlong] ${widget.itemId}: looking for a read along failed: $e');
+      }
+    }
     // A look that fails (rather than finding no narration) gets one more go,
     // so a hiccup doesn't leave a narrated EPUB showing as a plain ebook.
-    for (var attempt = 1; attempt <= 2 && mounted; attempt++) {
+    for (var attempt = 1; o == null && attempt <= 2 && mounted; attempt++) {
       try {
-        o = await NarrationService.instance.probe(api, item, onNarrated: (duration) {
-          // The package says it reads itself aloud: that settles the buttons
-          // while the timings are still coming.
-          if (duration == null || duration <= 0 || !mounted) return;
-          debugPrint('[Narration] ${widget.itemId}: narrated by its package - showing it as an audiobook now');
-          unawaited(NarratedBooks.set(widget.itemId, duration).then((_) {
-            if (mounted && _lookingForNarration) setState(() => _lookingForNarration = false);
-          }));
-        });
-        if (o != null) await NarrationService.instance.markAudiobook(widget.itemId, o);
-        final known = await NarrationService.instance.knownNarrated(widget.itemId);
+        o = await narration.probe(api, item, onNarrated: narrated);
+        if (o != null) await narration.markAudiobook(widget.itemId, o);
+        final known = await narration.knownNarrated(widget.itemId);
         // Looked at before the list kept plain EPUBs too.
         if (o == null && known == false && !NarratedBooks.checked(widget.itemId)) {
           await NarratedBooks.set(widget.itemId, null);
@@ -327,22 +469,34 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
 
   /// An Audiobookshelf EPUB that reads itself aloud plays from the phone, so
   /// until its narration is downloaded the Absorb button offers that instead.
+  /// An Audiobookshelf narrated EPUB streams from the server, so only one
+  /// that isn't on the phone while offline has to be downloaded first.
   bool _needsNarrationDownload(AuthProvider auth) =>
       !auth.isBookOrbit &&
+      context.read<LibraryProvider>().isOffline &&
       (NarratedBooks.contains(widget.itemId) ||
           ((_item?['media'] as Map?)?['narration'] as Map?)?['local'] == true) &&
       !NarrationService.instance.hasLocalAudio(widget.itemId);
+
+  /// The main buttons' corners: round ends under the Expressive look, as
+  /// the player card's buttons have.
+  BorderRadius _mainCorners(double height, {double radius = 16}) =>
+      BorderRadius.circular(expressiveNotifier.value ? height / 2 : radius);
+
+  /// How far along a book is, filled in from the left of a main button.
+  Widget _progressFill(double value, Color color) =>
+      FractionallySizedBox(widthFactor: value.clamp(0.0, 1.0), child: Container(color: color));
 
   Widget _lookingButton(Color accent, Color onAccent, {double height = 52, double radius = 16}) => SizedBox(
         height: height,
         child: Material(
           color: accent.withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(radius),
+          borderRadius: _mainCorners(height, radius: radius),
           child: Center(
             child: SizedBox(
               width: 20,
               height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2, color: onAccent),
+              child: AdaptiveSpinner(strokeWidth: 2, color: onAccent),
             ),
           ),
         ),
@@ -355,13 +509,19 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     if (widget.initialItem != null) {
       _item = widget.initialItem;
       _isLoading = false;
+      _shortCopy = !widget.quick &&
+          !context.read<LibraryProvider>().isOffline &&
+          WholeBooks.of(context.read<AuthProvider>(), widget.itemId) == null;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _deriveCoverScheme();
       });
+      if (!widget.quick) unawaited(_showSavedRating());
     }
     _loadItem();
     _loadBookmarks();
     _warmStats();
+    unawaited(_serverRatings.load(context.read<AuthProvider>()));
+    unawaited(_loadCompanionExtras());
     PlayerSettings.getSyncReadingListening().then((on) {
       if (mounted && on != _autoSync) setState(() => _autoSync = on);
     });
@@ -391,6 +551,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     _dockPoll?.cancel();
     _preview?.removeListener(_onPreviewChanged);
     _preview?.dispose();
+    _serverRatings.dispose();
     super.dispose();
   }
 
@@ -419,152 +580,39 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         .ensureLoaded(widget.itemId, api, isAdmin: auth.isAdmin));
   }
 
-  String _sessionDay(BuildContext context, int ms) {
-    final d = DateTime.fromMillisecondsSinceEpoch(ms);
-    final locale = Localizations.localeOf(context).toString();
-    return d.year == DateTime.now().year
-        ? DateFormat.MMMd(locale).format(d)
-        : DateFormat.yMMMd(locale).format(d);
-  }
-
-  String _sessionWhen(BuildContext context, int ms) {
-    final d = DateTime.fromMillisecondsSinceEpoch(ms);
-    final locale = Localizations.localeOf(context).toString();
-    return '${_sessionDay(context, ms)}, ${DateFormat.jm(locale).format(d)}';
-  }
-
   Widget _listeningStatsBlock(BuildContext context, ColorScheme cs, TextTheme tt, Color accent, String title) {
-    final l = AppLocalizations.of(context)!;
-    final me = context.read<AuthProvider>().username;
-    return ListenableBuilder(
-      listenable: BookStatsService.instance.stats(widget.itemId),
-      builder: (context, _) {
-        final s = BookStatsService.instance.stats(widget.itemId);
-        final sessions = s.sessions;
-        Widget stat(String label, String value) => Expanded(
-              child: Column(children: [
-                Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
-                const SizedBox(height: 2),
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-                    style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
-              ]),
-            );
-        return Container(
-          decoration: BoxDecoration(
-            color: cs.onSurface.withValues(alpha: 0.04),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: cs.onSurface.withValues(alpha: 0.08)),
-          ),
-          child: Column(children: [
-            InkWell(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-              onTap: () => showBookStatsSheet(context, itemId: widget.itemId, title: title),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
-                child: Row(children: [
-                  Icon(Icons.insights_rounded, size: 18, color: accent),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text(l.bookStatsAction,
-                      style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface))),
-                  // Admins: how many others are on this book. A spinner while
-                  // the first scan for it is still running.
-                  if (s.isAdmin && s.serverLoading && s.users.isEmpty && s.checkedAt == null)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: SizedBox(width: 12, height: 12,
-                          child: CircularProgressIndicator(strokeWidth: 1.5, color: cs.onSurfaceVariant)),
-                    )
-                  else if (s.isAdmin && (s.checkedAt != null || s.users.isNotEmpty)) ...[
-                    Text(l.detailOtherListeners(s.othersCount(me)),
-                        style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
-                    const SizedBox(width: 4),
-                  ],
-                  Icon(Icons.chevron_right_rounded, size: 20, color: cs.onSurface.withValues(alpha: 0.4)),
-                ]),
+    final auth = context.read<AuthProvider>();
+    final bookOrbit = auth.apiService?.isBookOrbit == true;
+    return BookActivityCard(
+      itemId: widget.itemId,
+      bookOrbit: bookOrbit,
+      accent: accent,
+      me: auth.username,
+      meId: auth.userId,
+      onOpen: () => bookOrbit
+          ? _openReadingLog(title, accent)
+          : showBookStatsSheet(context, itemId: widget.itemId, title: title),
+      onOthers: () => showBookStatsSheet(context, itemId: widget.itemId, title: title),
+      onAllSessions: bookOrbit
+          ? null
+          : () => showPlaybackHistorySheet(
+                context,
+                itemId: widget.itemId,
+                initialTab: PlaybackHistoryTab.sessions,
+                accent: accent,
               ),
-            ),
-            if (s.loading && !s.failed)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(14, 0, 14, 14),
-                child: LinearProgressIndicator(minHeight: 2),
-              )
-            else if (s.failed)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                child: Text(l.statsCouldNotLoad, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-              )
-            else if (sessions.isEmpty && s.mySessions == 0)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                child: Text(l.detailSessionsNone, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-              )
-            else ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 10),
-                child: Row(children: [
-                  stat(l.bookStatsListened, formatHm(s.mySeconds)),
-                  stat(l.bookStatsSessions, '${s.mySessions}'),
-                  stat(l.bookStatsLast, s.myLast == null ? '-' : _sessionDay(context, s.myLast!)),
-                ]),
-              ),
-              if (sessions.isNotEmpty) ...[
-                Divider(height: 1, color: cs.onSurface.withValues(alpha: 0.08)),
-                for (final sess in sessions.take(5)) _sessionRow(context, cs, tt, sess),
-              ],
-              if (sessions.length > 5)
-                InkWell(
-                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(16)),
-                  onTap: () => showPlaybackHistorySheet(
-                    context,
-                    itemId: widget.itemId,
-                    initialTab: PlaybackHistoryTab.sessions,
-                    accent: accent,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    child: Center(child: Text(l.detailSessionsAll(sessions.length),
-                        style: tt.labelMedium?.copyWith(color: accent, fontWeight: FontWeight.w600))),
-                  ),
-                )
-              else
-                const SizedBox(height: 6),
-            ],
-          ]),
-        );
-      },
     );
   }
-  Widget _sessionRow(BuildContext context, ColorScheme cs, TextTheme tt, Map<String, dynamic> s) {
-    final at = (s['updatedAt'] as num?)?.toInt() ?? (s['startedAt'] as num?)?.toInt();
-    final listened = (s['timeListening'] as num?)?.toDouble() ?? 0;
-    final start = (s['startTime'] as num?)?.toDouble() ?? 0;
-    final end = (s['currentTime'] as num?)?.toDouble() ?? start;
-    final device = s['deviceInfo'] as Map<String, dynamic>?;
-    final place = (device?['deviceName'] as String?) ?? (device?['clientName'] as String?) ?? '';
-    final where = s['mediaPlayer'] == ApiService.readingMediaPlayer
-        ? [place, AppLocalizations.of(context)!.sessionReading].where((p) => p.isNotEmpty).join(' · ')
-        : place;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(at == null ? '-' : _sessionWhen(context, at),
-                style: tt.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.8))),
-            const SizedBox(height: 2),
-            Text(
-              '${formatHm(start / _displaySpeed)} - ${formatHm(end / _displaySpeed)}'
-              '${where.isNotEmpty ? '  ·  $where' : ''}',
-              maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: tt.labelSmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.4)),
-            ),
-          ]),
-        ),
-        const SizedBox(width: 8),
-        Text(formatHm(listened), style: tt.labelMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
-      ]),
-    );
+
+  void _openReadingLog(String title, Color accent) {
+    final itemId = widget.itemId;
+    final item = _item;
+    final nav = contentNavigator(context);
+    if (isDesktopWorkspace(context)) {
+      Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    }
+    nav.push(MaterialPageRoute(
+        builder: (_) => ReadingLogScreen(itemId: itemId, title: title, item: item, accent: accent)));
   }
 
   Future<void> _loadBookmarks() async {
@@ -582,6 +630,23 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     });
   }
 
+  /// A read along made from File info is a new file on the book, and it
+  /// changes the buttons.
+  void _filesChanged() {
+    if (mounted) _loadItem();
+  }
+
+  /// The stars from last time, in place before the card has opened.
+  Future<void> _showSavedRating() async {
+    if (!context.read<AuthProvider>().isBookOrbit && !await PlayerSettings.getShowAudibleRating()) return;
+    final saved = await ApiService.getCachedAudibleRating(widget.itemId);
+    if (saved == null || !mounted || _rating != null) return;
+    setState(() {
+      _rating = saved;
+      _asin = saved['asin'] as String?;
+    });
+  }
+
   Future<void> _loadItem() async {
     debugPrint('[BookDetail] _loadItem start item=${widget.itemId}');
     final loadStart = DateTime.now();
@@ -596,6 +661,11 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       try {
         final item = await api.getLibraryItem(widget.itemId);
         debugPrint('[BookDetail] server fetch done in ${DateTime.now().difference(loadStart).inMilliseconds}ms (item=${item != null ? "ok" : "null"})');
+        if (item != null && mounted && _item != null) {
+          // A card already showing its words lands before they change.
+          final route = context.getInheritedWidgetOfExactType<BookDetailsCardScope>()?.route;
+          if (route != null && !route.unseen) await route.settled;
+        }
         if (item != null && mounted) {
           // Apply local metadata overrides
           final overrideService = MetadataOverrideService();
@@ -606,7 +676,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
             _hasLocalOverride = true;
           }
 
-          setState(() { _item = finalItem; _isLoading = false; });
+          WholeBooks.keep(auth, widget.itemId, finalItem);
+          ProviderLogo.warm(api.baseUrl, lib.mediaHeaders, finalItem);
+          if (!mounted) return;
+          setState(() { _item = finalItem; _isLoading = false; _shortCopy = false; });
           unawaited(_probeNarration());
           _loadCoverShape();
           if (BookDockInfo.of(finalItem)?.isWorking ?? false) {
@@ -621,7 +694,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
             unawaited(_loadSimilar(api));
           }
 
-          // Fetch Audible rating
+          // Fetch Audible rating, unless the stars are switched off in
+          // Library settings; then nothing is looked up or shown. BookOrbit
+          // sends its ratings with the book, so the switch is ABS only.
+          if (!api.isBookOrbit && !await PlayerSettings.getShowAudibleRating()) return;
           final media = finalItem['media'] as Map<String, dynamic>? ?? {};
           final metadata = media['metadata'] as Map<String, dynamic>? ?? {};
           final asin = metadata['asin'] as String?;
@@ -670,38 +746,12 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
 
     // Offline fallback: build item from local download data
     final dl = DownloadService().getInfo(widget.itemId);
-    final sessionData =
-        dl.sessionData ?? DownloadService().keptEbook(widget.itemId)?.sessionData;
-    if (sessionData != null) {
-      try {
-        final session = jsonDecode(sessionData) as Map<String, dynamic>;
-        // Prefer full libraryItem if it wasn't stripped
-        final localItem = session['libraryItem'] as Map<String, dynamic>?;
-        if (localItem != null && mounted) {
-          setState(() { _item = localItem; _isLoading = false; });
-          _loadCoverShape();
-          _deriveCoverScheme();
-          return;
-        }
-        // Build a synthetic item from session-level fields (mediaMetadata,
-        // chapters, duration) which survive the libraryItem strip.
-        final meta = session['mediaMetadata'] as Map<String, dynamic>?;
-        if (meta != null && mounted) {
-          setState(() {
-            _item = {
-              'id': widget.itemId,
-              'media': {
-                'metadata': meta,
-                'duration': session['duration'],
-                'chapters': session['chapters'],
-              },
-            };
-            _isLoading = false;
-          });
-          _deriveCoverScheme();
-          return;
-        }
-      } catch (_) {}
+    final kept = _keptItem(widget.itemId);
+    if (kept != null && mounted) {
+      setState(() { _item = kept; _isLoading = false; _shortCopy = false; });
+      _loadCoverShape();
+      _deriveCoverScheme();
+      return;
     }
     // Minimal fallback from DownloadInfo metadata
     if (dl.title != null && mounted) {
@@ -725,6 +775,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   }
 
   void _deriveCoverScheme() {
+    // The picked color is used in place of the cover's.
+    if (pickedColorEverywhere()) return;
     try {
     final url = _coverUrl;
     if (url == null) {
@@ -739,23 +791,38 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     _coverSchemeUrl = url;
     final brightness = Theme.of(context).brightness;
     final ImageProvider provider;
-    if (url.startsWith('/')) {
+    if (isLocalFilePath(url)) {
       provider = FileImage(File(url));
     } else {
       final lib = context.read<LibraryProvider>();
-      provider = CachedNetworkImageProvider(url, headers: lib.mediaHeaders);
+      provider = CachedNetworkImageProvider(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, url, headers: lib.mediaHeaders);
     }
-    final t0 = DateTime.now();
-    debugPrint('[BookDetail] _deriveCoverScheme start url=$url');
-    PaletteGenerator.fromImageProvider(provider, maximumColorCount: 16)
-        .then((palette) {
-      debugPrint('[BookDetail] PaletteGenerator ok in ${DateTime.now().difference(t0).inMilliseconds}ms');
-      final seedColor = accentFromCoverPalette(palette);
+    // A cover seen before colors the sheet in the same frame it opens.
+    final known = CoverAccents.known(url);
+    if (known != null) {
+      debugPrint('[BookDetail] cover accent known: ${known.toARGB32().toRadixString(16)}');
+      _rawCoverScheme = schemeFromCover(known, brightness);
+      _coverSeed = known;
+      if (mounted) {
+        TonalBookTheme.setCover(context, known);
+        setState(() {});
+      }
+      return;
+    }
+    CoverAccents.seed(url, provider).then((seedColor) async {
+      debugPrint('[BookDetail] cover accent: ${seedColor?.toARGB32().toRadixString(16)}');
       if (seedColor == null || !mounted) return;
-      setState(() => _rawCoverScheme = ColorScheme.fromSeed(
-        seedColor: seedColor, brightness: brightness));
+      // Recoloring everything while the card grows would hold it up, so a
+      // color found on the way waits until it has landed.
+      await cardSettled(context);
+      if (!mounted) return;
+      TonalBookTheme.setCover(context, seedColor);
+      setState(() {
+        _rawCoverScheme = schemeFromCover(seedColor, brightness);
+        _coverSeed = seedColor;
+      });
     }).catchError((e) {
-      debugPrint('[BookDetail] PaletteGenerator error after ${DateTime.now().difference(t0).inMilliseconds}ms: $e');
+      debugPrint('[BookDetail] cover accent failed: $e');
       if (!mounted) return;
       setState(() {
         _coverSchemeUrl = null;
@@ -770,22 +837,26 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     }
   }
 
-  String? get _coverUrl {
-    final localCover = _item?['_localCoverUrl'] as String?;
-    if (localCover != null && localCover.isNotEmpty) return localCover;
+  bool get _hasCover {
+    if (widget.coverShown) return true;
+    if (MetadataOverrideService().coverUrlFor(widget.itemId) != null) return true;
     final media = _item?['media'] as Map<String, dynamic>?;
     final coverPath = media?['coverPath'] as String?;
-    if (coverPath == null || coverPath.isEmpty) return null;
+    return coverPath != null && coverPath.isNotEmpty;
+  }
+
+  String? get _coverUrl {
+    if (!_hasCover) return null;
     return context.read<LibraryProvider>().getCoverUrl(widget.itemId, width: 800);
   }
 
+  /// A details card on a phone, which looks like the player card. The quick
+  /// sheet and the workspace keep the sheet's own look.
+  bool get _cardLook => !widget.quick && BookDetailsCardScope.maybeOf(context) != null && !isDesktopWorkspace(context);
+
   /// Full-res cover for the viewer and sharing.
   String? get _fullResCoverUrl {
-    final localCover = _item?['_localCoverUrl'] as String?;
-    if (localCover != null && localCover.isNotEmpty) return localCover;
-    final media = _item?['media'] as Map<String, dynamic>?;
-    final coverPath = media?['coverPath'] as String?;
-    if (coverPath == null || coverPath.isEmpty) return null;
+    if (!_hasCover) return null;
     return context.read<LibraryProvider>().getCoverUrl(widget.itemId, width: 4000);
   }
 
@@ -794,18 +865,45 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final l = AppLocalizations.of(context)!;
+    // In a desktop dialog the dialog already rounds and frames it; a sheet's
+    // rounded top inside that read as a phone sheet stuck in a box.
+    final inCard = BookDetailsCardScope.maybeOf(context);
+    final inDialog = inCard != null || ModalSurface.isDesktopOf(context);
+    Widget fadeIn(Widget child) => inCard == null ? child : CardContentFade(route: inCard.route, child: child);
     return Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, borderRadius: const BorderRadius.vertical(top: Radius.circular(24))),
+      decoration: BoxDecoration(
+        color: sheetFill(context, Theme.of(context).scaffoldBackgroundColor),
+        borderRadius: inDialog
+            ? BorderRadius.zero
+            : const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       child: Stack(children: [
+        // A details card wears the player card's background.
+        if (_cardLook)
+          Positioned.fill(
+            child: CardBackdrop(
+              kind: detailsCardBackground(),
+              color: cardBackdropColor(_coverSeed),
+              coverUrl: _coverUrl,
+              headers: context.read<LibraryProvider>().mediaHeaders,
+              patternKey: '${widget.itemId}|',
+              progress: context.read<LibraryProvider>().getProgress(widget.itemId),
+            ),
+          )
+        else
         // Cover-derived color gradient background - lighter than blurred image.
         Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
           begin: Alignment.topCenter, end: Alignment.bottomCenter,
           stops: const [0.0, 0.4, 1.0],
           colors: [
-            (_coverScheme?.primaryContainer ?? Theme.of(context).scaffoldBackgroundColor).withValues(alpha: 0.5),
-            Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.85),
-            Theme.of(context).scaffoldBackgroundColor,
+            // Tonal: the sheet is already the book's color, so its top is
+            // a lighter shade of that, like the top of the Tonal card.
+            tonalLook
+                ? cs.surfaceContainerHighest.withValues(alpha: 0.8)
+                : ((PlayerSettings.einkMode ? null : _coverScheme?.primaryContainer) ?? Theme.of(context).scaffoldBackgroundColor).withValues(alpha: 0.5),
+            sheetFill(context, Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.85), keep: 0.4),
+            sheetFill(context, Theme.of(context).scaffoldBackgroundColor, keep: 0.4),
           ],
         )))),
         // Don't block sheet rendering on cover-scheme palette generation -
@@ -814,13 +912,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         // spinner. Accent colors fall back to the default scheme until the
         // palette resolves. Loading/failed states are wrapped in a scrollable
         // so drag-to-dismiss works even before content arrives.
-        _isLoading
+        fadeIn(_isLoading
             ? SingleChildScrollView(
                 controller: widget.scrollController,
                 physics: const AlwaysScrollableScrollPhysics(),
                 child: SizedBox(
                   height: MediaQuery.of(context).size.height * 0.85,
-                  child: Center(child: CircularProgressIndicator(strokeWidth: 2, color: cs.onSurface.withValues(alpha: 0.24))),
+                  child: Center(child: AdaptiveSpinner(strokeWidth: 2, color: cs.onSurface.withValues(alpha: 0.24))),
                 ),
               )
             : _item == null
@@ -838,7 +936,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                         ? _buildDockContent(context, cs, tt, l, BookDockInfo.of(_item)!)
                         : widget.quick
                             ? _buildQuickContent(context, cs, tt, l)
-                            : _buildContent(context, cs, tt, l)),
+                            : _buildContent(context, cs, tt, l))),
       ]),
     );
   }
@@ -858,7 +956,20 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final authorName = metadata['authorName'] as String? ?? '';
     final descRaw = metadata['description'] as String? ?? '';
     final duration = (media['duration'] as num?)?.toDouble() ?? 0;
-    final seriesEntries = metadata['series'] as List<dynamic>? ?? [];
+    // A tile's copy of the book carries one series on its own, not a list.
+    final rawSeries = metadata['series'];
+    var seriesEntries = rawSeries is List ? rawSeries : [if (rawSeries is Map) rawSeries];
+    // Or only its name, which holds the place until the full book is here.
+    final seriesName = metadata['seriesName'];
+    if (rawSeries == null && seriesName is String && seriesName.isNotEmpty && !seriesName.contains(', ')) {
+      final at = seriesName.lastIndexOf(' #');
+      seriesEntries = [
+        {
+          'name': at > 0 ? seriesName.substring(0, at) : seriesName,
+          if (at > 0) 'sequence': seriesName.substring(at + 2),
+        },
+      ];
+    }
     final genres = (metadata['genres'] as List<dynamic>?)?.cast<String>() ?? [];
     // ABS puts tags on the media object (LibraryItem.media.tags), not in
     // metadata. Some endpoints may stash them in metadata too — fall back to
@@ -899,42 +1010,133 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           'duration=${duration.toStringAsFixed(0)}s)');
     }
 
-    return ListView(controller: widget.scrollController, padding: EdgeInsets.fromLTRB(20, 8, 20, 32 + MediaQuery.of(context).viewPadding.bottom), children: [
-      Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
-        decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
-      if (_coverUrl != null) ...[
+    // The workspace layout has the room to put the book's cover and facts
+    // beside its words and buttons. Anything narrower reads top to bottom.
+    final inCard = BookDetailsCardScope.maybeOf(context);
+    // So does a phone on its side, with a smaller cover.
+    final sideways = inCard != null && PhoneSideways.of(context);
+    final twoColumns = sideways ||
+        ModalSurface.isDesktopOf(context) &&
+            (inCard?.width ?? MediaQuery.sizeOf(context).width) >= (inCard == null ? 860 : 780);
+    final sideWidth = sideways ? 204.0 : 264.0;
+    final beside = MediaQuery.paddingOf(context);
+    // What the server adds a moment after the card opens makes room for
+    // itself instead of jumping in.
+    final settling = Duration(
+        milliseconds: PlayerSettings.einkMode ||
+                MediaQuery.disableAnimationsOf(context) ||
+                (inCard?.route.unseen ?? false)
+            ? 1
+            : 220);
+    Widget settle(List<Widget> children, {CrossAxisAlignment across = CrossAxisAlignment.stretch}) => AnimatedSize(
+          duration: settling,
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: SizedBox(width: double.infinity, child: Column(crossAxisAlignment: across, children: children)),
+        );
+    Widget arrive(String what, Widget child, {Axis axis = Axis.vertical}) {
+      final first = _arrived.add(what);
+      final route = inCard?.route;
+      return LateArrival(
+        key: ValueKey('arrive-$what'),
+        late: first && route != null && !route.still && !route.unseen,
+        alignment: axis == Axis.horizontal
+            ? Alignment.centerLeft
+            : (twoColumns ? Alignment.topLeft : Alignment.topCenter),
+        axis: axis,
+        child: child,
+      );
+    }
+
+    final textAlign = twoColumns ? TextAlign.start : TextAlign.center;
+    final wrapAlign = twoColumns ? WrapAlignment.start : WrapAlignment.center;
+
+    final handle = <Widget>[
+      if (inCard?.route.front != null) SizedBox(height: 20 + inCard!.topInset)
+      else if (!ModalSurface.isDesktopOf(context)) Center(child: Container(width: 40, height: 4,
+        margin: EdgeInsets.only(top: inCard?.topInset ?? 0, bottom: 16),
+        decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2))))
+      // A desktop pop-up has no handle, so the cover gets the same room
+      // above it as blank space.
+      else const SizedBox(height: 20),
+    ];
+    final origin = inCard?.route.origin;
+    final backCover = inCard?.route.front?.backCover;
+    // A big zoom leaves a short screen, and the cover gives way so Absorb is
+    // still in view.
+    final coverHeight = math.min(240.0, MediaQuery.sizeOf(context).height * 0.3);
+    final cover = <Widget>[
+      if (inCard != null && backCover != null) ...[
+        Center(child: GestureDetector(
+          onTap: _coverUrl == null
+              ? null
+              : () => _showFullCover(context, _fullResCoverUrl ?? _coverUrl!, lib.mediaHeaders, title),
+          child: Container(
+            width: twoColumns ? sideWidth : coverHeight * backCover.aspect,
+            height: twoColumns ? sideWidth / backCover.aspect : coverHeight,
+            decoration: OutsideShadowDecoration(
+              borderRadius: BorderRadius.circular(12),
+              shadow: BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 4)),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: backCover.picture,
+          ),
+        )),
+        const SizedBox(height: 16),
+      ] else if (inCard != null && origin != null) ...[
+        Center(child: CoverLanding(
+          route: inCard.route,
+          child: GestureDetector(
+            onTap: _coverUrl == null
+                ? null
+                : () => _showFullCover(context, _fullResCoverUrl ?? _coverUrl!, lib.mediaHeaders, title),
+            child: Container(
+              width: twoColumns ? sideWidth : coverHeight * origin.aspect,
+              height: twoColumns ? sideWidth / origin.aspect : coverHeight,
+              decoration: OutsideShadowDecoration(
+                borderRadius: BorderRadius.circular(12),
+                shadow: BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 4)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(fit: StackFit.expand, children: [
+                FittedBox(
+                  fit: BoxFit.fill,
+                  child: SizedBox.fromSize(size: origin.size, child: origin.widget.cover),
+                ),
+                if (inCard.route.cover != null) inCard.route.cover!,
+              ]),
+            ),
+          ),
+        )),
+        const SizedBox(height: 16),
+      ] else if (_coverUrl != null) ...[
         Center(child: GestureDetector(
           onTap: () => _showFullCover(context, _fullResCoverUrl ?? _coverUrl!, lib.mediaHeaders, title),
           child: Container(
-            height: 240,
-            width: _squareCovers ? 240 : null,
-            decoration: BoxDecoration(
+            height: twoColumns ? (_squareCovers ? sideWidth : null) : coverHeight,
+            width: twoColumns ? sideWidth : (_squareCovers ? coverHeight : null),
+            decoration: OutsideShadowDecoration(
               borderRadius: BorderRadius.circular(12),
-              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 4))],
+              shadow: BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 4)),
             ),
             clipBehavior: Clip.antiAlias,
             child: _squareCovers
-                ? (_coverUrl!.startsWith('/')
+                ? (isLocalFilePath(_coverUrl!)
                     ? BlurPaddedCover(
-                        blurChild: Image.file(File(_coverUrl!), fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                        blurChild: softCover(_coverUrl!),
                         child: Image.file(File(_coverUrl!), fit: BoxFit.contain,
                             errorBuilder: (_, __, ___) => const SizedBox()),
                       )
                     : BlurPaddedCover(
-                        blurChild: CachedNetworkImage(
-                          imageUrl: _coverUrl!, fit: BoxFit.cover,
-                          httpHeaders: lib.mediaHeaders,
-                          errorWidget: (_, __, ___) => const SizedBox.shrink(),
-                        ),
-                        child: CachedNetworkImage(
+                        blurChild: softCover(_coverUrl!, headers: lib.mediaHeaders),
+                        child: CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
                           imageUrl: _coverUrl!, fit: BoxFit.contain,
                           httpHeaders: lib.mediaHeaders,
                           placeholder: (_, __) => const SizedBox(),
                           errorWidget: (_, __, ___) => const SizedBox(),
                         ),
                       ))
-                : CachedNetworkImage(
+                : CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
                     imageUrl: _coverUrl!, fit: BoxFit.contain,
                     httpHeaders: lib.mediaHeaders,
                     placeholder: (_, __) => const SizedBox(),
@@ -944,21 +1146,25 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         )),
         const SizedBox(height: 16),
       ],
-      Text(title, textAlign: TextAlign.center, style: tt.headlineSmall?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
-      if (subtitle.isNotEmpty) ...[
-        const SizedBox(height: 4),
-        Text(subtitle, textAlign: TextAlign.center,
-          style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant)),
-      ],
+    ];
+    final heading = <Widget>[
+      Text(title, textAlign: textAlign, style: (twoColumns ? tt.headlineMedium : tt.headlineSmall)?.copyWith(fontWeight: FontWeight.w700, color: cs.onSurface)),
+      if (subtitle.isNotEmpty)
+        arrive('subtitle', Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(subtitle, textAlign: textAlign,
+            style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant)),
+        )),
       const SizedBox(height: 4),
-      _buildAuthorLinks(context, metadata, cs, tt, accent),
-      _buildNarratorLinks(context, metadata, cs, tt, accent),
+      _buildAuthorLinks(context, metadata, cs, tt, accent, align: wrapAlign),
+      if ((metadata['narrators'] as List?)?.isNotEmpty == true ||
+          (metadata['narratorName'] as String? ?? '').trim().isNotEmpty)
+        arrive('narrator', _buildNarratorLinks(context, metadata, cs, tt, accent, align: wrapAlign)),
       // Series as a pill in the rating's style: a bounded target with its
       // own edges, so it can't be mistaken for the narrator line above it.
-      if (seriesEntries.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        Wrap(
-          alignment: WrapAlignment.center,
+      if (seriesEntries.isNotEmpty)
+        arrive('series', Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(
+          alignment: wrapAlign,
           spacing: 8,
           runSpacing: 6,
           children: [
@@ -986,14 +1192,15 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                 ),
               ),
           ],
-        ),
-      ],
+        ))),
       // ─── AUDIBLE RATING (space always reserved) ─────────
       const SizedBox(height: 8),
       if (providerBadges.isNotEmpty)
-        _providerBadgeRow(cs, lib, providerBadges)
-      else if (_rating != null && (_rating!['rating'] as num).toDouble() > 0)
-        Center(
+        arrive('badges', _providerBadgeRow(cs, lib, providerBadges, left: twoColumns,
+            each: (key, badge) => arrive('badge-$key', badge, axis: Axis.horizontal)))
+      else if (!auth.isBookOrbit && _rating != null && (_rating!['rating'] as num).toDouble() > 0)
+        Align(
+          alignment: twoColumns ? Alignment.centerLeft : Alignment.center,
           child: GestureDetector(
             onTap: _asin != null ? () => _showAudibleReviews(context) : null,
             child: Container(
@@ -1020,10 +1227,46 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           ),
         )
       else
-        const SizedBox(height: 20),
+        // The server's own rating takes this spot when there is one, so the
+        // page does not shift when it arrives.
+        ListenableBuilder(
+          listenable: _serverRatings,
+          builder: (_, __) => SizedBox(height: _serverRatings.hasAny && !lib.isOffline ? 0 : 20),
+        ),
+      if (!lib.isOffline)
+        ListenableBuilder(
+          listenable: _serverRatings,
+          builder: (_, __) => !_serverRatings.hasAny
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: EdgeInsets.only(
+                      top: providerBadges.isNotEmpty ||
+                              (_rating != null && (_rating!['rating'] as num).toDouble() > 0)
+                          ? 6
+                          : 0),
+                  child: Center(
+                    child: CompanionRatingPill(
+                      model: _serverRatings,
+                      accent: accent,
+                      onTap: () => showBookRatings(context,
+                          model: _serverRatings, title: title, author: authorName, accent: accent),
+                    ),
+                  ),
+                ),
+        ),
       const SizedBox(height: 12),
+    ];
+    final play = <Widget>[
       if (_lookingForNarration)
         _lookingButton(accent, _coverScheme?.onPrimary ?? cs.onPrimary)
+      else if (isEbookOnly && AppPlatform.isWeb)
+        SizedBox(height: 52, child: FilledButton.icon(
+          onPressed: null,
+          icon: const Icon(Icons.menu_book_rounded, size: 24),
+          label: Text(l.ebookOnlyNoAudio,
+            style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: _mainCorners(52))),
+        ))
       else if (isEbookOnly && ebookFile != null && canReadEbook(ebookFile))
         // Reading progress fills the button the same way listening progress
         // fills Absorb.
@@ -1038,16 +1281,12 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
             height: 52,
             child: Material(
               color: accent,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: _mainCorners(52),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => _openEbookReader(context, auth, ebookFile, title),
                 child: Stack(children: [
-                  if (showFill)
-                    FractionallySizedBox(
-                      widthFactor: ebookProgress.clamp(0.0, 1.0),
-                      child: Container(color: onAccent.withValues(alpha: 0.22)),
-                    ),
+                  if (showFill) _progressFill(ebookProgress, onAccent.withValues(alpha: 0.22)),
                   Center(
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       Icon(Icons.menu_book_rounded, size: 24, color: onAccent),
@@ -1084,7 +1323,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           icon: Icon(_ebookSaved ? Icons.download_done_rounded : Icons.save_alt_rounded, size: 24),
           label: Text(l.ebookSaveToDevice,
             style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onPrimary)),
-          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: _mainCorners(52))),
         ))
       else if (isEbookOnly)
         SizedBox(height: 52, child: FilledButton.icon(
@@ -1092,7 +1331,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           icon: const Icon(Icons.menu_book_rounded, size: 24),
           label: Text(l.ebookOnlyNoAudio,
             style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+          style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: _mainCorners(52))),
         ))
       else
       SizedBox(
@@ -1119,7 +1358,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                 !DownloadService().isDownloaded(widget.itemId)) {
               return Material(
                 color: accent.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: _mainCorners(52),
                 child: Center(
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Icon(Icons.cloud_off_rounded, size: 22, color: onAccent),
@@ -1142,7 +1381,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
 
             return Material(
               color: accent,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: _mainCorners(52),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: showAbsorbingState
@@ -1153,7 +1392,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                           unawaited(lib.syncQueueAutoDownloads());
                         }
                         if (!context.mounted) return;
-                        Navigator.of(context).popUntil((route) => route.isFirst);
+                        if (FlipToPlayer.begin(context, widget.itemId) == null) {
+                          Navigator.of(context).popUntil((route) => route.isFirst);
+                        }
                         AppShell.goToAbsorbingGlobal();
                       }
                     : () {
@@ -1169,12 +1410,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                         );
                       },
                 child: Stack(children: [
-                  if (showFill)
-                    FractionallySizedBox(
-                      widthFactor: fill.clamp(0.0, 1.0),
-                      child: Container(color: onAccent.withValues(alpha: 0.22)),
-                    ),
+                  if (showFill) Positioned.fill(child: ButtonProgressFill(value: fill, color: onAccent.withValues(alpha: 0.22))),
                   Center(
+                    child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: showFill ? 48 : 12),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       showAbsorbingState
                           ? SizedBox(
@@ -1188,7 +1427,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                                   ? AbsorbReplayIcon(size: 24, color: onAccent)
                                   : Icon(Icons.waves_rounded, size: 24, color: onAccent),
                       const SizedBox(width: 8),
-                      Text(
+                      Flexible(child: Text(
                         showAbsorbingState
                             ? Wording.of(context).absorbing
                             : fetching
@@ -1198,10 +1437,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                                     : isFinished
                                         ? Wording.of(context).absorbAgain
                                         : Wording.of(context).absorb,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: tt.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w600, color: onAccent),
-                      ),
+                      )),
                     ]),
+                    ),
                   ),
                   if (showFill)
                     Positioned(
@@ -1224,6 +1466,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           },
         ),
       ),
+    ];
+    final syncNote = <Widget>[
       ListenableBuilder(
         listenable: Listenable.merge([ReadListenSync.instance.syncing, ReadListenSync.instance.failed]),
         builder: (context, _) {
@@ -1264,7 +1508,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                       SizedBox(
                         width: 14,
                         height: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: accent),
+                        child: AdaptiveSpinner(strokeWidth: 2, color: accent),
                       ),
                       const SizedBox(width: 10),
                       Flexible(
@@ -1279,34 +1523,33 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           );
         },
       ),
+    ];
+    final read = <Widget>[
       // A companion ebook gets its own, smaller button under Absorb with the
       // reading progress filled in the same way. Ebook-only books already
       // have Read as the big button above.
       if (!isEbookOnly && ebookFile != null && canReadEbook(ebookFile)) ...[
-        const SizedBox(height: 8),
+        if (!twoColumns) const SizedBox(height: 8),
         Builder(builder: (context) {
           final ebookProgress = lib.getEbookProgress(widget.itemId);
           final showFill = ebookProgress > 0 && ebookProgress < 1;
           return SizedBox(
-            height: 40,
+            height: twoColumns ? 52 : 40,
             child: Material(
               color: accent.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: _mainCorners(twoColumns ? 52 : 40, radius: twoColumns ? 16 : 14),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => _openEbookReader(context, auth, ebookFile, title),
                 child: Stack(children: [
-                  if (showFill)
-                    FractionallySizedBox(
-                      widthFactor: ebookProgress.clamp(0.0, 1.0),
-                      child: Container(color: accent.withValues(alpha: 0.22)),
-                    ),
+                  if (showFill) _progressFill(ebookProgress, accent.withValues(alpha: 0.22)),
                   Center(
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.menu_book_rounded, size: 18, color: accent),
+                      Icon(Icons.menu_book_rounded, size: twoColumns ? 24 : 18, color: accent),
                       const SizedBox(width: 8),
                       Text(l.readEbook,
-                          style: tt.labelLarge?.copyWith(fontWeight: FontWeight.w600, color: accent)),
+                          style: (twoColumns ? tt.titleMedium : tt.labelLarge)
+                              ?.copyWith(fontWeight: FontWeight.w600, color: accent)),
                     ]),
                   ),
                   if (showFill)
@@ -1330,214 +1573,116 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           );
         }),
       ],
-      // With the automatic sync off, an audiobook and its separate EPUB come
-      // together by hand: whichever is behind moves up to the other.
-      if (!_autoSync &&
-          _transcriptionReady &&
-          !isEbookOnly &&
-          ebookFile != null &&
-          ebookExtFromFile(ebookFile) == '.epub' &&
-          media['narration'] == null &&
-          !NarratedBooks.contains(widget.itemId)) ...[
-        const SizedBox(height: 8),
-        ValueListenableBuilder<Map<String, SyncTarget>>(
-          valueListenable: ReadListenSync.instance.syncing,
-          builder: (context, syncing, _) {
-            final busy = syncing.containsKey(widget.itemId);
-            return SizedBox(
-              height: 36,
-              child: Material(
-                color: Colors.transparent,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: accent.withValues(alpha: 0.3)),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: busy ? null : () => ReadListenSync.instance.syncNow(widget.itemId),
-                  child: Center(
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.sync_rounded, size: 16, color: accent.withValues(alpha: busy ? 0.4 : 1)),
-                      const SizedBox(width: 8),
-                      Text(l.syncPosition,
-                          style: tt.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w600, color: accent.withValues(alpha: busy ? 0.4 : 1))),
-                    ]),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ],
-      if (_transcriptionReady && !isEbookOnly) ...[
-        const SizedBox(height: 8),
-        ListenableBuilder(
-          listenable: BookTranscriber.instance,
-          builder: (context, _) {
-            final job = BookTranscriber.instance;
-            final running = job.isRunningFor(widget.itemId);
-            return SizedBox(
-              height: 36,
-              child: Material(
-                color: Colors.transparent,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: BorderSide(color: accent.withValues(alpha: 0.3)),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => showBookTranscribeSheet(context,
-                      itemId: widget.itemId, title: title, accent: accent),
-                  child: Center(
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      running
-                          ? SizedBox.square(
-                              dimension: 14,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, value: job.fraction, color: accent))
-                          : Icon(Icons.record_voice_over_rounded, size: 16, color: accent),
-                      const SizedBox(width: 8),
-                      Text(
-                          running
-                              ? '${l.bookTranscribeButton} · ${(job.fraction * 100).toStringAsFixed(0)}%'
-                              : l.bookTranscribeButton,
-                          style: tt.labelLarge?.copyWith(
-                              fontWeight: FontWeight.w600, color: accent)),
-                    ]),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ],
-      // Primary action row: Download | Fully Absorb | ebook download (ebook-only)
-      const SizedBox(height: 12),
-      Row(children: [
-        if (!isEbookOnly) ...[
-          Expanded(child: DownloadWideButton(itemId: widget.itemId, coverUrl: _coverUrl, title: title, author: authorName, accent: accent)),
-          const SizedBox(width: 8),
-        ],
-        Expanded(child: GestureDetector(
+    ];
+    // With the automatic sync off, an audiobook and its separate EPUB come
+    // together by hand: whichever is behind moves up to the other.
+    final syncsByHand = !_autoSync &&
+        !_shortCopy &&
+        _transcriptionReady &&
+        !isEbookOnly &&
+        ebookFile != null &&
+        ebookExtFromFile(ebookFile) == '.epub' &&
+        media['narration'] == null &&
+        !NarratedBooks.contains(widget.itemId) &&
+        !NarrationService.readAlongBesideAudio(_item!);
+    // An ebook with no audio has Read as the big button, so its download is
+    // the offline copy. A companion ebook comes along with the audio's.
+    final ebookCopy = !AppPlatform.lacksDownloads &&
+        isEbookOnly &&
+        !_lookingForNarration &&
+        ebookFile != null &&
+        canReadEbook(ebookFile);
+    final dlGreen =
+        Theme.of(context).brightness == Brightness.dark ? Colors.greenAccent : Colors.green.shade700;
+    Widget tiles(ActionPillData? download) {
+      final saved = ebookCopy && DownloadService().isDownloaded(widget.itemId);
+      final syncing = ReadListenSync.instance.syncing.value.containsKey(widget.itemId);
+      final previewing = _preview?.isPlaying ?? false;
+      return ActionTileRows(items: [
+        if (download != null) download,
+        if (ebookCopy)
+          ActionPillData(
+            id: 'ebook',
+            icon: saved ? Icons.download_done_rounded : Icons.download_rounded,
+            label: saved ? l.saved : l.ebookDownload,
+            tint: saved ? dlGreen : null,
+            busy: _ebookOfflineDownloading,
+            enabled: !_ebookOfflineDownloading,
+            onTap: () => saved
+                ? _removeEbookOffline(context)
+                : _downloadEbookOffline(context, auth, ebookFile, title),
+          ),
+        ActionPillData(
+          id: 'finish',
+          icon: isFinished ? Icons.check_circle_rounded : Icons.check_circle_outline_rounded,
+          label: isFinished ? Wording.of(context).fullyAbsorbed : Wording.of(context).fullyAbsorbAction,
+          tint: isFinished ? dlGreen : null,
           onTap: () => isFinished
               ? _markNotFinished(context, auth, currentTime, duration)
               : _markFinished(context, auth, duration),
-          child: Container(
-            height: 36,
-            decoration: BoxDecoration(
-              color: isFinished ? Colors.green.withValues(alpha: 0.06) : cs.onSurface.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: isFinished ? Colors.green.withValues(alpha: 0.15) : cs.onSurface.withValues(alpha: 0.08)),
-            ),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(
-                isFinished ? Icons.check_circle_rounded : Icons.check_circle_outline_rounded,
-                size: 16,
-                color: isFinished ? Colors.green : cs.onSurfaceVariant,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                isFinished ? Wording.of(context).fullyAbsorbed : Wording.of(context).fullyAbsorbAction,
-                style: TextStyle(
-                  color: isFinished ? Colors.green : cs.onSurfaceVariant,
-                  fontSize: 12, fontWeight: FontWeight.w500,
-                ),
-              ),
-            ]),
+        ),
+        if (syncsByHand)
+          ActionPillData(
+            id: 'sync',
+            icon: Icons.sync_rounded,
+            label: l.syncPosition,
+            busy: syncing,
+            enabled: !syncing,
+            onTap: () => ReadListenSync.instance.syncNow(widget.itemId),
           ),
-        )),
-        if (isEbookOnly && !_lookingForNarration && ebookFile != null && canReadEbook(ebookFile)) ...[
-          const SizedBox(width: 8),
-          // For ebook-only books the big button above is already "Read", so this
-          // slot is the offline download (matching the audiobook download
-          // button's Saved/green styling). Audiobooks with a companion ebook
-          // have the Read button under Absorb instead, and the audio download
-          // already pulls the ebook along.
-          Expanded(child: ListenableBuilder(
-                  listenable: DownloadService(),
-                  builder: (_, __) {
-                    final saved = DownloadService().isDownloaded(widget.itemId);
-                    final dlGreen = Theme.of(context).brightness == Brightness.dark
-                        ? Colors.greenAccent : Colors.green.shade700;
-                    return GestureDetector(
-                      onTap: _ebookOfflineDownloading
-                          ? null
-                          : (saved
-                              ? () => _removeEbookOffline(context)
-                              : () => _downloadEbookOffline(context, auth, ebookFile, title)),
-                      child: Container(
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: saved ? dlGreen.withValues(alpha: 0.08) : cs.onSurface.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: saved ? dlGreen.withValues(alpha: 0.2) : cs.onSurface.withValues(alpha: 0.08)),
-                        ),
-                        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          if (_ebookOfflineDownloading)
-                            SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onSurfaceVariant))
-                          else
-                            Icon(saved ? Icons.download_done_rounded : Icons.download_rounded,
-                                size: 16, color: saved ? dlGreen : cs.onSurfaceVariant),
-                          const SizedBox(width: 6),
-                          Text(saved ? l.saved : l.ebookDownload,
-                              style: TextStyle(color: saved ? dlGreen : cs.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w500)),
-                        ]),
-                      ),
-                    );
-                  },
-                )),
-        ],
+        if (showPreview)
+          ActionPillData(
+            id: 'preview',
+            icon: previewing ? Icons.stop_rounded : Icons.headphones_rounded,
+            label: previewing ? l.chapterStopPreview : l.preview,
+            tint: previewing ? accent : null,
+            busy: _preview?.isLoading ?? false,
+            onTap: () => _togglePreview(context, chapters, duration),
+          ),
+        if (_transcriptionReady && !isEbookOnly)
+          ActionPillData(
+            id: 'transcribe',
+            icon: Icons.record_voice_over_rounded,
+            label: l.transcribe,
+            fill: BookTranscriber.instance.isRunningFor(widget.itemId)
+                ? BookTranscriber.instance.fraction
+                : null,
+            onTap: () => showBookTranscribeSheet(context,
+                itemId: widget.itemId, title: title, accent: accent),
+          ),
+        ActionPillData(
+          icon: Icons.more_horiz_rounded,
+          label: l.moreActions,
+          onTap: () => _showMoreSheet(context, auth, lib, title, authorName, progress, isFinished,
+              duration, ebookFile, isEbookOnly),
+        ),
+      ]);
+    }
+    final options = ListenableBuilder(
+      listenable: Listenable.merge([
+        DownloadService(),
+        ReadListenSync.instance.syncing,
+        BookTranscriber.instance,
       ]),
-      if (showPreview) ...[
-        const SizedBox(height: 8),
-        GestureDetector(
-          onTap: () => _togglePreview(context, chapters, duration),
-          child: Container(
-            height: 36,
-            decoration: BoxDecoration(
-              color: cs.onSurface.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: cs.onSurface.withValues(alpha: 0.08)),
+      builder: (context, _) => isEbookOnly || AppPlatform.lacksDownloads
+          ? tiles(null)
+          : DownloadWideButton(
+              itemId: widget.itemId,
+              coverUrl: _coverUrl,
+              title: title,
+              author: authorName,
+              accent: accent,
+              builder: (_, download) => tiles(download),
             ),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              if (_preview?.isLoading ?? false)
-                SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onSurfaceVariant))
-              else
-                Icon((_preview?.isPlaying ?? false) ? Icons.stop_rounded : Icons.headphones_rounded,
-                    size: 16, color: cs.onSurfaceVariant),
-              const SizedBox(width: 6),
-              Text((_preview?.isPlaying ?? false) ? l.chapterStopPreview : l.preview,
-                  style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w500)),
-            ]),
-          ),
-        ),
-      ],
-      // More button below primary row
-      const SizedBox(height: 8),
-      GestureDetector(
-        onTap: () => _showMoreSheet(context, auth, lib, title, authorName, progress, isFinished, duration, ebookFile, isEbookOnly,
-          ),
-        child: Container(
-          height: 36,
-          decoration: BoxDecoration(
-            color: cs.onSurface.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: cs.onSurface.withValues(alpha: 0.1)),
-          ),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(Icons.more_horiz_rounded, size: 16, color: cs.onSurfaceVariant),
-            const SizedBox(width: 6),
-            Text(l.moreActions, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w500)),
-          ]),
-        ),
-      ),
+    );
+    final activity = <Widget>[
       if (!lib.isOffline && !isEbookOnly) ...[
         const SizedBox(height: 16),
         _listeningStatsBlock(context, cs, tt, accent, title),
       ],
-      const SizedBox(height: 16),
-      Wrap(spacing: 8, runSpacing: 8, children: [
+    ];
+    final audioFacts = _audioInfoChips(media);
+    final facts = <BookDetailInfoChip>[
         if (bookOrbitOnline)
           _chip(
             _readStatusIcon(readStatus),
@@ -1547,8 +1692,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (year.isNotEmpty) _chip(Icons.calendar_today_rounded, year),
         _chip(Icons.schedule_rounded, formatHm(duration)),
         if (chapters.isNotEmpty) _chip(Icons.list_rounded, l.chaptersChip(chapters.length)),
-        ..._audioInfoChips(media),
+        ...audioFacts,
         if (publisher.isNotEmpty) _chip(Icons.business_rounded, publisher),
+    ];
+    final topics = <Widget>[
         ...genres.map((g) => _chip(
               Icons.tag_rounded,
               g,
@@ -1565,6 +1712,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                 AppShell.openLibraryWithTagFilterGlobal(t);
               },
             )),
+    ];
+    final dates = <BookDetailInfoChip>[
         if (progressData?['startedAt'] is num)
           _chip(Icons.play_circle_outline_rounded, l.startedDate(_fmtDate((progressData!['startedAt'] as num).toInt())),
                 key: ValueKey('book-started-date-${widget.itemId}'),
@@ -1586,17 +1735,29 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                   editingFinishedDate: true,
                   startedAt: (progressData['startedAt'] as num).toInt(),
                   finishedAt: (progressData['finishedAt'] as num).toInt())),
-      ]),
+    ];
+    final rest = <Widget>[
       if (descRaw.isNotEmpty) ...[const SizedBox(height: 16),
         Text(l.aboutSection, style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         HtmlDescription(
           html: descRaw,
           maxLines: null,
-          style: tt.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.7), height: 1.5),
+          style: tt.bodySmall?.copyWith(color: fadedInk(context, 0.7), height: 1.5),
           linkColor: accent,
         )],
-      if (bookOrbitOnline) ...[
+      if (!lib.isOffline)
+        CompanionRatingSection(
+          model: _serverRatings,
+          title: title,
+          author: authorName,
+          accent: accent,
+        ),
+      if (_alsoReading.isNotEmpty && !lib.isOffline) ...[
+        const SizedBox(height: 16),
+        _alsoReadingBlock(cs, tt),
+      ],
+      if (bookOrbitOnline || (_companionNote != null && !lib.isOffline)) ...[
         const SizedBox(height: 16),
         _personalNoteBlock(cs, tt, auth),
       ],
@@ -1621,9 +1782,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
             }
             // Accordion open and close; instant on e-ink, where animation
             // only smears.
-            final anim = PlayerSettings.einkMode
+            final anim = PlayerSettings.einkMode || MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
-                : const Duration(milliseconds: 250);
+                : paced(const Duration(milliseconds: 250));
             return Column(children: [
               if (done > 0) ...[
                 InkWell(
@@ -1636,9 +1797,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                           turns: _finishedChaptersExpanded ? 0.5 : 0,
                           duration: anim,
                           child: Icon(Icons.expand_more_rounded,
-                              size: 18, color: cs.onSurface.withValues(alpha: 0.4)))),
+                              size: 18, color: fadedInk(context, 0.4)))),
                       Expanded(child: Text(l.detailChaptersFinished(done),
-                          style: tt.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.5)))),
+                          style: tt.bodySmall?.copyWith(color: fadedInk(context, 0.5)))),
                     ]),
                   ),
                 ),
@@ -1666,20 +1827,20 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         GestureDetector(onTap: () => setState(() => _bookmarksExpanded = !_bookmarksExpanded),
           child: Row(children: [
             Text(l.bookmarksWithCount(_bookmarks.length), style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
-            const Spacer(), Icon(_bookmarksExpanded ? Icons.expand_less : Icons.expand_more, color: cs.onSurface.withValues(alpha: 0.3), size: 20)])),
-        if (_bookmarksExpanded) ...[const SizedBox(height: 8),
+            const Spacer(), Icon(_bookmarksExpanded ? Icons.expand_less : Icons.expand_more, color: fadedInk(context, 0.3), size: 20)])),
+        GrowIn(show: _bookmarksExpanded, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [const SizedBox(height: 8),
           ..._bookmarks.map((bm) {
             final hasNote = bm.note != null && bm.note!.isNotEmpty;
             return Padding(padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 56, child: Text(bm.formattedAt(_displaySpeed), style: tt.labelSmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.3)))),
+                SizedBox(width: 56, child: Text(bm.formattedAt(_displaySpeed), style: tt.labelSmall?.copyWith(color: fadedInk(context, 0.3)))),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(bm.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.6))),
+                  Text(bm.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodySmall?.copyWith(color: fadedInk(context, 0.6))),
                   if (hasNote)
-                    Text(bm.note!, maxLines: 2, overflow: TextOverflow.ellipsis, style: tt.labelSmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.35))),
+                    Text(bm.note!, maxLines: 2, overflow: TextOverflow.ellipsis, style: tt.labelSmall?.copyWith(color: fadedInk(context, 0.35))),
                 ])),
               ]));
-          })]],
+          })]))],
       if (_similar.isNotEmpty && !lib.isOffline) ...[
         const SizedBox(height: 16),
         Text(l.moreLikeThis, style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
@@ -1694,9 +1855,118 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           ),
         ),
       ],
-      const SizedBox(height: 20),
+    ];
+
+    if (twoColumns) {
+      return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SingleChildScrollView(
+          primary: false,
+          // Room on the right for the cover's shadow, which the scroll view
+          // would cut off.
+          padding: EdgeInsets.fromLTRB((sideways ? 22 : 28) + beside.left, sideways ? 22 : 28, 20, 28),
+          child: SizedBox(
+            width: sideWidth,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              ...cover,
+              for (final fact in facts.followedBy(dates))
+                if (!audioFacts.contains(fact))
+                  _factRow(cs, tt, fact)
+                else if (fact == audioFacts.first)
+                  _factRow(cs, tt, fact, label: audioFacts.map((f) => f.label).join('  \u00b7  ')),
+              ...activity,
+            ]),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            controller: widget.scrollController,
+            padding: EdgeInsets.fromLTRB(12, sideways ? 18 : 24, (sideways ? 20 : 28) + beside.right, 28),
+            children: [
+              // Clear of the dialog's close button.
+              Padding(
+                padding: const EdgeInsets.only(right: 36),
+                child: inCard != null
+                    ? settle(heading, across: CrossAxisAlignment.start)
+                    : Column(crossAxisAlignment: CrossAxisAlignment.start, children: heading),
+              ),
+              // Read can come in late too, and pushes Absorb aside as it does.
+              LayoutBuilder(
+                builder: (context, box) => TweenAnimationBuilder<double>(
+                  tween: Tween(end: read.isEmpty ? 0 : 1),
+                  duration: settling,
+                  curve: Curves.easeInOutCubic,
+                  builder: (context, v, _) => Row(children: [
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: ExpressiveSquish.all(play))),
+                    if (read.isNotEmpty)
+                      ClipRect(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: v,
+                          child: Container(
+                            width: (box.maxWidth - 10) / 2 + 10,
+                            padding: const EdgeInsets.only(left: 10),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: ExpressiveSquish.all(read)),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ),
+              ),
+              ...syncNote,
+              const SizedBox(height: 10),
+              options,
+              if (topics.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Wrap(spacing: 8, runSpacing: 8, children: topics),
+              ],
+              ...rest,
+              const SizedBox(height: 20),
+            ],
+          ),
+        ),
       ]);
+    }
+
+    return ListView(controller: widget.scrollController, padding: EdgeInsets.fromLTRB(20, 8, 20, 32 + MediaQuery.of(context).viewPadding.bottom), children: [
+      ...handle,
+      ...cover,
+      if (inCard != null) settle(heading, across: CrossAxisAlignment.center) else ...heading,
+      ...ExpressiveSquish.all(play),
+      ...syncNote,
+      ...ExpressiveSquish.all(read),
+      const SizedBox(height: 12),
+      options,
+      ...activity,
+      const SizedBox(height: 16),
+      if (inCard != null)
+        settle([
+          Wrap(spacing: 8, runSpacing: 8, children: [...facts, ...topics, ...dates]),
+          ...rest,
+        ])
+      else ...[
+        Wrap(spacing: 8, runSpacing: 8, children: [...facts, ...topics, ...dates]),
+        ...rest,
+      ],
+      const SizedBox(height: 20),
+    ]);
   }
+
+  /// A chip's fact as a plain line, for the narrow column under the cover.
+  Widget _factRow(ColorScheme cs, TextTheme tt, BookDetailInfoChip fact, {String? label}) => InkWell(
+        key: fact.key,
+        onTap: fact.onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Row(children: [
+            Icon(fact.icon, size: 16, color: cs.onSurfaceVariant),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(label ?? fact.label, style: tt.bodyMedium?.copyWith(color: cs.onSurface.withValues(alpha: 0.85))),
+            ),
+          ]),
+        ),
+      );
 
   Future<void> _loadSimilar(ApiService api) async {
     final list = await api.getSimilarBooks(widget.itemId);
@@ -1725,6 +1995,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
               child: url == null
                   ? blank
                   : CachedNetworkImage(
+                      imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
                       imageUrl: url,
                       httpHeaders: lib.mediaHeaders,
                       fit: BoxFit.cover,
@@ -1757,22 +2028,14 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
 
   static String _readStatusLabel(AppLocalizations l, String s) => readStatusLabel(l, s);
 
-  static IconData _readStatusIcon(String s) => switch (s) {
-        'want_to_read' => Icons.bookmark_add_outlined,
-        'reading' || 'rereading' => Icons.auto_stories_outlined,
-        'on_hold' => Icons.pause_circle_outline_rounded,
-        'read' || 'skimmed' => Icons.check_circle_outline_rounded,
-        'abandoned' => Icons.do_not_disturb_on_outlined,
-        _ => Icons.radio_button_unchecked_rounded,
-      };
+  static IconData _readStatusIcon(String s) => readStatusIcon(s);
 
-  // Unread and Read stay with the finish button: a hand-set Unread would
-  // keep BookOrbit from ever moving the book back to Reading.
-  static const _pickableReadStatuses = ['want_to_read', 'reading', 'rereading', 'on_hold', 'skimmed', 'abandoned'];
+  // Read stays with the finish button, which also moves the spot to the end.
+  static const _pickableReadStatuses = ['unread', 'want_to_read', 'reading', 'rereading', 'on_hold', 'skimmed', 'abandoned'];
 
   Future<void> _pickReadStatus(AuthProvider auth, LibraryProvider lib, String current) async {
     final l = AppLocalizations.of(context)!;
-    final picked = await showModalBottomSheet<String>(
+    final picked = await showAdaptiveActionMenu<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) {
@@ -1781,7 +2044,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         return SafeArea(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 4),
+              padding: EdgeInsets.fromLTRB(24, ModalSurface.isDesktopOf(ctx) ? 20 : 0, 24, 4),
               child: Text(l.readStatusTitle, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
             ),
             Padding(
@@ -1819,9 +2082,28 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     }
   }
 
+  Future<void> _loadCompanionExtras() async {
+    final auth = context.read<AuthProvider>();
+    final found = await CompanionService.instance.session(auth);
+    if (found == null || !mounted) return;
+    if (found.info.hasRecommendations) setState(() => _canRecommend = true);
+    if (found.info.hasReading) {
+      unawaited(CompanionReading.onBook(found, widget.itemId).then((people) {
+        final others = [for (final p in people ?? const <BookReader>[]) if (!p.me) p];
+        if (mounted && others.isNotEmpty) setState(() => _alsoReading = others);
+      }));
+    }
+    // BookOrbit keeps a note of its own with the book.
+    if (auth.isBookOrbit || !found.info.hasNotes) return;
+    final note = await CompanionNotes.forBook(found, widget.itemId);
+    if (note != null && mounted) setState(() => _companionNote = note);
+  }
+
   Widget _personalNoteBlock(ColorScheme cs, TextTheme tt, AuthProvider auth) {
     final l = AppLocalizations.of(context)!;
-    final note = ((_item?['bookOrbit'] as Map?)?['personalNote'] as String?)?.trim() ?? '';
+    final note = auth.isBookOrbit
+        ? ((_item?['bookOrbit'] as Map?)?['personalNote'] as String?)?.trim() ?? ''
+        : _companionNote ?? '';
     if (note.isEmpty) {
       return Align(
         alignment: Alignment.centerLeft,
@@ -1839,12 +2121,81 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         Row(children: [
           Text(l.personalNoteTitle, style: tt.titleSmall?.copyWith(color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
           const Spacer(),
-          Icon(Icons.edit_rounded, size: 16, color: cs.onSurface.withValues(alpha: 0.4)),
+          Icon(Icons.edit_rounded, size: 16, color: fadedInk(context, 0.4)),
         ]),
         const SizedBox(height: 6),
-        Text(note, style: tt.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.7), height: 1.5)),
+        Text(note, style: tt.bodySmall?.copyWith(color: fadedInk(context, 0.7), height: 1.5)),
       ]),
     );
+  }
+
+  Widget _alsoReadingBlock(ColorScheme cs, TextTheme tt) {
+    final l = AppLocalizations.of(context)!;
+    final muted = cs.onSurfaceVariant;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(l.readingAlsoOnBook, style: tt.titleSmall?.copyWith(color: muted, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      Container(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 10),
+        decoration: BoxDecoration(
+          color: cs.onSurface.withValues(alpha: 0.04),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: cs.onSurface.withValues(alpha: 0.06)),
+        ),
+        child: Column(children: [
+          for (final p in _alsoReading)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(p.name.isEmpty ? l.unknown : p.name,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodyMedium),
+                    if (!p.finished && p.chapter.isNotEmpty)
+                      Text(p.chapter,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tt.bodySmall?.copyWith(color: muted)),
+                  ]),
+                ),
+                Text(
+                  p.finished ? l.finished : '${(p.progress * 100).round()}%',
+                  style: tt.bodySmall?.copyWith(
+                    color: muted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                if (!p.finished && p.position != null)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.headphones_rounded, size: 20),
+                    color: muted,
+                    tooltip: l.readingListenFromHere,
+                    onPressed: () => listenFromSpot(
+                      context,
+                      itemId: widget.itemId,
+                      who: p.name.isEmpty ? l.unknown : p.name,
+                      position: p.position!,
+                      chapter: p.chapter,
+                    ),
+                  ),
+              ]),
+            ),
+        ]),
+      ),
+    ]);
+  }
+
+  Future<void> _saveCompanionNote(AuthProvider auth, String text) async {
+    final l = AppLocalizations.of(context)!;
+    final session = await CompanionNotes.session(auth);
+    final kept = session == null ? null : await CompanionNotes.save(session, widget.itemId, text);
+    if (!mounted) return;
+    if (kept == null) {
+      showOverlayToast(context, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
+      return;
+    }
+    setState(() => _companionNote = kept);
   }
 
   Future<void> _editPersonalNote(AuthProvider auth, String current) async {
@@ -1855,6 +2206,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     );
     final api = auth.apiService;
     if (result == null || result.trim() == current || api == null || !mounted) return;
+    if (!auth.isBookOrbit) return _saveCompanionNote(auth, result);
     final ok = await api.setPersonalNote(widget.itemId, result);
     if (!mounted) return;
     if (!ok) {
@@ -1886,16 +2238,23 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     return badges;
   }
 
-  Widget _providerBadgeRow(ColorScheme cs, LibraryProvider lib, List<Map<String, dynamic>> badges) {
+  Widget _providerBadgeRow(ColorScheme cs, LibraryProvider lib, List<Map<String, dynamic>> badges,
+      {bool left = false, Widget Function(String key, Widget badge)? each}) {
     final base = context.read<AuthProvider>().apiService?.baseUrl.replaceAll(RegExp(r'/+$'), '');
-    return Center(
+    return Align(
+      alignment: left ? Alignment.centerLeft : Alignment.center,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          for (var i = 0; i < badges.length; i++) ...[
-            if (i > 0) const SizedBox(width: 6),
-            _providerBadgeChip(cs, lib, base, badges[i]),
-          ],
+          // One that comes later grows in beside the others, its gap with it.
+          for (var i = 0; i < badges.length; i++)
+            (each ?? (_, b) => b)(
+              '${badges[i]['key'] ?? badges[i]['label']}',
+              Padding(
+                padding: EdgeInsetsDirectional.only(start: i > 0 ? 6 : 0),
+                child: _providerBadgeChip(cs, lib, base, badges[i]),
+              ),
+            ),
         ]),
       ),
     );
@@ -1903,7 +2262,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
 
   Widget _providerBadgeChip(ColorScheme cs, LibraryProvider lib, String? base, Map<String, dynamic> b) {
     final l = AppLocalizations.of(context)!;
-    final color = Color(b['color'] as int);
+    final color = PlayerSettings.einkMode ? cs.onSurface : Color(b['color'] as int);
     final rating = (b['rating'] as num?)?.toDouble();
     final count = (b['count'] as num?)?.toInt() ?? 0;
     final label = b['label'] as String;
@@ -1937,14 +2296,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                 child: Center(
                   child: icon == null || base == null
                       ? mark
-                      : SvgPicture.network(
-                          '$base/assets/provider-icons/$icon',
-                          width: 14,
-                          height: 14,
-                          headers: lib.mediaHeaders,
-                          placeholderBuilder: (_) => mark,
-                          errorBuilder: (_, __, ___) => mark,
-                        ),
+                      : ProviderLogo(url: ProviderLogo.address(base, icon), headers: lib.mediaHeaders, mark: mark),
                 ),
               ),
               if (rating != null)
@@ -2010,7 +2362,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final currentTime = (progressData?['currentTime'] as num?)?.toDouble() ?? 0;
 
     // Continue-shelf actions (mirror the detail sheet's more menu).
-    final inContinueListening = lib.isInContinueListeningShelf(widget.itemId);
+    final continueShelf = lib.continueShelfOf(widget.itemId);
     final rawSeries = ((_item?['media'] as Map<String, dynamic>?)?['metadata']
         as Map<String, dynamic>?)?['series'];
     final bookSeriesIds = <String>[];
@@ -2029,10 +2381,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       controller: widget.scrollController,
       padding: EdgeInsets.fromLTRB(20, 8, 20, 24 + MediaQuery.of(context).viewPadding.bottom),
       children: [
-        Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
+        if (!ModalSurface.isDesktopOf(context)) Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
           decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
         // Header: cover thumb + title/author
-        Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+        SheetHeader(above: 8, child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           _quickThumb(56, lib.mediaHeaders, cs),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
@@ -2044,7 +2396,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
                 style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
             ],
           ])),
-        ]),
+        ])),
         const SizedBox(height: 18),
         // Primary actions: Absorb | Download side by side
         if (_lookingForNarration)
@@ -2052,8 +2404,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         else if (!isEbookOnly)
           Row(children: [
             Expanded(child: _quickAbsorbButton(context, cs, tt, auth, accent, onAccent, title, authorName, duration, chapters, isFinished, progress)),
-            const SizedBox(width: 10),
-            Expanded(child: DownloadWideButton(itemId: widget.itemId, coverUrl: _coverUrl, title: title, author: authorName, accent: accent)),
+            if (!AppPlatform.lacksDownloads) ...[
+              const SizedBox(width: 10),
+              Expanded(child: DownloadWideButton(itemId: widget.itemId, coverUrl: _coverUrl, title: title, author: authorName, accent: accent)),
+            ],
           ])
         else
           SizedBox(height: 44, child: Center(child: Text(l.ebookOnlyNoAudio,
@@ -2066,7 +2420,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         // stays open behind navigation actions, so dismiss is a no-op here.
         _actionPillGrid(context, cs, tt, l, auth, lib, title, authorName, progress,
           isFinished, duration, ebookFile, isEbookOnly,
-          inContinueListening,
+          continueShelf,
           continueSeriesId, dismiss: () {}, includeOpenDetails: true),
       ],
     );
@@ -2081,30 +2435,32 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   Widget _actionPillGrid(BuildContext context, ColorScheme cs, TextTheme tt, AppLocalizations l,
       AuthProvider auth, LibraryProvider lib, String title, String authorName, double progress,
       bool isFinished, double duration, Map<String, dynamic>? ebookFile, bool isEbookOnly,
-    bool inContinueListening, String? continueSeriesId,
+    String? continueShelf, String? continueSeriesId,
       {required VoidCallback dismiss, bool includeOpenDetails = false}) {
     final onAbsorbing = lib.isOnAbsorbingList(widget.itemId);
     return Column(mainAxisSize: MainAxisSize.min, children: [
       LayoutBuilder(builder: (ctx, constraints) {
-        const gap = 10.0;
+        // The Expressive look sets the buttons close together, each with its
+        // corners from its place in the grid, as the card's own menu does.
+        final connected = ExpressiveListItem.on;
+        final gap = connected ? connectedGap : 10.0;
         // Responsive grid: 3 pills across normally, but drop to 2 on a narrow
         // screen or when the system font is scaled up, so labels keep room to
         // show in full. Cell height tracks the text scale so 2-line labels at a
         // large zoom don't get clipped.
         final textScale = MediaQuery.textScalerOf(context).scale(1.0);
         final cols = (constraints.maxWidth < 340 || textScale >= 1.3) ? 2 : 3;
-        final cellW = (constraints.maxWidth - gap * (cols - 1)) / cols;
         final cellH = (cols == 2 ? 72.0 : 80.0) * textScale.clamp(1.0, 1.7) + 8;
-        final pills = <Widget>[];
+        final cellW = (constraints.maxWidth - gap * (cols - 1)) / cols - 0.01;
+        final entries = <Widget Function()>[];
         void add(IconData icon, String label, VoidCallback onTap, {Color? tint}) {
-          pills.add(SizedBox(width: cellW, height: cellH,
-            child: _quickPill(cs, tt, icon, label, () { dismiss(); onTap(); }, tint: tint)));
+          entries.add(() => _quickPill(cs, tt, icon, label, () { dismiss(); onTap(); }, tint: tint));
         }
         add(onAbsorbing ? Icons.remove_circle_outline_rounded : Icons.add_circle_outline_rounded,
           onAbsorbing ? Wording.of(context).removeFromAbsorbing : Wording.of(context).addToAbsorbing, () async {
             if (onAbsorbing) {
               await lib.removeFromAbsorbing(widget.itemId);
-              HapticFeedback.mediumImpact();
+              Haptics.medium();
               if (context.mounted) showOverlayToast(context, Wording.of(context).removedFromAbsorbing, icon: Icons.remove_circle_outline_rounded);
             } else {
               await addToAbsorbingWithPicker(context, widget.itemId,
@@ -2131,24 +2487,35 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (!lib.isOffline && !lib.isPodcastLibrary && (auth.isAdmin || auth.isBookOrbit)) {
           add(Icons.collections_bookmark_rounded, l.addToCollection, () => CollectionPickerSheet.show(context, widget.itemId));
         }
-        if (ebookFile != null && canReadEbook(ebookFile)) {
-          add(Icons.menu_book_rounded, l.readEbook, () => _openEbookReader(context, auth, ebookFile, title));
-        }
-        // Save/Send push the file elsewhere, which needs the server's own file
-        // entry (with ino) - the cache-synthesized fallback can't serve them.
+        // Sending pushes the file elsewhere, which needs the server's own file
+        // entry (with ino) - the cache-synthesized fallback can't serve it.
         final serverEbookFile = resolveEbookFile(_item);
-        if (serverEbookFile != null) {
-          add(_ebookSaved ? Icons.download_done_rounded : Icons.save_alt_rounded,
-            l.ebookSaveToDevice, () => _saveEbook(context, auth, serverEbookFile, title));
-        }
-        if (serverEbookFile != null && auth.ereaderDevices.isNotEmpty) {
+        if (!AppPlatform.lacksPhonePlugins &&
+            serverEbookFile != null &&
+            auth.ereaderDevices.isNotEmpty) {
           add(Icons.send_to_mobile_rounded, l.sendToEreader, () => _sendToEreader(context, auth));
         }
-        if (progress > 0 || isFinished) {
-          add(Icons.restart_alt_rounded, l.resetProgress, () => _resetProgress(context, auth, duration));
+        if (auth.bookOrbitAdmin?.emailSend == true &&
+            !lib.isOffline &&
+            !ApiService.isBookDockItem(widget.itemId) &&
+            boSendableFiles(_item).isNotEmpty) {
+          add(Icons.send_to_mobile_rounded, l.sendToEreader,
+              () => showBookOrbitSendSheet(context, item: _item!, title: title));
         }
-        if (inContinueListening && !lib.isOffline) {
-          add(Icons.playlist_remove_rounded, l.removeFromContinueListening, () => _removeFromContinueListening(context, auth, lib));
+        if (_canRecommend && !lib.isOffline) {
+          add(Icons.recommend_rounded, l.recommendBook,
+              () => showRecommendSheet(context, itemId: widget.itemId, title: title, author: authorName));
+        }
+        final listened = !isEbookOnly && (progress > 0 || isFinished);
+        final read = lib.getEbookProgress(widget.itemId) > 0 || (isEbookOnly && (progress > 0 || isFinished));
+        if (listened || read) {
+          add(Icons.restart_alt_rounded, l.resetProgress,
+            () => _resetProgress(context, auth, duration, listened: listened, read: read));
+        }
+        if (continueShelf != null && !lib.isOffline) {
+          final reading = continueShelf == 'continue-reading';
+          add(Icons.playlist_remove_rounded, reading ? l.removeFromContinueReading : l.removeFromContinueListening,
+            () => _removeFromContinueListening(context, auth, lib, reading: reading));
         }
         if (continueSeriesId != null && !lib.isOffline) {
           add(Icons.bookmark_remove_rounded, l.removeSeriesFromContinueSeries, () => _removeSeriesFromContinueSeries(context, auth, lib, continueSeriesId));
@@ -2165,6 +2532,10 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         }
         if (auth.canUpdateMetadata && !lib.isOffline) {
           add(Icons.edit_rounded, l.edit, () => _openEditPage(auth, title, isEbookOnly));
+        }
+        final item = _item;
+        if (item != null) {
+          add(Icons.info_outline_rounded, l.fileInfoTitle, () => showBookFilesSheet(context, item, onFilesChanged: _filesChanged));
         }
         if (auth.canDelete && !lib.isOffline) {
           add(Icons.delete_outline_rounded, l.deleteFromServerAction,
@@ -2192,7 +2563,19 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOut,
           alignment: Alignment.topCenter,
-          child: Wrap(spacing: gap, runSpacing: gap, children: pills),
+          child: Wrap(spacing: gap, runSpacing: gap, children: [
+            for (var i = 0; i < entries.length; i++)
+              SizedBox(
+                width: cellW,
+                height: cellH,
+                child: connected
+                    ? ExpressiveCell(
+                        corners: connectedCorners(i, entries.length, columns: cols).resolve(Directionality.of(context)),
+                        child: entries[i](),
+                      )
+                    : entries[i](),
+              ),
+          ]),
         );
       }),
       ]);
@@ -2204,11 +2587,11 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     if (url == null) {
       img = Container(color: cs.surfaceContainerHighest,
         child: Icon(Icons.headphones_rounded, size: 24, color: cs.onSurfaceVariant.withValues(alpha: 0.4)));
-    } else if (url.startsWith('/')) {
+    } else if (isLocalFilePath(url)) {
       img = Image.file(File(url), fit: BoxFit.cover,
         errorBuilder: (_, __, ___) => Container(color: cs.surfaceContainerHighest));
     } else {
-      img = CachedNetworkImage(imageUrl: url, fit: BoxFit.cover, httpHeaders: headers,
+      img = CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, imageUrl: url, fit: BoxFit.cover, httpHeaders: headers,
         placeholder: (_, __) => Container(color: cs.surfaceContainerHighest),
         errorWidget: (_, __, ___) => Container(color: cs.surfaceContainerHighest));
     }
@@ -2315,14 +2698,16 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   // icon over a short label, fixed height so the Wrap rows line up.
   Widget _quickPill(ColorScheme cs, TextTheme tt, IconData icon, String label, VoidCallback onTap, {Color? tint}) {
     final iconColor = tint ?? cs.onSurfaceVariant;
-    return GestureDetector(
+    return Builder(builder: (context) {
+      final cell = ExpressiveCell.cornersOf(context);
+      return Pressable(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
         decoration: BoxDecoration(
           color: cs.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: cs.onSurface.withValues(alpha: 0.08)),
+          borderRadius: cell ?? BorderRadius.circular(16),
+          border: cell != null ? null : Border.all(color: cs.onSurface.withValues(alpha: 0.08)),
         ),
         child: Column(mainAxisSize: MainAxisSize.max, mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(icon, size: 22, color: iconColor),
@@ -2334,6 +2719,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         ]),
       ),
     );
+    });
   }
 
   void _showMoreSheet(BuildContext context, AuthProvider auth, LibraryProvider lib,
@@ -2345,7 +2731,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final l = AppLocalizations.of(context)!;
     // Continue-shelf actions only make sense when this book is actually shown
     // in the relevant home shelf right now.
-    final inContinueListening = lib.isInContinueListeningShelf(widget.itemId);
+    final continueShelf = lib.continueShelfOf(widget.itemId);
     final rawSeries = ((_item?['media'] as Map<String, dynamic>?)?['metadata']
         as Map<String, dynamic>?)?['series'];
     final bookSeriesIds = <String>[];
@@ -2359,9 +2745,11 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       if (id.isNotEmpty) bookSeriesIds.add(id);
     }
     final continueSeriesId = lib.continueSeriesShelfMatch(bookSeriesIds);
-    showModalBottomSheet(
+    showAdaptiveActionMenu(
       context: context,
       isScrollControlled: true,
+      desktopWidth: 520,
+      desktopScrollWrap: false,
       backgroundColor: Theme.of(context).bottomSheetTheme.backgroundColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -2371,13 +2759,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
+              if (!ModalSurface.isDesktopOf(ctx)) Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
               Flexible(
                 child: SingleChildScrollView(
                   child: _actionPillGrid(context, cs, tt, l, auth, lib, title, authorName,
                     progress, isFinished, duration, ebookFile, isEbookOnly,
-                    inContinueListening, continueSeriesId, dismiss: () => Navigator.pop(ctx)),
+                    continueShelf, continueSeriesId, dismiss: () => Navigator.pop(ctx)),
                 ),
               ),
             ]),
@@ -2388,7 +2776,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   }
 
   Future<void> _removeFromContinueListening(
-      BuildContext context, AuthProvider auth, LibraryProvider lib) async {
+      BuildContext context, AuthProvider auth, LibraryProvider lib, {bool reading = false}) async {
     final l = AppLocalizations.of(context)!;
     final api = auth.apiService;
     final progressId = lib.getProgressData(widget.itemId)?['id'] as String?;
@@ -2400,12 +2788,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     }
     final ok = await api.removeItemFromContinueListening(progressId);
     if (ok) {
+      lib.hideFromContinueShelves(itemId: widget.itemId);
       await lib.refreshProgressShelves(force: true, reason: 'remove-continue-listening');
     }
     if (!context.mounted) return;
-    HapticFeedback.mediumImpact();
+    Haptics.medium();
     showOverlayToast(context,
-        ok ? l.removedFromContinueListening : l.couldNotUpdate,
+        ok ? (reading ? l.removedFromContinueReading : l.removedFromContinueListening) : l.couldNotUpdate,
         icon: ok ? Icons.playlist_remove_rounded : Icons.error_outline_rounded);
   }
 
@@ -2421,10 +2810,11 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     }
     final ok = await api.removeSeriesFromContinueListening(seriesId);
     if (ok) {
+      lib.hideFromContinueShelves(seriesId: seriesId);
       await lib.refreshProgressShelves(force: true, reason: 'remove-continue-series');
     }
     if (!context.mounted) return;
-    HapticFeedback.mediumImpact();
+    Haptics.medium();
     showOverlayToast(context,
         ok ? l.removedSeriesFromContinueSeries : l.couldNotUpdate,
         icon: ok ? Icons.bookmark_remove_rounded : Icons.error_outline_rounded);
@@ -2439,19 +2829,29 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final audioFiles = (media['audioFiles'] as List<dynamic>?) ?? const [];
     final libraryFiles = (_item!['libraryFiles'] as List<dynamic>?) ?? const [];
     final rel = _item!['relPath'] as String? ?? '';
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
+    final itemId = widget.itemId;
+    final libraryId = _item!['libraryId'] as String?;
+    final isAdmin = auth.isAdmin;
+    final isBookDock = BookDockInfo.of(_item) != null;
+    final nav = contentNavigator(context);
+    // On desktop the detail surface is a root-navigator dialog while the
+    // editor lands in the content pane below it; close the dialogs first.
+    if (isDesktopWorkspace(context)) {
+      Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+    }
+    nav.push(MaterialPageRoute(
       builder: (_) => BookEditScreen(
-        itemId: widget.itemId,
+        itemId: itemId,
         bookTitle: title,
         metadata: meta,
         tags: mediaTags,
         audioFiles: audioFiles,
-          libraryFiles: libraryFiles,
-          relPath: rel,
+        libraryFiles: libraryFiles,
+        relPath: rel,
         isEbookOnly: isEbookOnly,
-        isAdmin: auth.isAdmin,
-        libraryId: _item!['libraryId'] as String?,
-        isBookDock: BookDockInfo.of(_item) != null,
+        isAdmin: isAdmin,
+        libraryId: libraryId,
+        isBookDock: isBookDock,
       ),
     ));
   }
@@ -2494,17 +2894,17 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     };
 
     return ListView(controller: widget.scrollController, padding: EdgeInsets.fromLTRB(20, 8, 20, 32 + MediaQuery.of(context).viewPadding.bottom), children: [
-      Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
+      if (!ModalSurface.isDesktopOf(context)) Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
         decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
       if (_coverUrl != null) ...[
         Center(child: Container(
           height: 200,
-          decoration: BoxDecoration(
+          decoration: OutsideShadowDecoration(
             borderRadius: BorderRadius.circular(12),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 4))],
+            shadow: BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 4)),
           ),
           clipBehavior: Clip.antiAlias,
-          child: CachedNetworkImage(
+          child: CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
             imageUrl: _coverUrl!, fit: BoxFit.contain,
             httpHeaders: lib.mediaHeaders,
             placeholder: (_, __) => const SizedBox(width: 140),
@@ -2558,7 +2958,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       SizedBox(height: 52, child: FilledButton.icon(
         onPressed: busy || dock.isWorking ? null : () => _fileDockItem(context, auth, lib, title, dock),
         icon: _dockBusy
-            ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
+            ? SizedBox(width: 20, height: 20, child: AdaptiveSpinner(strokeWidth: 2, color: cs.onPrimary))
             : const Icon(Icons.library_add_rounded, size: 22),
         label: Text(l.bookDockAddToLibrary,
             style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onPrimary)),
@@ -2661,7 +3061,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         HtmlDescription(
           html: descRaw,
           maxLines: null,
-          style: tt.bodySmall?.copyWith(color: cs.onSurface.withValues(alpha: 0.7), height: 1.5),
+          style: tt.bodySmall?.copyWith(color: fadedInk(context, 0.7), height: 1.5),
           linkColor: accent,
         ),
       ],
@@ -2706,7 +3106,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         if (working)
           Padding(
             padding: const EdgeInsets.only(right: 5),
-            child: SizedBox(width: 10, height: 10, child: CircularProgressIndicator(strokeWidth: 1.5, color: color)),
+            child: SizedBox(width: 10, height: 10, child: AdaptiveSpinner(strokeWidth: 1.5, color: color)),
           )
         else if (icon != null)
           Padding(padding: const EdgeInsets.only(right: 4), child: Icon(icon, size: 12, color: color)),
@@ -2768,16 +3168,30 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     }
     final picked = await _pickDockDestination(context, destinations, dock);
     if (picked == null || !mounted) return;
+    setState(() => _dockBusy = true);
+    final join = await api.bookDockJoinOptions(widget.itemId, picked);
+    if (!mounted || !context.mounted) return;
+    setState(() => _dockBusy = false);
+    BookDockJoinBook? joinBook;
+    if (join.canJoin) {
+      final how = await showBookDockJoinSheet(context, api: api, destination: picked, suggested: join.suggested);
+      if (how == null || !mounted || !context.mounted) return;
+      joinBook = how.book;
+    }
     final navigator = Navigator.of(context);
     final rootNavigator = rootNavigatorKey.currentState;
     setState(() => _dockBusy = true);
-    final result = await api.fileBookDockItem(widget.itemId, picked);
+    final result = await api.fileBookDockItem(widget.itemId, picked, joinBookId: joinBook?.bookId);
     if (!mounted) return;
     setState(() => _dockBusy = false);
     if (result.success) {
       if (navigator.canPop()) navigator.pop();
       await lib.refresh();
-      showNavigatorOverlayToast(rootNavigator, l.bookDockFiled(title, picked.libraryName),
+      showNavigatorOverlayToast(
+          rootNavigator,
+          joinBook != null && joinBook.title.isNotEmpty
+              ? l.bookDockJoined(joinBook.title)
+              : l.bookDockFiled(title, picked.libraryName),
           icon: Icons.library_add_check_rounded);
     } else if (result.duplicate) {
       final remove = await showDialog<bool>(
@@ -2805,50 +3219,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   }
 
   Future<BookDockDestination?> _pickDockDestination(BuildContext context,
-      List<BookDockDestination> destinations, BookDockInfo dock) {
-    final l = AppLocalizations.of(context)!;
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    // A library with more than one folder names the folder too.
-    final folderCount = <String, int>{};
-    for (final d in destinations) {
-      folderCount[d.libraryId] = (folderCount[d.libraryId] ?? 0) + 1;
-    }
-    return showModalBottomSheet<BookDockDestination>(
-      context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.6),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 20, 24, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(l.bookDockPickLibrary, style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w600)),
-              ),
-            ),
-            Flexible(
-              child: ListView(shrinkWrap: true, padding: const EdgeInsets.only(bottom: 16), children: [
-                for (final d in destinations)
-                  ListTile(
-                    leading: Icon(Icons.auto_stories_rounded, color: cs.onSurfaceVariant),
-                    title: Text(d.libraryName),
-                    subtitle: (folderCount[d.libraryId] ?? 0) > 1 ? Text(d.folderName) : null,
-                    // The destination BookOrbit already set for this file.
-                    trailing: d.libraryId == dock.targetLibraryId && d.folderId == dock.targetFolderId
-                        ? Icon(Icons.check_circle_rounded, color: cs.primary)
-                        : null,
-                    onTap: () => Navigator.pop(ctx, d),
-                  ),
-              ]),
-            ),
-          ]),
-        ),
-      ),
-    );
-  }
+          List<BookDockDestination> destinations, BookDockInfo dock) =>
+      pickBookDockDestination(context, destinations,
+          targetLibraryId: dock.targetLibraryId, targetFolderId: dock.targetFolderId);
 
   Future<void> _removeDockItem(BuildContext context, AuthProvider auth,
       LibraryProvider lib, String title, {bool confirm = true}) async {
@@ -2902,7 +3275,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         icon: ok ? Icons.check_circle_outline_rounded : Icons.error_outline_rounded);
   }
 
-  List<Widget> _audioInfoChips(Map<String, dynamic> media) {
+  List<BookDetailInfoChip> _audioInfoChips(Map<String, dynamic> media) {
     final audioFiles = media['audioFiles'] as List<dynamic>?;
     if (audioFiles == null || audioFiles.isEmpty) return [];
     final first = audioFiles.first as Map<String, dynamic>;
@@ -2917,10 +3290,12 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       }
     }
     final l = AppLocalizations.of(context)!;
+    final item = _item;
+    final showFiles = item == null ? null : () => showBookFilesSheet(context, item, onFilesChanged: _filesChanged);
     return [
-      if (codec != null && codec.isNotEmpty) _chip(Icons.audio_file_rounded, codec),
-      if (bitRate != null && bitRate > 0) _chip(Icons.speed_rounded, l.kbpsValue((bitRate / 1000).round())),
-      if (totalSize > 0) _chip(Icons.storage_rounded, _fmtSize(totalSize)),
+      if (codec != null && codec.isNotEmpty) _chip(Icons.audio_file_rounded, codec, onTap: showFiles),
+      if (bitRate != null && bitRate > 0) _chip(Icons.speed_rounded, l.kbpsValue((bitRate / 1000).round()), onTap: showFiles),
+      if (totalSize > 0) _chip(Icons.storage_rounded, _fmtSize(totalSize), onTap: showFiles),
     ];
   }
 
@@ -2931,7 +3306,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     return '${(bytes / 1073741824).toStringAsFixed(2)} GB';
   }
 
-  Widget _chip(IconData icon, String text, {Key? key, VoidCallback? onTap}) {
+  BookDetailInfoChip _chip(IconData icon, String text, {Key? key, VoidCallback? onTap}) {
     return BookDetailInfoChip(key: key, icon: icon, label: text, onTap: onTap);
   }
 
@@ -3032,7 +3407,6 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
 
 
   List<Widget> _buildStars(double rating, Color accent) {
-    final cs = Theme.of(context).colorScheme;
     final stars = <Widget>[];
     final fullStars = rating.floor();
     final hasHalf = (rating - fullStars) >= 0.4;
@@ -3042,7 +3416,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       } else if (i == fullStars && hasHalf) {
         stars.add(Icon(Icons.star_half_rounded, size: 16, color: accent));
       } else {
-        stars.add(Icon(Icons.star_outline_rounded, size: 16, color: cs.onSurface.withValues(alpha: 0.24)));
+        stars.add(Icon(Icons.star_outline_rounded, size: 16, color: fadedInk(context, 0.24)));
       }
     }
     return stars;
@@ -3077,23 +3451,30 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   void _showAudibleReviews(BuildContext context) {
     final asin = _asin;
     if (asin == null) return;
-    final url = 'https://www.$_audibleDomain/pd/$asin#customer-reviews';
+    final uri = audibleReviewsUri(
+      asin,
+      countryCode: ui.PlatformDispatcher.instance.locale.countryCode,
+    );
+    if (AppPlatform.lacksPhonePlugins) {
+      unawaited(_launchAudibleReviews(context, uri));
+      return;
+    }
     final cs = Theme.of(context).colorScheme;
 
     final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(cs.surface)
-      ..loadRequest(Uri.parse(url));
+      ..loadRequest(uri);
 
-    showModalBottomSheet(
+    showAdaptiveActionMenu(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      desktopWidth: 720,
+      desktopScrollWrap: false,
       backgroundColor: Colors.transparent,
-      enableDrag: true,
-      builder: (ctx) => FractionallySizedBox(
-        heightFactor: 0.92,
-        child: Container(
+      builder: (ctx) {
+        final body = Container(
           clipBehavior: Clip.hardEdge,
           decoration: BoxDecoration(
             color: cs.surface,
@@ -3134,9 +3515,25 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
               ),
             ),
           ]),
-        ),
-      ),
+        );
+        if (ModalSurface.isDesktopOf(ctx)) return body;
+        return FractionallySizedBox(heightFactor: 0.92, child: body);
+      },
     );
+  }
+
+  Future<void> _launchAudibleReviews(BuildContext context, Uri uri) async {
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, webOnlyWindowName: '_blank');
+    } catch (_) {}
+    if (!opened && context.mounted) {
+      showOverlayToast(
+        context,
+        AppLocalizations.of(context)!.audibleSeriesCouldNotOpenAudible,
+        icon: Icons.error_outline_rounded,
+      );
+    }
   }
 
   // The name and its comma are one Wrap child so the comma can never start
@@ -3167,13 +3564,18 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     );
   }
 
-  Widget _buildAuthorLinks(BuildContext context, Map<String, dynamic> metadata, ColorScheme cs, TextTheme tt, Color accent) {
+  Widget _buildAuthorLinks(BuildContext context, Map<String, dynamic> metadata, ColorScheme cs, TextTheme tt, Color accent,
+      {WrapAlignment align = WrapAlignment.center}) {
     final authors = metadata['authors'] as List<dynamic>? ?? [];
     // Fall back to authorName string if no structured authors array
     if (authors.isEmpty) {
       final name = metadata['authorName'] as String? ?? '';
       if (name.isEmpty) return const SizedBox.shrink();
-      return Text(name, textAlign: TextAlign.center, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant));
+      // Padded like the link it turns into, so nothing moves when it does.
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
+        child: Text(name, textAlign: TextAlign.center, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+      );
     }
 
     const int collapsedCount = 3;
@@ -3189,7 +3591,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final commaStyle = tt.bodyMedium?.copyWith(color: accent);
 
     return Wrap(
-      alignment: WrapAlignment.center,
+      alignment: align,
       children: [
         for (int i = 0; i < visible.length; i++)
           _nameLink(
@@ -3220,7 +3622,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     );
   }
 
-  Widget _buildNarratorLinks(BuildContext context, Map<String, dynamic> metadata, ColorScheme cs, TextTheme tt, Color accent) {
+  Widget _buildNarratorLinks(BuildContext context, Map<String, dynamic> metadata, ColorScheme cs, TextTheme tt, Color accent,
+      {WrapAlignment align = WrapAlignment.center}) {
     final raw = metadata['narrators'] as List<dynamic>? ?? [];
     final names = <String>[
       for (final n in raw)
@@ -3261,7 +3664,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: Wrap(
-        alignment: WrapAlignment.center,
+        alignment: align,
         children: [
           if (prefix.isNotEmpty)
             Padding(
@@ -3363,18 +3766,25 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
 
     // Clarify this exports a copy elsewhere on the device and is NOT the same as
     // the offline Download, which is a common point of confusion.
-    final confirmed = await showDialog<bool>(
+    final api0 = auth.apiService;
+    final narrated = api0 != null && NarrationService.instance.isNarratedEpub(api0, widget.itemId, ebookFile);
+    final choice = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l.ebookSaveToDeviceTitle),
-        content: Text(l.ebookSaveToDeviceBody),
+        content: Text(narrated ? l.ebookSaveNarratedBody : l.ebookSaveToDeviceBody),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(l.ebookSaveToDevice)),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l.cancel)),
+          if (narrated) ...[
+            TextButton(onPressed: () => Navigator.pop(ctx, 'full'), child: Text(l.ebookSaveWithNarration)),
+            FilledButton(onPressed: () => Navigator.pop(ctx, 'text'), child: Text(l.ebookSaveTextOnly)),
+          ] else
+            FilledButton(onPressed: () => Navigator.pop(ctx, 'full'), child: Text(l.ebookSaveToDevice)),
         ],
       ),
     );
-    if (confirmed != true) return;
+    if (choice == null) return;
+    final textOnly = choice == 'text';
 
     setState(() => _ebookSaving = true);
 
@@ -3396,13 +3806,16 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
 
       final ebookName = ebookFile['metadata']?['filename'] as String? ?? ebookFile['name'] as String? ?? 'book.epub';
       final ext = ebookName.contains('.') ? ebookName.substring(ebookName.lastIndexOf('.')) : '.epub';
-      final safeTitle = bookTitle.replaceAll(RegExp(r'[^\w\s-]'), '').trim();
+      final cleanTitle = bookTitle.replaceAll(RegExp(r'[^\w\s-]'), '').trim();
+      final safeTitle = textOnly ? '$cleanTitle - Text Only' : cleanTitle;
 
       // Download to cache first (reuse if already cached)
       final cacheDir = await getTemporaryDirectory();
       final cachedFile = File('${cacheDir.path}/$safeTitle$ext');
 
-      if (!cachedFile.existsSync()) {
+      if (textOnly && !cachedFile.existsSync()) {
+        await NarrationService.instance.writeTextOnlyCopy(api, widget.itemId, ebookFile, cachedFile);
+      } else if (!cachedFile.existsSync()) {
         final cleanBase = api.baseUrl.endsWith('/') ? api.baseUrl.substring(0, api.baseUrl.length - 1) : api.baseUrl;
         final url = api.isBookOrbit
             ? api.buildEbookUrl(widget.itemId, ino)
@@ -3468,14 +3881,22 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         }
       }
 
-      final bytes = await cachedFile.readAsBytes();
-
-      // Open system save dialog so user can choose the location
-      final savedPath = await FilePicker.platform.saveFile(
-        dialogTitle: l.saveEbook,
-        fileName: '$safeTitle$ext',
-        bytes: Uint8List.fromList(bytes),
-      );
+      // On desktop the picker only returns a path and writes nothing, so the
+      // file is copied there. Phones need the bytes handed over.
+      final String? savedPath;
+      if (AppPlatform.isDesktop) {
+        savedPath = await FilePicker.platform.saveFile(
+          dialogTitle: l.saveEbook,
+          fileName: '$safeTitle$ext',
+        );
+        if (savedPath != null) await cachedFile.copy(savedPath);
+      } else {
+        savedPath = await FilePicker.platform.saveFile(
+          dialogTitle: l.saveEbook,
+          fileName: '$safeTitle$ext',
+          bytes: await cachedFile.readAsBytes(),
+        );
+      }
 
       if (savedPath == null) return; // user cancelled
 
@@ -3543,8 +3964,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       BuildContext context, List<Map<String, dynamic>> devices) {
     final cs = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context)!;
-    return showModalBottomSheet<String>(
+    return showAdaptiveActionMenu<String>(
       context: context,
+      desktopScrollWrap: false,
       backgroundColor: Theme.of(context).bottomSheetTheme.backgroundColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -3554,7 +3976,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
+              if (!ModalSurface.isDesktopOf(ctx)) Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 16),
                 decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -3691,8 +4113,8 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   /// [startTime] plays from there instead of the saved position (a chapter
   /// tapped in the list); on the live session it is a seek.
   Future<void> _startAbsorb(BuildContext context, {required AuthProvider auth, required String title, required String author, required String? coverUrl, required double duration, required List<dynamic> chapters, double? startTime}) async {
-    // An Audiobookshelf narrated EPUB plays once its narration is downloaded:
-    // asked first, with the reason.
+    // An Audiobookshelf narrated EPUB that can't stream right now plays once
+    // its narration is downloaded: asked first, with the reason.
     if (_needsNarrationDownload(auth)) {
       if (mounted) setState(() => _isAbsorbing = false);
       if (DownloadService().isDownloading(widget.itemId)) {
@@ -3731,8 +4153,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       if (startTime != null) {
         await player.seekTo(Duration(milliseconds: (startTime * 1000).round()));
       }
-      if (!player.isPlaying) await player.play(fromUi: true);
+      final starting = !player.isPlaying;
+      if (starting) await player.play(fromUi: true);
       unawaited(lib.syncQueueAutoDownloads());
+      if (context.mounted && FlipToPlayer.begin(context, widget.itemId, starting: starting) != null) {
+        AppShell.goToAbsorbingGlobal();
+        return;
+      }
       rootNav.popUntil((route) => route.isFirst);
       Future.delayed(const Duration(milliseconds: 100), () {
         AppShell.goToAbsorbingGlobal();
@@ -3747,11 +4174,13 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     // Pop sheets and switch tab BEFORE starting playback. Otherwise the
     // auto-expand triggered by playItem pushes the expanded player on top
     // of the sheet, and the popUntil below kills the expanded player too.
-    rootNav.popUntil((route) => route.isFirst);
+    final flip = context.mounted ? FlipToPlayer.begin(context, widget.itemId, starting: true) : null;
+    if (flip == null) rootNav.popUntil((route) => route.isFirst);
     AppShell.goToAbsorbingGlobal();
 
     final error = await player.playItem(api: api, itemId: widget.itemId, title: title, author: author, coverUrl: coverUrl, totalDuration: duration, chapters: chapters, libraryId: _item?['libraryId'] as String?, fromUi: true, startTime: startTime ?? 0, forceStartTime: startTime != null);
     if (error != null) {
+      flip?.giveUp();
       unawaited(_restoreActivatedQueueSource(queueModeBackup));
       final ctx = rootNavigatorKey.currentContext;
       if (ctx != null) showErrorToast(ctx, error);
@@ -3773,14 +4202,14 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     final isCurrent = pos >= start && pos < end;
     final done = pos >= end;
     final pct = duration > 0 ? (end / duration * 100).round() : 0;
-    return ListTile(
+    final row = ListTile(
       dense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       selected: isCurrent,
       selectedTileColor: accent.withValues(alpha: 0.1),
       leading: SizedBox(width: 28, child: done
-          ? Icon(Icons.check_rounded, size: 16, color: cs.onSurfaceVariant.withValues(alpha: 0.4))
+          ? Icon(Icons.check_rounded, size: 16, color: fadedInk(context, 0.4))
           : Text('${i + 1}', textAlign: TextAlign.center,
               style: tt.labelMedium?.copyWith(
                   fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w400,
@@ -3791,17 +4220,19 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
               color: isCurrent
                   ? cs.onSurface
                   : done
-                      ? cs.onSurface.withValues(alpha: 0.4)
-                      : cs.onSurface.withValues(alpha: 0.7))),
+                      ? fadedInk(context, 0.4)
+                      : fadedInk(context, 0.7))),
       trailing: Row(mainAxisSize: MainAxisSize.min, children: [
         Text('$pct%', style: tt.labelSmall?.copyWith(
-            color: isCurrent ? accent.withValues(alpha: 0.7) : cs.onSurface.withValues(alpha: 0.24),
+            color: isCurrent ? accent.withValues(alpha: 0.7) : fadedInk(context, 0.24),
             fontSize: 10, fontWeight: FontWeight.w600)),
         const SizedBox(width: 8),
         Text(formatHm((end - start) / _displaySpeed), style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
       ]),
       onTap: () => _jumpToChapter(context, auth, chTitle, start, isActive, title, author, duration, chapters),
     );
+    // Its own Material, or the color stays behind when the rows above make room.
+    return isCurrent ? Material(type: MaterialType.transparency, child: row) : row;
   }
 
   /// Confirm, then seek the live session or start the book at [start].
@@ -3871,8 +4302,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
         }
       }
     } catch (_) {
+      await ProgressSyncService().saveFinishedOffline(widget.itemId, duration);
       if (context.mounted) {
-        showOverlayToast(context, l.failedToUpdateCheckConnection, icon: Icons.error_outline_rounded);
+        showOverlayToast(context, l.markedFinishedWillSync, icon: Icons.cloud_off_rounded);
       }
     }
   }
@@ -3911,13 +4343,23 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     }
   }
 
-  Future<void> _resetProgress(BuildContext context, AuthProvider auth, double duration) async {
+  Future<void> _resetProgress(BuildContext context, AuthProvider auth, double duration,
+      {required bool listened, required bool read}) async {
     final l = AppLocalizations.of(context)!;
+    final content = [
+      listened && read
+          ? l.resetProgressListeningAndReading
+          : read
+              ? l.resetProgressReading
+              : l.resetProgressListening,
+      if (auth.isBookOrbit) l.resetProgressMarksUnread,
+      l.resetProgressCantUndo,
+    ].join(' ');
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l.resetProgressQuestion),
-        content: Text(l.resetProgressContent),
+        content: Text(content),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(l.cancel)),
           FilledButton(onPressed: () => Navigator.pop(ctx, true),
@@ -3938,7 +4380,9 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     
     // Clear local progress
     await ProgressSyncService().deleteLocal(widget.itemId);
-    
+    // A page saved while offline would put the old place back on the next sync.
+    await ProgressSyncService().dropPendingEbookProgress(widget.itemId);
+
     // Reset server progress (PATCH to zero + hide from continue listening)
     String? progressId;
     if (context.mounted) {
@@ -4030,31 +4474,29 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
   void _openMetadataLookup(BuildContext context, AuthProvider auth, String title, String author) {
     final api = auth.apiService;
     if (api == null) return;
-    showModalBottomSheet(
+    showAdaptiveSheetDialog(
       context: context,
-      isScrollControlled: true,
+      useSafeArea: false,
       backgroundColor: Colors.transparent,
-      builder: (_) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: 0.85,
-        minChildSize: 0.05, snap: true,
-        maxChildSize: 0.95,
-        builder: (ctx, sc) => MetadataLookupSheet(
-          scrollController: sc,
-          itemId: widget.itemId,
-          api: api,
-          initialTitle: title,
-          initialAuthor: author,
-          currentMetadata: (_item?['media'] as Map<String, dynamic>?)?['metadata'] as Map<String, dynamic>?,
-          onApplied: () {
-            // Reload the item to show the new override, and repaint the
-            // library so the grid/absorbing card pick up the override cover.
-            _loadItem();
-            if (mounted) {
-              context.read<LibraryProvider>().notifyCoverOverridesChanged();
-            }
-          },
-        ),
+      expand: false,
+      initialChildSize: 0.85,
+      minChildSize: 0.05, snap: true,
+      maxChildSize: 0.95,
+      builder: (ctx, sc) => MetadataLookupSheet(
+        scrollController: sc,
+        itemId: widget.itemId,
+        api: api,
+        initialTitle: title,
+        initialAuthor: author,
+        currentMetadata: (_item?['media'] as Map<String, dynamic>?)?['metadata'] as Map<String, dynamic>?,
+        onApplied: () {
+          // Reload the item to show the new override, and repaint the
+          // library so the grid/absorbing card pick up the override cover.
+          _loadItem();
+          if (mounted) {
+            context.read<LibraryProvider>().notifyCoverOverridesChanged(widget.itemId);
+          }
+        },
       ),
     );
   }
@@ -4083,7 +4525,7 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
       await _loadItem();
       if (context.mounted) {
         // Repaint the library so the grid/card drop the override cover too.
-        context.read<LibraryProvider>().notifyCoverOverridesChanged();
+        context.read<LibraryProvider>().notifyCoverOverridesChanged(widget.itemId);
         showOverlayToast(
           context,
           l.localMetadataCleared,
@@ -4093,14 +4535,31 @@ class _BookDetailSheetContentState extends State<_BookDetailSheetContent> {
     }
   }
 
-  void _showFullCover(BuildContext context, String url, Map<String, String> headers, String title) {
-    Navigator.of(context).push(PageRouteBuilder(
-      opaque: false,
-      barrierColor: Colors.black87,
-      pageBuilder: (_, __, ___) => _FullCoverViewer(url: url, headers: headers, title: title),
-      transitionsBuilder: (_, anim, __, child) => FadeTransition(opacity: anim, child: child),
-    ));
-  }
+  void _showFullCover(BuildContext context, String url, Map<String, String> headers, String title) =>
+      showFullCover(context, url, headers, title);
+}
+
+/// The cover on its own, as large as the server has it, to zoom, save or share.
+void showFullCover(BuildContext context, String url, Map<String, String> headers, String title) {
+  final fade = PlayerSettings.einkMode || MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : paced(const Duration(milliseconds: 300));
+  Navigator.of(context).push(PageRouteBuilder(
+    transitionDuration: fade,
+    reverseTransitionDuration: fade,
+    opaque: false,
+    barrierColor: Colors.black87,
+    pageBuilder: (_, __, ___) => _FullCoverViewer(url: url, headers: headers, title: title),
+    transitionsBuilder: (_, anim, __, child) => FadeTransition(opacity: anim, child: child),
+  ));
+}
+
+/// Opens the full cover of [itemId] when it has one.
+void showItemFullCover(BuildContext context, String itemId, String title) {
+  final lib = context.read<LibraryProvider>();
+  final url = lib.getCoverUrl(itemId, width: 4000);
+  if (url == null) return;
+  showFullCover(context, url, lib.mediaHeaders, title);
 }
 
 class _FullCoverViewer extends StatefulWidget {
@@ -4197,11 +4656,11 @@ class _FullCoverViewerState extends State<_FullCoverViewer> {
                   }
                 },
                 child: Center(
-                  child: CachedNetworkImage(
+                  child: CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
                     imageUrl: widget.url,
                     httpHeaders: widget.headers,
                     fit: BoxFit.contain,
-                    placeholder: (_, __) => const CircularProgressIndicator(strokeWidth: 2),
+                    placeholder: (_, __) => const AdaptiveSpinner(strokeWidth: 2),
                     errorWidget: (_, __, ___) => const Icon(Icons.broken_image_rounded, size: 48, color: Colors.white54),
                   ),
                 ),
@@ -4226,7 +4685,7 @@ class _FullCoverViewerState extends State<_FullCoverViewer> {
           child: IconButton(
             onPressed: _saving ? null : _saveAndShare,
             icon: _saving
-                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                ? const SizedBox(width: 20, height: 20, child: AdaptiveSpinner(strokeWidth: 2, color: Colors.white))
                 : const Icon(Icons.save_alt_rounded, color: Colors.white),
             style: IconButton.styleFrom(backgroundColor: Colors.black45),
           ),

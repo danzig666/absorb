@@ -4,6 +4,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/api_service.dart';
+import '../services/bookorbit_admin.dart';
 import '../services/auth_tokens.dart';
 import '../services/android_auto_service.dart';
 import '../services/book_search_index.dart';
@@ -11,6 +12,7 @@ import '../services/carplay_service.dart';
 import '../services/audio_player_service.dart';
 import '../services/equalizer_service.dart';
 import '../services/session_cache.dart';
+import '../services/settings_sync_service.dart';
 import '../services/socket_service.dart';
 import '../services/server_backend.dart';
 import '../services/signed_out_playback.dart';
@@ -18,8 +20,9 @@ import '../services/user_account_service.dart';
 import '../services/home_widget_service.dart';
 import '../services/wear_auth_service.dart';
 import '../l10n/app_localizations.dart';
-import '../main.dart' show rootNavigatorKey;
+import '../main.dart' show applyAppearanceFromPrefs, rootNavigatorKey;
 import '../widgets/overlay_toast.dart';
+import '../utils/app_platform.dart';
 import '../utils/server_url.dart';
 
 class AuthProvider extends ChangeNotifier {
@@ -85,6 +88,12 @@ class AuthProvider extends ChangeNotifier {
 
   /// Current access token (or legacy token for old servers).
   String? get token => _accessToken;
+
+  /// The sign-in is one token that is never traded for a new one: an API
+  /// key, or an older server's own. Another device can use the same one
+  /// without either being signed out.
+  bool get signedInWithFixedToken =>
+      _isLegacyToken && (_refreshToken == null || _refreshToken!.isEmpty) && (_accessToken?.isNotEmpty ?? false);
   String? get serverUrl => _serverUrl;
   String? get activeServerUrl => (_useLocalServer && _localServerUrl.isNotEmpty)
       ? _localServerUrl
@@ -96,6 +105,34 @@ class AuthProvider extends ChangeNotifier {
   String? get userId => _userId;
   String? get defaultLibraryId => _defaultLibraryId;
   String? get errorMessage => _errorMessage;
+
+  /// The last sign-in was turned away because the BookOrbit account still
+  /// has the password it was created with.
+  bool get needsNewBookOrbitPassword => _needsNewBookOrbitPassword;
+  bool _needsNewBookOrbitPassword = false;
+
+  /// BookOrbit accounts from single sign-on and shared accounts have no
+  /// password of their own to change.
+  bool get canChangeBookOrbitPassword {
+    if (!isBookOrbit) return false;
+    final method = (_userJson?['bookOrbit'] as Map?)?['provisioningMethod'];
+    return method != 'oidc' && method != 'shared';
+  }
+  /// This BookOrbit session runs on an API key rather than a password:
+  /// the server keeps keys away from passwords, sessions and other keys.
+  bool get bookOrbitSignedInWithKey =>
+      isBookOrbit && (_userJson?['bookOrbit'] as Map?)?['authenticationMethod'] == 'api_key';
+
+  /// Whether the BookOrbit account may make API keys of its own. Signed in
+  /// with a key, the keys screen asks for a password sign-in first.
+  bool get bookOrbitCanMakeApiKeys {
+    if (!isBookOrbit) return false;
+    final bo = _userJson?['bookOrbit'] as Map?;
+    if (bo == null) return false;
+    if (bo['isSuperuser'] == true) return true;
+    return (bo['permissions'] as List? ?? const []).any((p) => p == 'api_keys' || p == '*');
+  }
+
   Map<String, dynamic>? get userJson => _userJson;
   Map<String, dynamic>? get serverSettings => _serverSettings;
   String? get serverVersion => _serverVersion;
@@ -108,6 +145,14 @@ class AuthProvider extends ChangeNotifier {
   }
 
   bool get isRoot => _userJson?['type'] == 'root';
+
+  /// What a BookOrbit user may administer on the server. Null on
+  /// Audiobookshelf, whose admins use [isAdmin].
+  BookOrbitAdminAccess? get bookOrbitAdmin => isBookOrbit ? BookOrbitAdminAccess.fromUser(_userJson) : null;
+
+  /// Who may add, change and remove podcast shows. On BookOrbit the Absorb
+  /// companion keeps them, and it takes changes from superusers only.
+  bool get canManagePodcasts => isBookOrbit ? bookOrbitAdmin?.isSuperuser == true : isAdmin;
 
   bool get canAccessExplicitContent {
     final perms = _userJson?['permissions'] as Map<String, dynamic>?;
@@ -130,6 +175,12 @@ class AuthProvider extends ChangeNotifier {
   bool get canDelete {
     final perms = _userJson?['permissions'] as Map<String, dynamic>?;
     return perms?['delete'] == true;
+  }
+
+  /// True when the server allows this user to download library item files.
+  bool get canDownload {
+    final perms = _userJson?['permissions'] as Map<String, dynamic>?;
+    return perms?['download'] == true;
   }
 
   /// Replace the live app shell with the startup loading view while a saved
@@ -246,18 +297,34 @@ class AuthProvider extends ChangeNotifier {
     }).toList();
   }
 
+  // The client for the current session, kept until any of its inputs
+  // change. This getter runs from build methods, and a new client each time
+  // was a new BookOrbit cover proxy check each time, hundreds a second.
+  ApiService? _sessionApi;
+  String? _sessionApiKey;
+
   ApiService? get apiService {
     // Signed out, every server call fails straight away as unreachable,
     // which playback and sync already treat as offline.
     if (isSignedOut) return SignedOutPlayback.api();
     final url = activeServerUrl;
     if (url != null && _accessToken != null) {
-      return _createSessionApi(
-        baseUrl: url,
-        token: _accessToken!,
-        refreshToken: _refreshToken,
-        isLegacyToken: _isLegacyToken,
-      );
+      final headers = (_customHeaders.entries.toList()
+            ..sort((a, b) => a.key.compareTo(b.key)))
+          .map((e) => '${e.key}=${e.value}')
+          .join('&');
+      final key = '${_backend.name}|$url|$_accessToken|$_refreshToken|'
+          '$_isLegacyToken|$_serverUrl|$_username|$headers';
+      if (key != _sessionApiKey || _sessionApi == null) {
+        _sessionApi = _createSessionApi(
+          baseUrl: url,
+          token: _accessToken!,
+          refreshToken: _refreshToken,
+          isLegacyToken: _isLegacyToken,
+        );
+        _sessionApiKey = key;
+      }
+      return _sessionApi;
     }
     return null;
   }
@@ -273,6 +340,7 @@ class AuthProvider extends ChangeNotifier {
     return ApiService.forSession(
       backend: _backend,
       baseUrl: baseUrl,
+      mainServerUrl: sessionServer,
       token: token,
       refreshToken: refreshToken,
       isLegacyToken: isLegacyToken,
@@ -358,15 +426,13 @@ class AuthProvider extends ChangeNotifier {
   /// to call unconditionally — the service is a no-op on non-Android
   /// platforms and when no watch is connected.
   void _pushSessionToWear() {
+    if (AppPlatform.lacksPhonePlugins) return;
     final url = _serverUrl;
     final token = _accessToken;
     if (url == null || token == null) return;
-    if (_backend.isBookOrbit) {
-      WearAuthService.instance.clear();
-      return;
-    }
     WearAuthService.instance.publish(
       serverUrl: url,
+      backend: _backend.key,
       accessToken: token,
       refreshToken: _refreshToken,
       username: _username ?? '',
@@ -386,8 +452,26 @@ class AuthProvider extends ChangeNotifier {
       server,
       username,
     );
-    if (tokens?.accessToken == null || tokens!.accessToken == _accessToken)
+    if (tokens?.accessToken == null) return;
+    if (tokens!.accessToken == _accessToken) {
+      // A launch that read a pair the watch path stored never passed it
+      // through a rotation, so the saved account can still hold the spent
+      // one, and switching back to that account later would send it.
+      if (username != null) {
+        await UserAccountService().updateTokens(
+          server,
+          username,
+          tokens.accessToken!,
+          refreshToken: tokens.refreshToken,
+        );
+      }
       return;
+    }
+    debugPrint(
+      '[Auth] Taking the token pair stored outside the app (watch or '
+      'background): access=${ApiService.tokenFp(tokens.accessToken)} '
+      'refresh=${ApiService.tokenFp(tokens.refreshToken)}',
+    );
     await _onTokensRefreshed(
       server,
       username,
@@ -450,11 +534,14 @@ class AuthProvider extends ChangeNotifier {
     _userJson = null;
     _signedOut = true;
     AudioPlayerService().useApi(SignedOutPlayback.api());
+    AudioPlayerService().clearShownPaused();
     SignedOutPlayback.started();
-    AndroidAutoService().clearCache();
-    CarPlayService().clearAndRefresh();
+    if (!AppPlatform.lacksPhonePlugins) {
+      AndroidAutoService().clearCache();
+      CarPlayService().clearAndRefresh();
+      WearAuthService.instance.clear();
+    }
     BookOrbitApiService.clearCaches();
-    WearAuthService.instance.clear();
     try {
       if (server != null && user != null) {
         await UserAccountService().clearTokens(server, user);
@@ -569,62 +656,13 @@ class AuthProvider extends ChangeNotifier {
         // Load local server config
         await _loadLocalServerSettings();
 
-        // Check if server is actually reachable. With a local address set,
-        // local and remote are pinged together: local answering inside two
-        // seconds wins outright, otherwise launch carries on with the remote
-        // answer and a local reply inside six seconds still switches the app
-        // over quietly. No WiFi gate any more - a local address can sit
-        // behind a VPN or Tailscale and answer on cellular, and a LAN address
-        // off its network just fails in the background at no cost to launch.
-        var reachable = false;
-        if (_localServerEnabled && _localServerUrl.isNotEmpty) {
-          final connectivity = await Connectivity().checkConnectivity();
-          debugPrint(
-            '[Auth] Local server enabled, pinging local and remote together '
-            '(net=${connectivity.map((c) => c.name).join(',')}) (${sw.elapsedMilliseconds}ms)',
-          );
-          final localPing = ApiService.pingServer(
-            _localServerUrl,
-            customHeaders: _customHeaders,
-          ).timeout(const Duration(seconds: 6), onTimeout: () => false);
-          // Cap at 5s so a silently-dropping reverse proxy or dead network
-          // path doesn't hold up app launch. The health-check timer will
-          // re-probe every 60s once we're past startup, so a transient
-          // false-offline self-corrects quickly.
-          final remotePing = ApiService.pingServer(
-            restoredUrl,
-            customHeaders: _customHeaders,
-          ).timeout(const Duration(seconds: 5), onTimeout: () => false);
-          final localReachable = await localPing.timeout(
-            const Duration(seconds: 2),
-            onTimeout: () => false,
-          );
-          if (localReachable) {
-            debugPrint(
-              '[Auth] Local server reachable - using local (${sw.elapsedMilliseconds}ms)',
-            );
-            _useLocalServer = true;
-            reachable = true;
-          } else {
-            unawaited(localPing.then(_adoptLateLocalAnswer));
-            reachable = await remotePing;
-            debugPrint(
-              '[Auth] remote ping result: reachable=$reachable (${sw.elapsedMilliseconds}ms)',
-            );
-          }
-        } else {
-          debugPrint(
-            '[Auth] pinging remote server... (${sw.elapsedMilliseconds}ms)',
-          );
-          reachable = await ApiService.pingServer(
-            restoredUrl,
-            customHeaders: _customHeaders,
-          ).timeout(const Duration(seconds: 5), onTimeout: () => false);
-          debugPrint(
-            '[Auth] remote ping result: reachable=$reachable (${sw.elapsedMilliseconds}ms)',
-          );
-        }
+        final reachable = await _pingServers(restoredUrl, sw);
         _serverReachable = reachable;
+        if (AppPlatform.isWeb && !reachable) {
+          _accessToken = null;
+          _refreshToken = null;
+          _isLegacyToken = false;
+        }
 
         // Fetch full user info (needed for isAdmin, permissions, etc.)
         if (reachable) {
@@ -687,6 +725,7 @@ class AuthProvider extends ChangeNotifier {
     debugPrint(
       '[Auth] tryRestoreSession done, isAuthenticated=$isAuthenticated (${sw.elapsedMilliseconds}ms)',
     );
+    ApiService.appReady = true;
     if (isAuthenticated) {
       try {
         await apiService?.ensureMediaReady();
@@ -700,6 +739,10 @@ class AuthProvider extends ChangeNotifier {
   }
 
   bool _ensuringUserInfo = false;
+
+  // Bumped whenever the signed-in account changes, so an answer that was
+  // still on its way for the account before can't land on the next one.
+  int _accountGen = 0;
 
   /// Public entry point for the reconnect paths (e.g. LibraryProvider going
   /// back online for a remote server, which doesn't flow through the
@@ -717,6 +760,7 @@ class AuthProvider extends ChangeNotifier {
     if (!isAuthenticated || _accessToken == null || activeServerUrl == null)
       return;
     _ensuringUserInfo = true;
+    final gen = _accountGen;
     try {
       final api = _createSessionApi(
         baseUrl: activeServerUrl!,
@@ -725,6 +769,7 @@ class AuthProvider extends ChangeNotifier {
         isLegacyToken: _isLegacyToken,
       );
       final auth = await api.authorize();
+      if (gen != _accountGen) return;
       if (auth != null) {
         final user = auth['user'] as Map<String, dynamic>?;
         if (user != null) {
@@ -741,6 +786,7 @@ class AuthProvider extends ChangeNotifier {
         if (defaultLib != null) _defaultLibraryId = defaultLib;
       } else {
         final me = await api.getMe();
+        if (gen != _accountGen) return;
         if (me != null) {
           _userJson = me;
           _userId = me['id'] as String?;
@@ -772,7 +818,9 @@ class AuthProvider extends ChangeNotifier {
     String? magicLink,
     AppLocalizations? l,
   }) async {
+    _accountGen++;
     _errorMessage = null;
+    _needsNewBookOrbitPassword = false;
 
     final url = normalizeServerUrl(serverUrl);
 
@@ -808,9 +856,20 @@ class AuthProvider extends ChangeNotifier {
           'Password sign-in is turned off on this server. Sign in with a magic link or single sign-on.';
       return false;
     }
+    if (result?['bookOrbitMagicLinkBrowserOnly'] == true) {
+      _errorMessage = l?.authBookOrbitMagicLinkBrowserOnly ??
+          'This server only accepts magic links in a browser. Sign in with your password or an API key instead.';
+      return false;
+    }
     if (result?['bookOrbitDefaultPassword'] == true) {
+      _needsNewBookOrbitPassword = true;
       _errorMessage = l?.authBookOrbitDefaultPassword ??
           'This account still has its default password. Change it in BookOrbit, then sign in again.';
+      return false;
+    }
+    if (result == null && statusCode == 429) {
+      _errorMessage = l?.authTooManyTries ??
+          'Too many sign-in tries. Wait a few minutes and try again.';
       return false;
     }
     if (result == null) {
@@ -847,6 +906,7 @@ class AuthProvider extends ChangeNotifier {
     _isLegacyToken = tokens.isLegacy;
     _accessToken = tokens.token;
     _refreshToken = tokens.refreshToken;
+    _serverReachable = true;
     debugPrint('[Auth] Login response keys: ${result.keys.toList()}');
     final serverSettings = result['serverSettings'];
     debugPrint('[Auth] Server version='
@@ -925,12 +985,13 @@ class AuthProvider extends ChangeNotifier {
     await _onAccountActivated();
     await apiService?.ensureMediaReady();
 
-    // Wipe any previous user's stats from the widget and pull this user's.
-    await HomeWidgetService().clearStats();
-    HomeWidgetService().refreshStats(force: true);
-
-    _pushSessionToWear();
+    if (!AppPlatform.lacksPhonePlugins) {
+      await HomeWidgetService().clearStats();
+      HomeWidgetService().refreshStats(force: true);
+      _pushSessionToWear();
+    }
     _startOnAbsorbingAfterAccountChange = true;
+    unawaited(SettingsSyncService().onAccountChanged());
     _isLoading = false;
     notifyListeners();
     return true;
@@ -980,6 +1041,7 @@ class AuthProvider extends ChangeNotifier {
     ServerBackend backend = ServerBackend.audiobookshelf,
     AppLocalizations? l,
   }) async {
+    _accountGen++;
     _errorMessage = null;
 
     final url = normalizeServerUrl(serverUrl);
@@ -1021,6 +1083,7 @@ class AuthProvider extends ChangeNotifier {
     _defaultLibraryId = null;
     _userJson = user;
     _serverSettings = null;
+    _serverReachable = true;
     _customHeaders = customHeaders;
 
     _fetchServerVersion(url);
@@ -1059,11 +1122,13 @@ class AuthProvider extends ChangeNotifier {
 
     await _onAccountActivated();
 
-    await HomeWidgetService().clearStats();
-    HomeWidgetService().refreshStats(force: true);
-
-    _pushSessionToWear();
+    if (!AppPlatform.lacksPhonePlugins) {
+      await HomeWidgetService().clearStats();
+      HomeWidgetService().refreshStats(force: true);
+      _pushSessionToWear();
+    }
     _startOnAbsorbingAfterAccountChange = true;
+    unawaited(SettingsSyncService().onAccountChanged());
     _isLoading = false;
     notifyListeners();
     return true;
@@ -1181,12 +1246,13 @@ class AuthProvider extends ChangeNotifier {
     await _onAccountActivated();
     await apiService?.ensureMediaReady();
 
-    // Wipe any previous user's stats from the widget and pull this user's.
-    await HomeWidgetService().clearStats();
-    HomeWidgetService().refreshStats(force: true);
-
-    _pushSessionToWear();
+    if (!AppPlatform.lacksPhonePlugins) {
+      await HomeWidgetService().clearStats();
+      HomeWidgetService().refreshStats(force: true);
+      _pushSessionToWear();
+    }
     _startOnAbsorbingAfterAccountChange = true;
+    unawaited(SettingsSyncService().onAccountChanged());
     _isLoading = false;
     notifyListeners();
     return true;
@@ -1194,6 +1260,13 @@ class AuthProvider extends ChangeNotifier {
 
   /// Load local server settings from PlayerSettings.
   Future<void> _loadLocalServerSettings() async {
+    // In a browser the page's own address is the server.
+    if (AppPlatform.isWeb) {
+      _localServerEnabled = false;
+      _localServerUrl = '';
+      _useLocalServer = false;
+      return;
+    }
     _localServerEnabled = await PlayerSettings.getLocalServerEnabled();
     final savedUrl = await PlayerSettings.getLocalServerUrl();
     _localServerUrl = normalizeServerUrl(savedUrl);
@@ -1214,13 +1287,19 @@ class AuthProvider extends ChangeNotifier {
   /// local URL with the new account's token, producing 401s.
   Future<void> _onAccountActivated() async {
     PlayerSettings.notifySettingsChanged();
-    await EqualizerService().reloadForActiveAccount();
+    if (!AppPlatform.lacksPhonePlugins) {
+      await EqualizerService().reloadForActiveAccount();
+    }
 
     await _loadLocalServerSettings();
     _useLocalServer = false;
     if (_localServerEnabled && _localServerUrl.isNotEmpty) {
       final connectivity = await Connectivity().checkConnectivity();
-      if (connectivity.contains(ConnectivityResult.wifi)) {
+      // A computer is as likely wired or on a VPN as on WiFi.
+      if (AppPlatform.isDesktop ||
+          connectivity.contains(ConnectivityResult.wifi) ||
+          connectivity.contains(ConnectivityResult.ethernet) ||
+          connectivity.contains(ConnectivityResult.vpn)) {
         final localReachable = await ApiService.pingServer(
           _localServerUrl,
           customHeaders: _customHeaders,
@@ -1236,6 +1315,59 @@ class AuthProvider extends ChangeNotifier {
   /// The launch-time local ping answering after the two-second decision
   /// already went to remote. Switch quietly; the library reloads on the
   /// local address through the usual auth notification.
+  /// Whether the account's server answers, asking its local address too
+  /// when one is set. Local answering inside two seconds wins outright,
+  /// otherwise this goes with the remote answer and a local reply inside six
+  /// seconds still switches over quietly. No WiFi gate - a local address can
+  /// sit behind a VPN or Tailscale and answer on cellular, and a LAN address
+  /// off its network just fails in the background. The remote ping is capped
+  /// at five seconds so a silently dropping proxy or dead network path can't
+  /// hold up a launch or an account switch; the health check re-probes every
+  /// minute, so a false offline corrects itself.
+  Future<bool> _pingServers(String remoteUrl, Stopwatch sw) async {
+    if (_localServerEnabled && _localServerUrl.isNotEmpty) {
+      final connectivity = await Connectivity().checkConnectivity();
+      debugPrint(
+        '[Auth] Local server enabled, pinging local and remote together '
+        '(net=${connectivity.map((c) => c.name).join(',')}) (${sw.elapsedMilliseconds}ms)',
+      );
+      final localPing = ApiService.pingServer(
+        _localServerUrl,
+        customHeaders: _customHeaders,
+      ).timeout(const Duration(seconds: 6), onTimeout: () => false);
+      final remotePing = ApiService.pingServer(
+        remoteUrl,
+        customHeaders: _customHeaders,
+      ).timeout(const Duration(seconds: 5), onTimeout: () => false);
+      final localReachable = await localPing.timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => false,
+      );
+      if (localReachable) {
+        debugPrint(
+          '[Auth] Local server reachable - using local (${sw.elapsedMilliseconds}ms)',
+        );
+        _useLocalServer = true;
+        return true;
+      }
+      unawaited(localPing.then(_adoptLateLocalAnswer));
+      final reachable = await remotePing;
+      debugPrint(
+        '[Auth] remote ping result: reachable=$reachable (${sw.elapsedMilliseconds}ms)',
+      );
+      return reachable;
+    }
+    debugPrint('[Auth] pinging remote server... (${sw.elapsedMilliseconds}ms)');
+    final reachable = await ApiService.pingServer(
+      remoteUrl,
+      customHeaders: _customHeaders,
+    ).timeout(const Duration(seconds: 5), onTimeout: () => false);
+    debugPrint(
+      '[Auth] remote ping result: reachable=$reachable (${sw.elapsedMilliseconds}ms)',
+    );
+    return reachable;
+  }
+
   void _adoptLateLocalAnswer(bool reachable) {
     if (!reachable || _useLocalServer) return;
     if (!_localServerEnabled || _localServerUrl.isEmpty || _serverUrl == null) {
@@ -1245,12 +1377,26 @@ class AuthProvider extends ChangeNotifier {
     _serverReachable = true;
     debugPrint('[Auth] Local server answered late - switching to local');
     SocketService().switchServer(activeServerUrl!);
+    _movePlayerToActiveAddress();
     notifyListeners();
+  }
+
+  /// The library passes an address change on to the player when the screen
+  /// next redraws, which never happens while the app is in the background.
+  /// A book started from the car then kept saving to the home address for
+  /// the whole drive, so the player is told here as well.
+  void _movePlayerToActiveAddress() {
+    final api = apiService;
+    if (api == null) return;
+    final player = AudioPlayerService();
+    player.useApi(api);
+    player.resetServerSyncBackoff();
   }
 
   /// Check if the configured local server is reachable.
   /// Called on WiFi connectivity changes by LibraryProvider.
   Future<void> checkLocalServer() async {
+    if (AppPlatform.isWeb) return;
     if (!_localServerEnabled || _localServerUrl.isEmpty || _serverUrl == null)
       return;
     final wasLocal = _useLocalServer;
@@ -1267,6 +1413,7 @@ class AuthProvider extends ChangeNotifier {
     if (_useLocalServer != wasLocal) {
       debugPrint('[Auth] Local server switch: useLocal=$_useLocalServer');
       SocketService().switchServer(activeServerUrl!);
+      _movePlayerToActiveAddress();
       final ctx = rootNavigatorKey.currentContext;
       final l = ctx != null ? AppLocalizations.of(ctx) : null;
       _showServerToast(
@@ -1286,6 +1433,7 @@ class AuthProvider extends ChangeNotifier {
     if (_serverUrl != null) {
       SocketService().switchServer(_serverUrl!);
     }
+    _movePlayerToActiveAddress();
     final ctx = rootNavigatorKey.currentContext;
     final l = ctx != null ? AppLocalizations.of(ctx) : null;
     _showServerToast(
@@ -1307,6 +1455,7 @@ class AuthProvider extends ChangeNotifier {
     required bool enabled,
     required String url,
   }) async {
+    if (AppPlatform.isWeb) return;
     final normalizedUrl = normalizeServerUrl(url);
     _localServerEnabled = enabled;
     _localServerUrl = normalizedUrl;
@@ -1318,13 +1467,14 @@ class AuthProvider extends ChangeNotifier {
   /// Logout and clear stored session.
   /// Fetch server version asynchronously (non-blocking).
   void _fetchServerVersion(String url) async {
+    final gen = _accountGen;
     try {
       final version = await ApiService.getServerVersion(
         url,
         customHeaders: _customHeaders,
         backend: _backend,
       );
-      if (version != null) {
+      if (version != null && gen == _accountGen) {
         _serverVersion = version;
         notifyListeners();
       }
@@ -1338,26 +1488,28 @@ class AuthProvider extends ChangeNotifier {
     bool allDevices = false,
   }) async {
     if (revokeServerSession) await adoptCompanionTokens();
+    _accountGen++;
     _signedOut = false;
 
     // Stop any active playback
     try {
       final player = AudioPlayerService();
+      player.clearShownPaused();
       if (player.hasBook) {
         await player.pause();
         await player.stop();
       }
     } catch (_) {}
 
-    // Clear Android Auto / CarPlay browse tree cache so it doesn't show stale data
-    AndroidAutoService().clearCache();
-    CarPlayService().clearAndRefresh();
+    if (!AppPlatform.lacksPhonePlugins) {
+      AndroidAutoService().clearCache();
+      CarPlayService().clearAndRefresh();
+    }
 
     // Drop the per-library search index so the next account can't reuse it.
     BookSearchIndex().clear();
 
-    // Clear the stats widget so the previous user's numbers don't linger.
-    await HomeWidgetService().clearStats();
+    if (!AppPlatform.lacksPhonePlugins) await HomeWidgetService().clearStats();
 
     // Clear cached session metadata for this user (track URLs would be invalid
     // on next login anyway)
@@ -1423,8 +1575,7 @@ class AuthProvider extends ChangeNotifier {
       await prefs.remove('default_library_id');
     } catch (_) {}
 
-    // Sign the paired watch out too.
-    WearAuthService.instance.clear();
+    if (!AppPlatform.lacksPhonePlugins) WearAuthService.instance.clear();
 
     notifyListeners();
   }
@@ -1434,20 +1585,23 @@ class AuthProvider extends ChangeNotifier {
   /// app reloads with the new user's data.
   Future<bool> switchToAccount(SavedAccount account) async {
     if (account.token.isEmpty) return false;
+    final gen = ++_accountGen;
     await adoptCompanionTokens();
 
     // Stop current playback
     try {
       final player = AudioPlayerService();
+      player.clearShownPaused();
       if (player.hasBook) {
         await player.pause();
         await player.stop();
       }
     } catch (_) {}
 
-    // Clear Android Auto / CarPlay browse tree cache so it refreshes for the new user
-    AndroidAutoService().clearCache();
-    CarPlayService().clearAndRefresh();
+    if (!AppPlatform.lacksPhonePlugins) {
+      AndroidAutoService().clearCache();
+      CarPlayService().clearAndRefresh();
+    }
     BookOrbitApiService.clearCaches();
 
     // Set the new account as active in the account service. It may have been
@@ -1473,11 +1627,24 @@ class AuthProvider extends ChangeNotifier {
     PlayerSettings.mp3IndexSeeking = await PlayerSettings.getMp3IndexSeeking();
     PlayerSettings.coverSize = await PlayerSettings.getCoverSize();
     PlayerSettings.cardButtonFill = await PlayerSettings.getCardButtonFill();
+    PlayerSettings.cardControlShapes = await PlayerSettings.getCardControlShapes();
+    PlayerSettings.haptics = await PlayerSettings.getHaptics();
+
+    // The look of the app is kept per account too, and was only read at
+    // startup: the theme, colors and Material 3 Expressive shapes stayed the
+    // previous account's until the app was restarted.
+    try {
+      await applyAppearanceFromPrefs();
+    } catch (e) {
+      debugPrint('[Auth] Appearance not reapplied after the account switch: $e');
+    }
 
     // Reload EQ settings from the new account's scope. Without this the
     // EqualizerService singleton keeps the previous account's in-memory
     // state and would write it back into the new scope on any change.
-    await EqualizerService().reloadForActiveAccount();
+    if (!AppPlatform.lacksPhonePlugins) {
+      await EqualizerService().reloadForActiveAccount();
+    }
 
     // Set credentials
     _serverUrl = selected.serverUrl;
@@ -1522,64 +1689,74 @@ class AuthProvider extends ChangeNotifier {
       }
     } catch (_) {}
 
-    // Clear the stats widget so the previous account's numbers don't linger
-    // while the new user's data is fetched, then force a refresh.
-    await HomeWidgetService().clearStats();
-    HomeWidgetService().refreshStats(force: true);
-
-    // Verify the token still works and get user info
-    try {
-      final api = _createSessionApi(
-        baseUrl: _serverUrl!,
-        token: _accessToken!,
-        refreshToken: _refreshToken,
-        isLegacyToken: _isLegacyToken,
-      );
-      final auth = await api.authorize();
-      if (auth != null) {
-        final user = auth['user'] as Map<String, dynamic>?;
-        if (user != null) {
-          _userJson = user;
-          _userId = user['id'] as String?;
-        }
-        final devicesRaw = auth['ereaderDevices'] as List<dynamic>?;
-        if (devicesRaw != null) {
-          _ereaderDevices = devicesRaw.cast<Map<String, dynamic>>();
-          await _persistEreaderDevices();
-        }
-        _applyAuthorizeServerInfo(auth, _serverUrl!);
-      } else {
-        final me = await api.getMe();
-        if (me != null) {
-          _userJson = me;
-          _userId = me['id'] as String?;
-        }
-      }
-    } catch (_) {
-      _serverReachable = false;
+    if (!AppPlatform.lacksPhonePlugins) {
+      await HomeWidgetService().clearStats();
+      HomeWidgetService().refreshStats(force: true);
     }
 
+    // Ping first, the way a launch does. Without it a server this phone
+    // can't reach (a home address while away) sat through every sign-in
+    // call's own timeout, over a minute, and then still counted as reachable
+    // instead of opening offline.
     await _loadLocalServerSettings();
     _useLocalServer = false;
-    // Check if local server should be active (same logic as tryRestoreSession)
-    if (_localServerEnabled && _localServerUrl.isNotEmpty) {
-      final connectivity = await Connectivity().checkConnectivity();
-      if (connectivity.contains(ConnectivityResult.wifi)) {
-        final localReachable = await ApiService.pingServer(
-          _localServerUrl,
-          customHeaders: _customHeaders,
-        ).timeout(const Duration(seconds: 2), onTimeout: () => false);
-        if (localReachable) {
-          debugPrint(
-            '[Auth] switchToAccount: local server reachable - using local',
-          );
-          _useLocalServer = true;
+    final sw = Stopwatch()..start();
+    _serverReachable = await _pingServers(_serverUrl!, sw);
+    debugPrint('[Auth] switchToAccount: reachable=$_serverReachable (${sw.elapsedMilliseconds}ms)');
+
+    if (_serverReachable) {
+      try {
+        final api = _createSessionApi(
+          baseUrl: activeServerUrl!,
+          token: _accessToken!,
+          refreshToken: _refreshToken,
+          isLegacyToken: _isLegacyToken,
+        );
+        final auth = await api.authorize();
+        if (gen != _accountGen) return false;
+        if (auth != null) {
+          final user = auth['user'] as Map<String, dynamic>?;
+          if (user != null) {
+            _userJson = user;
+            _userId = user['id'] as String?;
+          }
+          final devicesRaw = auth['ereaderDevices'] as List<dynamic>?;
+          if (devicesRaw != null) {
+            _ereaderDevices = devicesRaw.cast<Map<String, dynamic>>();
+            await _persistEreaderDevices();
+          }
+          _applyAuthorizeServerInfo(auth, activeServerUrl!);
+          final defaultLib = auth['userDefaultLibraryId'] as String?;
+          if (defaultLib != null) _defaultLibraryId = defaultLib;
+        } else {
+          final me = await api.getMe();
+          if (gen != _accountGen) return false;
+          if (me != null) {
+            _userJson = me;
+            _userId = me['id'] as String?;
+          }
         }
+      } catch (_) {
+        _serverReachable = false;
+      }
+      _fetchServerVersion(activeServerUrl!);
+      // The server answered the ping but not with the user (a refresh that
+      // ran out, a slow reply): try again shortly rather than leaving the
+      // admin pages hidden until the next minute's check.
+      if (_serverReachable && _userJson == null) {
+        debugPrint('[Auth] switchToAccount: no user info yet - trying again shortly');
+        Future.delayed(const Duration(seconds: 5), () {
+          if (gen == _accountGen) unawaited(_ensureUserInfo());
+        });
       }
     }
-    _fetchServerVersion(activeServerUrl!);
-    await apiService?.ensureMediaReady();
+    try {
+      await apiService?.ensureMediaReady();
+    } catch (e) {
+      debugPrint('[Auth] Media proxy did not start: $e');
+    }
     _pushSessionToWear();
+    unawaited(SettingsSyncService().onAccountChanged());
     notifyListeners();
     return true;
   }
@@ -1637,6 +1814,7 @@ class AuthProvider extends ChangeNotifier {
       } catch (_) {}
       final token = _accessToken;
       if (token != null) {
+        SocketService().onTokenExpired = () async => await apiService?.refreshAccessTokenNow() ?? false;
         SocketService().connect(
           activeServerUrl!,
           token,

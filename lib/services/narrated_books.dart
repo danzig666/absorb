@@ -3,12 +3,25 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'read_along_files.dart';
+
 /// Audiobookshelf books whose EPUB reads itself aloud, as found on this
 /// phone (the server only sees an ebook), and the EPUBs looked into that
 /// don't. Held in memory so the quick "is this ebook only" checks can count
 /// them as audiobooks, and the detail sheet knows straight away which
 /// buttons a book gets. Item ids are unique across servers, so one list
 /// serves every account.
+/// Whether [item] has an EPUB that reads itself aloud: BookOrbit says so in
+/// its book lists, an Audiobookshelf book once its EPUB has been looked at.
+bool hasReadAlongEbook(Map<String, dynamic>? item) {
+  if (item == null) return false;
+  final bookOrbit = item['bookOrbit'];
+  if (bookOrbit is Map && bookOrbit['readAlong'] == true) return true;
+  if ((item['media'] as Map?)?['narration'] != null) return true;
+  final id = item['id'];
+  return id is String && (NarratedBooks.contains(id) || ReadAlongFiles.fileFor(id) != null);
+}
+
 class NarratedBooks {
   NarratedBooks._();
 

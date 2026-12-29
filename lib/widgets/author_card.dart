@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import 'author_books_sheet.dart';
+import 'book_details_card.dart';
 
 class AuthorCard extends StatelessWidget {
   final Map<String, dynamic> author;
@@ -33,6 +36,19 @@ class AuthorCard extends StatelessWidget {
     }
 
     final headers = lib.mediaHeaders;
+    Widget face() => ColoredBox(
+          color: cs.secondaryContainer,
+          child: imageUrl == null
+              ? _placeholder(cs)
+              : CachedNetworkImage(
+                  imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
+                  imageUrl: imageUrl,
+                  fit: BoxFit.cover,
+                  httpHeaders: headers,
+                  placeholder: (_, __) => _placeholder(cs),
+                  errorWidget: (_, __, ___) => _placeholder(cs),
+                ),
+        );
 
     return InkWell(
       onTap: () {
@@ -45,23 +61,10 @@ class AuthorCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           // Circular avatar
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: cs.secondaryContainer,
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: imageUrl != null
-                ? CachedNetworkImage(
-                    imageUrl: imageUrl,
-                    fit: BoxFit.cover,
-                    httpHeaders: headers,
-                    placeholder: (_, __) => _placeholder(cs),
-                    errorWidget: (_, __, ___) => _placeholder(cs),
-                  )
-                : _placeholder(cs),
+          CoverOrigin(
+            round: true,
+            cover: face(),
+            child: SizedBox.square(dimension: 80, child: ClipOval(child: face())),
           ),
           const SizedBox(height: 8),
           // Name

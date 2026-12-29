@@ -13,6 +13,7 @@ import 'app_localizations_fr.dart';
 import 'app_localizations_it.dart';
 import 'app_localizations_ja.dart';
 import 'app_localizations_no.dart';
+import 'app_localizations_pl.dart';
 import 'app_localizations_pt.dart';
 import 'app_localizations_ro.dart';
 import 'app_localizations_ru.dart';
@@ -112,6 +113,7 @@ abstract class AppLocalizations {
     Locale('it'),
     Locale('ja'),
     Locale('no'),
+    Locale('pl'),
     Locale('pt'),
     Locale('ro'),
     Locale('ru'),
@@ -286,11 +288,47 @@ abstract class AppLocalizations {
   /// **'See what\'s new'**
   String get whatsNewButton;
 
+  /// No description provided for @whatsNewKeepShowing.
+  ///
+  /// In en, this message translates to:
+  /// **'Show this after every update'**
+  String get whatsNewKeepShowing;
+
+  /// No description provided for @whatsNewKeepShowingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'You can turn it back on in Settings'**
+  String get whatsNewKeepShowingHint;
+
+  /// No description provided for @settingsWhatsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'Show what\'s new after updates'**
+  String get settingsWhatsNew;
+
+  /// No description provided for @settingsWhatsNewSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'After Absorb updates, a popup links to the release notes'**
+  String get settingsWhatsNewSubtitle;
+
   /// No description provided for @gotIt.
   ///
   /// In en, this message translates to:
   /// **'Got it'**
   String get gotIt;
+
+  /// No description provided for @betaLoggingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs are on'**
+  String get betaLoggingTitle;
+
+  /// No description provided for @betaLoggingContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Since this is a beta, Absorb now keeps logs to help track down problems. They stay on this device unless you share them.\n\nYou can send them or turn them off in Settings, under Issues & Support. If you turn them off, later betas leave them off.'**
+  String get betaLoggingContent;
 
   /// No description provided for @preview.
   ///
@@ -1042,6 +1080,18 @@ abstract class AppLocalizations {
   /// **'Filter'**
   String get filter;
 
+  /// No description provided for @libraryViewGrid.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid'**
+  String get libraryViewGrid;
+
+  /// No description provided for @libraryViewList.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get libraryViewList;
+
   /// No description provided for @filterActive.
   ///
   /// In en, this message translates to:
@@ -1366,6 +1416,126 @@ abstract class AppLocalizations {
   /// **'Manage Queue'**
   String get absorbingManageQueue;
 
+  /// No description provided for @absorbingPanelPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep open beside the player'**
+  String get absorbingPanelPin;
+
+  /// No description provided for @absorbingPanelUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Float over the player'**
+  String get absorbingPanelUnpin;
+
+  /// No description provided for @miniPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Mini player'**
+  String get miniPlayer;
+
+  /// No description provided for @fullScreenWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Full screen'**
+  String get fullScreenWindow;
+
+  /// No description provided for @fullScreenLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave full screen'**
+  String get fullScreenLeave;
+
+  /// No description provided for @miniPlayerBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to Absorb'**
+  String get miniPlayerBack;
+
+  /// No description provided for @desktopAbsorbingQueueHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Add to Absorbing on a book or episode to put it here. Items play in this order.'**
+  String get desktopAbsorbingQueueHint;
+
+  /// No description provided for @desktopUnknownAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown author'**
+  String get desktopUnknownAuthor;
+
+  /// No description provided for @desktopMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get desktopMute;
+
+  /// No description provided for @desktopUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get desktopUnmute;
+
+  /// No description provided for @desktopVolumePercent.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume {percent} percent'**
+  String desktopVolumePercent(int percent);
+
+  /// No description provided for @desktopReplaceCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace covers'**
+  String get desktopReplaceCovers;
+
+  /// No description provided for @desktopReplaceDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace details'**
+  String get desktopReplaceDetails;
+
+  /// No description provided for @workspaceAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Account'**
+  String get workspaceAccount;
+
+  /// No description provided for @workspaceDeselect.
+  ///
+  /// In en, this message translates to:
+  /// **'Deselect'**
+  String get workspaceDeselect;
+
+  /// No description provided for @workspaceSmallerCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Smaller covers'**
+  String get workspaceSmallerCovers;
+
+  /// No description provided for @workspaceBiggerCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Bigger covers'**
+  String get workspaceBiggerCovers;
+
+  /// No description provided for @workspaceKeepSidebarOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep sidebar expanded'**
+  String get workspaceKeepSidebarOpen;
+
+  /// No description provided for @workspaceUnpinSidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin sidebar'**
+  String get workspaceUnpinSidebar;
+
+  /// No description provided for @workspaceSmartScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Scope'**
+  String get workspaceSmartScope;
+
   /// No description provided for @absorbingDone.
   ///
   /// In en, this message translates to:
@@ -1528,6 +1698,30 @@ abstract class AppLocalizations {
   /// **'Delete {count} download(s)?'**
   String downloadsDeleteCount(int count);
 
+  /// No description provided for @downloadsFreeUpSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Free up space'**
+  String get downloadsFreeUpSpace;
+
+  /// No description provided for @downloadsPickFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get downloadsPickFinished;
+
+  /// No description provided for @downloadsPickUnopened.
+  ///
+  /// In en, this message translates to:
+  /// **'Not opened in a month'**
+  String get downloadsPickUnopened;
+
+  /// No description provided for @downloadsPickLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Over 500 MB'**
+  String get downloadsPickLarge;
+
   /// No description provided for @downloadsDeleteContent.
   ///
   /// In en, this message translates to:
@@ -1611,6 +1805,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open in book'**
   String get highlightOpenInBook;
+
+  /// No description provided for @bookmarksTabWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words'**
+  String get bookmarksTabWords;
+
+  /// No description provided for @wordsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Words you look up while reading are kept here.'**
+  String get wordsEmpty;
+
+  /// No description provided for @wordsReviewDue.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Review 1 word} other{Review {count} words}}'**
+  String wordsReviewDue(int count);
+
+  /// No description provided for @wordsReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Review words'**
+  String get wordsReviewTitle;
+
+  /// No description provided for @wordsReviewLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 word left} other{{count} words left}}'**
+  String wordsReviewLeft(int count);
+
+  /// No description provided for @wordsReviewDone.
+  ///
+  /// In en, this message translates to:
+  /// **'All caught up'**
+  String get wordsReviewDone;
+
+  /// No description provided for @wordsShowMeaning.
+  ///
+  /// In en, this message translates to:
+  /// **'Show meaning'**
+  String get wordsShowMeaning;
+
+  /// No description provided for @wordsForgot.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot'**
+  String get wordsForgot;
+
+  /// No description provided for @wordsGotIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get wordsGotIt;
+
+  /// No description provided for @wordsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save word'**
+  String get wordsSave;
+
+  /// No description provided for @wordsRemoveFromSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from saved words'**
+  String get wordsRemoveFromSaved;
+
+  /// No description provided for @wordsRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed \"{word}\"'**
+  String wordsRemoved(String word);
 
   /// No description provided for @highlightDeleteAction.
   ///
@@ -2080,6 +2346,90 @@ abstract class AppLocalizations {
   /// **'Books to finish this year'**
   String get statsBookChallengeDesc;
 
+  /// No description provided for @statsBookChallengeOnServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved on your server'**
+  String get statsBookChallengeOnServer;
+
+  /// No description provided for @statsServerBookGoalRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a number from 1 to {max}'**
+  String statsServerBookGoalRange(int max);
+
+  /// No description provided for @statsServerBookGoalLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the goal'**
+  String get statsServerBookGoalLoadFailed;
+
+  /// No description provided for @statsServerBookGoalOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server, so the goal wasn\'t saved'**
+  String get statsServerBookGoalOffline;
+
+  /// No description provided for @statsServerBookGoalTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'The server took too long, so the goal wasn\'t saved'**
+  String get statsServerBookGoalTimeout;
+
+  /// No description provided for @statsServerBookGoalServerError.
+  ///
+  /// In en, this message translates to:
+  /// **'The server had a problem, so the goal wasn\'t saved'**
+  String get statsServerBookGoalServerError;
+
+  /// No description provided for @statsServerBookGoalNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The goal wasn\'t saved'**
+  String get statsServerBookGoalNotSaved;
+
+  /// No description provided for @titleOrderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title order'**
+  String get titleOrderTitle;
+
+  /// No description provided for @titleOrderSkipArticles.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip A, An and The'**
+  String get titleOrderSkipArticles;
+
+  /// No description provided for @titleOrderAsWritten.
+  ///
+  /// In en, this message translates to:
+  /// **'As written'**
+  String get titleOrderAsWritten;
+
+  /// No description provided for @titleOrderLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the title order'**
+  String get titleOrderLoadFailed;
+
+  /// No description provided for @titleOrderOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server, so the title order wasn\'t saved'**
+  String get titleOrderOffline;
+
+  /// No description provided for @titleOrderNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'The title order wasn\'t saved'**
+  String get titleOrderNotSaved;
+
+  /// No description provided for @statsServerBookGoalRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The goal wasn\'t saved: {reason}'**
+  String statsServerBookGoalRefused(String reason);
+
   /// No description provided for @statsDailyGoal.
   ///
   /// In en, this message translates to:
@@ -2115,6 +2465,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Goal reached'**
   String get statsGoalReached;
+
+  /// No description provided for @widgetTimeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} left'**
+  String widgetTimeLeft(String time);
+
+  /// No description provided for @widgetChapterTimeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} left in chapter'**
+  String widgetChapterTimeLeft(String time);
+
+  /// No description provided for @widgetNothingToContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to continue'**
+  String get widgetNothingToContinue;
+
+  /// No description provided for @widgetDayStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Day streak'**
+  String get widgetDayStreak;
+
+  /// No description provided for @widgetChangeOnLastWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} on last week'**
+  String widgetChangeOnLastWeek(String percent);
 
   /// No description provided for @statsChartTitle.
   ///
@@ -2272,6 +2652,18 @@ abstract class AppLocalizations {
   /// **'Library'**
   String get appShellLibraryTab;
 
+  /// No description provided for @appShellDockTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Dock'**
+  String get appShellDockTab;
+
+  /// No description provided for @lpFinishedOnAnotherDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished on another device'**
+  String get lpFinishedOnAnotherDevice;
+
   /// No description provided for @appShellAbsorbingTab.
   ///
   /// In en, this message translates to:
@@ -2362,6 +2754,48 @@ abstract class AppLocalizations {
   /// **'Podcasts tab library'**
   String get settingsPodcastTabLibrary;
 
+  /// No description provided for @settingsStatsTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Stats tab'**
+  String get settingsStatsTab;
+
+  /// No description provided for @settingsStatsTabDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Stats in the bottom bar. Turn it off for more room on a small screen'**
+  String get settingsStatsTabDesc;
+
+  /// No description provided for @settingsOpenStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Stats'**
+  String get settingsOpenStats;
+
+  /// No description provided for @liquidGlassNavLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Liquid Glass'**
+  String get liquidGlassNavLabel;
+
+  /// No description provided for @liquidGlassNavSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'iOS glass for the tab bar, library pills and toasts'**
+  String get liquidGlassNavSubtitle;
+
+  /// No description provided for @materialExpressiveLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Material 3 Expressive'**
+  String get materialExpressiveLabel;
+
+  /// No description provided for @materialExpressiveSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Playful shapes in the tab bar, play button and switches'**
+  String get materialExpressiveSubtitle;
+
   /// No description provided for @settingsMergeImpliedByPodcastTab.
   ///
   /// In en, this message translates to:
@@ -2377,7 +2811,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsEpisodeNotifsDesc.
   ///
   /// In en, this message translates to:
-  /// **'New podcast episodes and upcoming book releases, checked in the background'**
+  /// **'New podcast episodes, upcoming book releases and BookOrbit notifications, checked in the background'**
   String get settingsEpisodeNotifsDesc;
 
   /// No description provided for @notifIntervalOff.
@@ -2433,6 +2867,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Appearance'**
   String get sectionAppearance;
+
+  /// No description provided for @appIconLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'App icon'**
+  String get appIconLabel;
+
+  /// No description provided for @appIconClassic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get appIconClassic;
+
+  /// No description provided for @appIconAurora.
+  ///
+  /// In en, this message translates to:
+  /// **'Aurora'**
+  String get appIconAurora;
+
+  /// No description provided for @appIconLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get appIconLight;
+
+  /// No description provided for @appIconTeal.
+  ///
+  /// In en, this message translates to:
+  /// **'Teal'**
+  String get appIconTeal;
+
+  /// No description provided for @appIconBlue.
+  ///
+  /// In en, this message translates to:
+  /// **'Blue'**
+  String get appIconBlue;
+
+  /// No description provided for @appIconSky.
+  ///
+  /// In en, this message translates to:
+  /// **'Sky'**
+  String get appIconSky;
+
+  /// No description provided for @appIconPurple.
+  ///
+  /// In en, this message translates to:
+  /// **'Purple'**
+  String get appIconPurple;
+
+  /// No description provided for @appIconPink.
+  ///
+  /// In en, this message translates to:
+  /// **'Pink'**
+  String get appIconPink;
+
+  /// No description provided for @appIconRed.
+  ///
+  /// In en, this message translates to:
+  /// **'Red'**
+  String get appIconRed;
+
+  /// No description provided for @appIconOrange.
+  ///
+  /// In en, this message translates to:
+  /// **'Orange'**
+  String get appIconOrange;
+
+  /// No description provided for @appIconYellow.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellow'**
+  String get appIconYellow;
+
+  /// No description provided for @appIconGreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Green'**
+  String get appIconGreen;
+
+  /// No description provided for @appIconFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t change the app icon'**
+  String get appIconFailed;
+
+  /// No description provided for @appIconAndroidNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Your launcher can take a moment to show the new icon, and an Absorb shortcut on the home screen may need adding back.'**
+  String get appIconAndroidNote;
 
   /// No description provided for @languageLabel.
   ///
@@ -2557,8 +3081,92 @@ abstract class AppLocalizations {
   /// No description provided for @flatBackgroundSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Remove the background gradient. Pure black in dark mode for OLED screens.'**
+  /// **'No glow behind the pages. Pure black in dark mode for OLED screens.'**
   String get flatBackgroundSubtitle;
+
+  /// No description provided for @appStyleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'App pages'**
+  String get appStyleLabel;
+
+  /// No description provided for @appStyleGlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Glow'**
+  String get appStyleGlow;
+
+  /// No description provided for @appStyleTonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Tonal'**
+  String get appStyleTonal;
+
+  /// No description provided for @appStyleFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get appStyleFlat;
+
+  /// No description provided for @appStyleGlowDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Gray pages with a soft glow of color at the top'**
+  String get appStyleGlowDescription;
+
+  /// No description provided for @appStyleTonalDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages, bars and sheets all take the color'**
+  String get appStyleTonalDescription;
+
+  /// No description provided for @tonalStrengthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tonal strength'**
+  String get tonalStrengthLabel;
+
+  /// No description provided for @windowBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Window background'**
+  String get windowBackground;
+
+  /// No description provided for @windowBackgroundSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What shows behind the sidebar, the title bar and the playing bar'**
+  String get windowBackgroundSubtitle;
+
+  /// No description provided for @windowBackgroundSolid.
+  ///
+  /// In en, this message translates to:
+  /// **'Solid'**
+  String get windowBackgroundSolid;
+
+  /// No description provided for @windowBackgroundMica.
+  ///
+  /// In en, this message translates to:
+  /// **'Mica'**
+  String get windowBackgroundMica;
+
+  /// No description provided for @windowBackgroundFrosted.
+  ///
+  /// In en, this message translates to:
+  /// **'Frosted'**
+  String get windowBackgroundFrosted;
+
+  /// No description provided for @popupLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Pop-ups and panels'**
+  String get popupLook;
+
+  /// No description provided for @popupLookSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Frosted blurs what is behind pop-ups, the sidebar and the library header'**
+  String get popupLookSubtitle;
 
   /// No description provided for @einkModeLabel.
   ///
@@ -2626,23 +3234,65 @@ abstract class AppLocalizations {
   /// **'Stats'**
   String get startScreenStats;
 
-  /// No description provided for @disablePageFade.
+  /// No description provided for @animationsLabel.
   ///
   /// In en, this message translates to:
-  /// **'Disable page fade'**
-  String get disablePageFade;
+  /// **'Animations'**
+  String get animationsLabel;
 
-  /// No description provided for @disablePageFadeOnSubtitle.
+  /// No description provided for @animationsDefault.
   ///
   /// In en, this message translates to:
-  /// **'Pages switch instantly'**
-  String get disablePageFadeOnSubtitle;
+  /// **'Default'**
+  String get animationsDefault;
 
-  /// No description provided for @disablePageFadeOffSubtitle.
+  /// No description provided for @animationsFaster.
   ///
   /// In en, this message translates to:
-  /// **'Pages fade when switching tabs'**
-  String get disablePageFadeOffSubtitle;
+  /// **'Faster'**
+  String get animationsFaster;
+
+  /// No description provided for @animationsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get animationsOff;
+
+  /// No description provided for @animationsDefaultSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages slide and cards grow and flip'**
+  String get animationsDefaultSubtitle;
+
+  /// No description provided for @animationsFasterSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The same moves in about half the time'**
+  String get animationsFasterSubtitle;
+
+  /// No description provided for @animationsOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything opens and switches instantly'**
+  String get animationsOffSubtitle;
+
+  /// No description provided for @hapticFeedback.
+  ///
+  /// In en, this message translates to:
+  /// **'Haptic feedback'**
+  String get hapticFeedback;
+
+  /// No description provided for @hapticFeedbackOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A light tap back when you press or drag'**
+  String get hapticFeedbackOnSubtitle;
+
+  /// No description provided for @hapticFeedbackOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No vibration when you press or drag'**
+  String get hapticFeedbackOffSubtitle;
 
   /// No description provided for @rectangleBookCovers.
   ///
@@ -2743,7 +3393,7 @@ abstract class AppLocalizations {
   /// No description provided for @cardScrubbers.
   ///
   /// In en, this message translates to:
-  /// **'Card scrubbers'**
+  /// **'Progress bars'**
   String get cardScrubbers;
 
   /// No description provided for @cardScrubbersBoth.
@@ -2781,6 +3431,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Progress is shown without seeking'**
   String get cardScrubbersLockedSubtitle;
+
+  /// No description provided for @bookBarChapterMarks.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter marks'**
+  String get bookBarChapterMarks;
+
+  /// No description provided for @bookBarChapterMarksSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show where each chapter ends on the book progress bar'**
+  String get bookBarChapterMarksSubtitle;
+
+  /// No description provided for @cardControlShapes.
+  ///
+  /// In en, this message translates to:
+  /// **'Shapes around the controls'**
+  String get cardControlShapes;
+
+  /// No description provided for @cardControlShapesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Put a shape behind the skip and chapter buttons on the card'**
+  String get cardControlShapesSubtitle;
+
+  /// No description provided for @cardTitleUnderCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Title under the cover'**
+  String get cardTitleUnderCover;
+
+  /// No description provided for @cardTitleUnderCoverSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the title and author on the card, below the cover'**
+  String get cardTitleUnderCoverSubtitle;
+
+  /// No description provided for @chapterButtonsOnBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter buttons on the chapter bar'**
+  String get chapterButtonsOnBar;
+
+  /// No description provided for @chapterButtonsOnBarSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Put previous and next chapter at the ends of the chapter bar'**
+  String get chapterButtonsOnBarSubtitle;
+
+  /// No description provided for @chapterButtonsOnBarHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Make room for the skip buttons'**
+  String get chapterButtonsOnBarHint;
+
+  /// No description provided for @chapterButtonsOnBarHintSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The chapter buttons can sit at the ends of the chapter bar instead'**
+  String get chapterButtonsOnBarHintSubtitle;
+
+  /// No description provided for @chapterButtonsOnBarHintAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Move them'**
+  String get chapterButtonsOnBarHintAction;
 
   /// No description provided for @speedAdjustedTime.
   ///
@@ -2851,31 +3567,31 @@ abstract class AppLocalizations {
   /// No description provided for @mergeLibraries.
   ///
   /// In en, this message translates to:
-  /// **'Unified Absorbing page'**
+  /// **'Unified Absorbing'**
   String get mergeLibraries;
 
   /// No description provided for @mergeLibrariesInfoTitle.
   ///
   /// In en, this message translates to:
-  /// **'Unified Absorbing Page'**
+  /// **'Unified Absorbing'**
   String get mergeLibrariesInfoTitle;
 
   /// No description provided for @mergeLibrariesInfoContent.
   ///
   /// In en, this message translates to:
-  /// **'When enabled, the Absorbing screen shows all your in-progress books and podcasts from every library in a single view. When disabled, only items from the library you currently have selected are shown.'**
+  /// **'When enabled, Absorbing shows and queues books and podcast episodes from every library together. When disabled, the page and Manual queue stay within the current library or media type.'**
   String get mergeLibrariesInfoContent;
 
   /// No description provided for @mergeLibrariesOnSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Absorbing page shows items from all libraries'**
+  /// **'Show and queue items from all libraries together'**
   String get mergeLibrariesOnSubtitle;
 
   /// No description provided for @mergeLibrariesOffSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Absorbing page shows current library only'**
+  /// **'Keep the page and Manual queue in the current library'**
   String get mergeLibrariesOffSubtitle;
 
   /// No description provided for @queueMode.
@@ -2911,7 +3627,7 @@ abstract class AppLocalizations {
   /// No description provided for @queueModeInfoManualDesc.
   ///
   /// In en, this message translates to:
-  /// **'Your absorbing cards act as a playlist. When one finishes, the next non-finished card auto-plays. Add items with the \"Add to Absorbing\" button on a book or episode and reorder from the absorbing screen.'**
+  /// **'Items in Absorbing are your manual queue. When one finishes, the next unfinished item plays. Use Add to Absorbing on a book or episode, then reorder it in the Queue panel.'**
   String get queueModeInfoManualDesc;
 
   /// No description provided for @queueModeOff.
@@ -3250,6 +3966,30 @@ abstract class AppLocalizations {
   /// **'Off - this library uses the global skip amounts'**
   String get currentLibrarySkipOverrideOffSubtitle;
 
+  /// No description provided for @currentLibrarySpeedOverride.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom default speed'**
+  String get currentLibrarySpeedOverride;
+
+  /// No description provided for @currentLibrarySpeedOverrideOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On - new items in this library start at their own speed'**
+  String get currentLibrarySpeedOverrideOnSubtitle;
+
+  /// No description provided for @currentLibrarySpeedOverrideOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Off - new items in this library start at the global default speed'**
+  String get currentLibrarySpeedOverrideOffSubtitle;
+
+  /// No description provided for @currentLibrarySpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Default speed'**
+  String get currentLibrarySpeed;
+
   /// No description provided for @currentLibrarySkipBack.
   ///
   /// In en, this message translates to:
@@ -3291,6 +4031,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On - lock screen & CarPlay show chapter progress'**
   String get chapterProgressOnSubtitleIos;
+
+  /// No description provided for @chapterProgressInNowPlayingBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter progress in now playing bar'**
+  String get chapterProgressInNowPlayingBar;
+
+  /// No description provided for @chapterProgressInNowPlayingBarOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On - the bottom player shows current chapter progress'**
+  String get chapterProgressInNowPlayingBarOnSubtitle;
+
+  /// No description provided for @chapterProgressInNowPlayingBarOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Off - the bottom player shows full book progress'**
+  String get chapterProgressInNowPlayingBarOffSubtitle;
 
   /// No description provided for @nowPlayingText.
   ///
@@ -3591,6 +4349,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add to library'**
   String get bookDockAddToLibrary;
+
+  /// No description provided for @bookDockBulkFiled.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Added 1 file to {library}} other{Added {count} files to {library}}}'**
+  String bookDockBulkFiled(int count, String library);
+
+  /// No description provided for @bookDockBulkFiledSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Added {added} of {total} to {library}'**
+  String bookDockBulkFiledSome(int added, int total, String library);
+
+  /// No description provided for @bookDockBulkUsedFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Used the found details on {used} of {total}'**
+  String bookDockBulkUsedFound(int used, int total);
+
+  /// No description provided for @bookDockBulkLookingUp.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Looking up details for 1 file} other{Looking up details for {count} files}}'**
+  String bookDockBulkLookingUp(int count);
+
+  /// No description provided for @bookDockBulkRemoveBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This deletes 1 file from the server.} other{This deletes {count} files from the server.}}'**
+  String bookDockBulkRemoveBody(int count);
+
+  /// No description provided for @bookDockBulkRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Removed 1 file from Book Dock} other{Removed {count} files from Book Dock}}'**
+  String bookDockBulkRemoved(int count);
+
+  /// No description provided for @bookDockBulkRemovedSome.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {removed} of {total} from Book Dock'**
+  String bookDockBulkRemovedSome(int removed, int total);
 
   /// No description provided for @bookDockUseFound.
   ///
@@ -4192,6 +4992,552 @@ abstract class AppLocalizations {
   /// **'Show hidden'**
   String get breqShowHidden;
 
+  /// No description provided for @yirShareWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your week'**
+  String get yirShareWeek;
+
+  /// No description provided for @yirShareMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your month'**
+  String get yirShareMonth;
+
+  /// No description provided for @yirShareYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your year'**
+  String get yirShareYear;
+
+  /// No description provided for @yirTotalTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Total time'**
+  String get yirTotalTime;
+
+  /// No description provided for @yirDailyAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily average'**
+  String get yirDailyAverage;
+
+  /// No description provided for @yirSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions'**
+  String get yirSessions;
+
+  /// No description provided for @yirParts.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s on it'**
+  String get yirParts;
+
+  /// No description provided for @yirPartsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag to change the order'**
+  String get yirPartsHint;
+
+  /// No description provided for @yirNumbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Numbers'**
+  String get yirNumbers;
+
+  /// No description provided for @yirChart.
+  ///
+  /// In en, this message translates to:
+  /// **'Chart'**
+  String get yirChart;
+
+  /// No description provided for @yirHowManyBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'How many books'**
+  String get yirHowManyBooks;
+
+  /// No description provided for @yirBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get yirBackground;
+
+  /// No description provided for @yirBackgroundColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get yirBackgroundColor;
+
+  /// No description provided for @yirBackgroundCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Book cover'**
+  String get yirBackgroundCover;
+
+  /// No description provided for @yirBackgroundPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain'**
+  String get yirBackgroundPlain;
+
+  /// No description provided for @yirOwnTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your own title'**
+  String get yirOwnTitle;
+
+  /// No description provided for @yirBookOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Book order'**
+  String get yirBookOrder;
+
+  /// No description provided for @yirOrderTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Most time'**
+  String get yirOrderTime;
+
+  /// No description provided for @yirOrderRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Your rating'**
+  String get yirOrderRating;
+
+  /// No description provided for @yirOrderMine.
+  ///
+  /// In en, this message translates to:
+  /// **'My order'**
+  String get yirOrderMine;
+
+  /// No description provided for @yirArrangeBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrange books'**
+  String get yirArrangeBooks;
+
+  /// No description provided for @yirArrangeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag your favorites to the top'**
+  String get yirArrangeHint;
+
+  /// No description provided for @yirMoveToTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to top'**
+  String get yirMoveToTop;
+
+  /// No description provided for @yirShareStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Share your stats'**
+  String get yirShareStats;
+
+  /// No description provided for @yirWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get yirWeek;
+
+  /// No description provided for @yirMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get yirMonth;
+
+  /// No description provided for @yirYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get yirYear;
+
+  /// No description provided for @yirPastWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Past 7 days'**
+  String get yirPastWeek;
+
+  /// No description provided for @yirPastMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Past 30 days'**
+  String get yirPastMonth;
+
+  /// No description provided for @yirPastYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Past 12 months'**
+  String get yirPastYear;
+
+  /// No description provided for @yirWeekInReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Week in Review'**
+  String get yirWeekInReview;
+
+  /// No description provided for @yirMonthInReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Month in Review'**
+  String get yirMonthInReview;
+
+  /// No description provided for @yirLayoutDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get yirLayoutDays;
+
+  /// No description provided for @yirTopDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Busiest day'**
+  String get yirTopDay;
+
+  /// No description provided for @yirBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Books'**
+  String get yirBooks;
+
+  /// No description provided for @yirLoadFailedHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load your stats'**
+  String get yirLoadFailedHere;
+
+  /// No description provided for @yirNothingHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in these dates yet'**
+  String get yirNothingHere;
+
+  /// No description provided for @yirBooksCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 book} other{{n} books}}'**
+  String yirBooksCount(int n);
+
+  /// No description provided for @yirMinutesListened.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{minute listened} other{minutes listened}}'**
+  String yirMinutesListened(int n);
+
+  /// No description provided for @yirMinutesRead.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{minute read} other{minutes read}}'**
+  String yirMinutesRead(int n);
+
+  /// No description provided for @yirMinutesBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{minute listening and reading} other{minutes listening and reading}}'**
+  String yirMinutesBoth(int n);
+
+  /// No description provided for @yirLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout'**
+  String get yirLayout;
+
+  /// No description provided for @yirLayoutHighlights.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlights'**
+  String get yirLayoutHighlights;
+
+  /// No description provided for @yirLayoutCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers'**
+  String get yirLayoutCovers;
+
+  /// No description provided for @yirLayoutTopBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Top books'**
+  String get yirLayoutTopBooks;
+
+  /// No description provided for @yirLayoutMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'Months'**
+  String get yirLayoutMonths;
+
+  /// No description provided for @yirShape.
+  ///
+  /// In en, this message translates to:
+  /// **'Shape'**
+  String get yirShape;
+
+  /// No description provided for @yirShapeSquare.
+  ///
+  /// In en, this message translates to:
+  /// **'Square'**
+  String get yirShapeSquare;
+
+  /// No description provided for @yirShapeTall.
+  ///
+  /// In en, this message translates to:
+  /// **'Tall'**
+  String get yirShapeTall;
+
+  /// No description provided for @yirColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get yirColor;
+
+  /// No description provided for @yirColorApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App color'**
+  String get yirColorApp;
+
+  /// No description provided for @yirLightBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Light background'**
+  String get yirLightBackground;
+
+  /// No description provided for @yirShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get yirShow;
+
+  /// No description provided for @yirShowSplit.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening and reading split'**
+  String get yirShowSplit;
+
+  /// No description provided for @yirShowMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Absorb name'**
+  String get yirShowMark;
+
+  /// No description provided for @yirCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Count'**
+  String get yirCount;
+
+  /// No description provided for @yirCountAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything'**
+  String get yirCountAll;
+
+  /// No description provided for @yirCountListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening'**
+  String get yirCountListening;
+
+  /// No description provided for @yirCountReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get yirCountReading;
+
+  /// No description provided for @yirCountPodcasts.
+  ///
+  /// In en, this message translates to:
+  /// **'Count podcasts'**
+  String get yirCountPodcasts;
+
+  /// No description provided for @yirShortBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave out short books'**
+  String get yirShortBooks;
+
+  /// No description provided for @yirShortBooksHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Books with less time than this are left out.'**
+  String get yirShortBooksHelp;
+
+  /// No description provided for @yirShortOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep all'**
+  String get yirShortOff;
+
+  /// No description provided for @yirHoursListened.
+  ///
+  /// In en, this message translates to:
+  /// **'hours listened'**
+  String get yirHoursListened;
+
+  /// No description provided for @yirHoursRead.
+  ///
+  /// In en, this message translates to:
+  /// **'hours read'**
+  String get yirHoursRead;
+
+  /// No description provided for @yirHoursBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'hours listening and reading'**
+  String get yirHoursBoth;
+
+  /// No description provided for @yirBooksFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Books finished'**
+  String get yirBooksFinished;
+
+  /// No description provided for @yirDaysActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Days active'**
+  String get yirDaysActive;
+
+  /// No description provided for @yirLongestStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest streak'**
+  String get yirLongestStreak;
+
+  /// No description provided for @yirTopMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Top month'**
+  String get yirTopMonth;
+
+  /// No description provided for @yirListened.
+  ///
+  /// In en, this message translates to:
+  /// **'Listened'**
+  String get yirListened;
+
+  /// No description provided for @yirTopAuthors.
+  ///
+  /// In en, this message translates to:
+  /// **'Top authors'**
+  String get yirTopAuthors;
+
+  /// No description provided for @yirTopBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Top book'**
+  String get yirTopBook;
+
+  /// No description provided for @yirBooksListened.
+  ///
+  /// In en, this message translates to:
+  /// **'Books listened'**
+  String get yirBooksListened;
+
+  /// No description provided for @yirTopNarrator.
+  ///
+  /// In en, this message translates to:
+  /// **'Top narrator'**
+  String get yirTopNarrator;
+
+  /// No description provided for @yirLongestFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest finished'**
+  String get yirLongestFinished;
+
+  /// No description provided for @yirShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get yirShare;
+
+  /// No description provided for @yirSavePicture.
+  ///
+  /// In en, this message translates to:
+  /// **'Save picture'**
+  String get yirSavePicture;
+
+  /// No description provided for @yirSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved to Downloads'**
+  String get yirSaved;
+
+  /// No description provided for @yirPictureFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t make the picture'**
+  String get yirPictureFailed;
+
+  /// No description provided for @yirMissingWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'Some weeks didn\'t load, so the times may be short.'**
+  String get yirMissingWeeks;
+
+  /// No description provided for @yirUnderMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Under {n} min'**
+  String yirUnderMinutes(int n);
+
+  /// No description provided for @yirUnderHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{Under 1 hour} other{Under {n} hours}}'**
+  String yirUnderHours(int n);
+
+  /// No description provided for @yirDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 day} other{{n} days}}'**
+  String yirDays(int n);
+
+  /// No description provided for @yirBooksFinishedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 book finished} other{{n} books finished}}'**
+  String yirBooksFinishedCount(int n);
+
+  /// No description provided for @yirDurH.
+  ///
+  /// In en, this message translates to:
+  /// **'{h}h'**
+  String yirDurH(int h);
+
+  /// No description provided for @yirDurHM.
+  ///
+  /// In en, this message translates to:
+  /// **'{h}h {m}m'**
+  String yirDurHM(int h, int m);
+
+  /// No description provided for @yirDurM.
+  ///
+  /// In en, this message translates to:
+  /// **'{m}m'**
+  String yirDurM(int m);
+
+  /// No description provided for @breqSort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get breqSort;
+
+  /// No description provided for @breqSortStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'By status'**
+  String get breqSortStatus;
+
+  /// No description provided for @breqSortDate.
+  ///
+  /// In en, this message translates to:
+  /// **'By date'**
+  String get breqSortDate;
+
   /// No description provided for @breqHidden.
   ///
   /// In en, this message translates to:
@@ -4269,6 +5615,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open book'**
   String get breqOpenBook;
+
+  /// No description provided for @breqInLibraryAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in the library'**
+  String get breqInLibraryAction;
+
+  /// No description provided for @breqInLibraryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in the library'**
+  String get breqInLibraryTitle;
+
+  /// No description provided for @breqInLibraryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the book that fills this request. The request is closed and any download for it is stopped.'**
+  String get breqInLibraryBody;
+
+  /// No description provided for @breqInLibraryNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'No books found'**
+  String get breqInLibraryNothing;
+
+  /// No description provided for @breqInLibraryConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Close request'**
+  String get breqInLibraryConfirm;
+
+  /// No description provided for @breqInLibraryToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Request closed'**
+  String get breqInLibraryToast;
 
   /// No description provided for @breqCancelConfirm.
   ///
@@ -4425,6 +5807,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t send the request: {reason}'**
   String breqFailedReason(String reason);
+
+  /// No description provided for @breqBookCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 book} other{{count} books}}'**
+  String breqBookCount(int count);
 
   /// No description provided for @breqDownloadingPercent.
   ///
@@ -5320,6 +6708,12 @@ abstract class AppLocalizations {
   /// **'{count} ch left'**
   String chaptersLeftCount(int count);
 
+  /// No description provided for @chaptersShortCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} ch'**
+  String chaptersShortCount(int count);
+
   /// No description provided for @sectionDownloadsAndStorage.
   ///
   /// In en, this message translates to:
@@ -5443,7 +6837,7 @@ abstract class AppLocalizations {
   /// No description provided for @deleteAbsorbedDownloadsInfoContent.
   ///
   /// In en, this message translates to:
-  /// **'When enabled, downloaded books or episodes are automatically deleted from this device after you finish them in Absorb. Finishing an item on the web or another device won’t delete its download here.'**
+  /// **'When enabled, downloaded books or episodes are automatically deleted from this device after you finish them in Absorb. Finishing an item on the web or another device won’t delete its download here, unless Also when finished elsewhere is turned on.'**
   String get deleteAbsorbedDownloadsInfoContent;
 
   /// No description provided for @deleteAbsorbedOnSubtitle.
@@ -5559,6 +6953,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Off - all library items shown'**
   String get hideEbookOnlyOffSubtitle;
+
+  /// No description provided for @audibleRatings.
+  ///
+  /// In en, this message translates to:
+  /// **'Audible ratings'**
+  String get audibleRatings;
+
+  /// No description provided for @audibleRatingsOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On - book details show the Audible rating'**
+  String get audibleRatingsOnSubtitle;
+
+  /// No description provided for @audibleRatingsOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Off - no Audible lookup or stars'**
+  String get audibleRatingsOffSubtitle;
 
   /// No description provided for @homeCardsOpenDetails.
   ///
@@ -5689,7 +7101,7 @@ abstract class AppLocalizations {
   /// No description provided for @enableLoggingOnSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'On - logs saved to file (restart to apply)'**
+  /// **'On - logs are being captured (restart to apply)'**
   String get enableLoggingOnSubtitle;
 
   /// No description provided for @enableLoggingOffSubtitle.
@@ -5713,19 +7125,19 @@ abstract class AppLocalizations {
   /// No description provided for @sendLogs.
   ///
   /// In en, this message translates to:
-  /// **'Send logs'**
+  /// **'Export logs'**
   String get sendLogs;
 
   /// No description provided for @sendLogsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Share log file as attachment'**
+  /// **'Download or share the .txt log file'**
   String get sendLogsSubtitle;
 
   /// No description provided for @failedToShare.
   ///
   /// In en, this message translates to:
-  /// **'Failed to share: {error}'**
+  /// **'Failed to export: {error}'**
   String failedToShare(String error);
 
   /// No description provided for @clearLogs.
@@ -5751,6 +7163,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This can\'t be undone. Send them first if you might want them.'**
   String get clearLogsContent;
+
+  /// No description provided for @appLogsView.
+  ///
+  /// In en, this message translates to:
+  /// **'View log'**
+  String get appLogsView;
+
+  /// No description provided for @appLogsViewSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch what the app is doing as it happens'**
+  String get appLogsViewSubtitle;
+
+  /// No description provided for @appLogsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'App log'**
+  String get appLogsTitle;
+
+  /// No description provided for @appLogsOffNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines are only kept while the app is open. Turn on logging to also save them to a file.'**
+  String get appLogsOffNote;
+
+  /// No description provided for @appLogsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing logged yet'**
+  String get appLogsEmpty;
+
+  /// No description provided for @appLogsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to file'**
+  String get appLogsSave;
+
+  /// No description provided for @logsNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No lines match'**
+  String get logsNoMatch;
+
+  /// No description provided for @logsBackToNewest.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to newest'**
+  String get logsBackToNewest;
 
   /// No description provided for @sectionAdvanced.
   ///
@@ -6453,6 +7913,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose folder'**
   String get chooseFolder;
+
+  /// No description provided for @openFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Open folder'**
+  String get openFolder;
 
   /// No description provided for @chooseDownloadFolder.
   ///
@@ -7228,6 +8694,12 @@ abstract class AppLocalizations {
   /// **'Fully Absorb'**
   String get fullyAbsorbAction;
 
+  /// No description provided for @fullyAbsorbAllAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Fully Absorb All'**
+  String get fullyAbsorbAllAction;
+
   /// No description provided for @removeFromAbsorbing.
   ///
   /// In en, this message translates to:
@@ -7293,6 +8765,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Removed from Continue Listening'**
   String get removedFromContinueListening;
+
+  /// No description provided for @removeFromContinueReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from Continue Reading'**
+  String get removeFromContinueReading;
+
+  /// No description provided for @removedFromContinueReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed from Continue Reading'**
+  String get removedFromContinueReading;
+
+  /// No description provided for @sessionAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add session'**
+  String get sessionAdd;
+
+  /// No description provided for @sessionListenedFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Listened {duration}'**
+  String sessionListenedFor(String duration);
+
+  /// No description provided for @sessionReadFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Read {duration}'**
+  String sessionReadFor(String duration);
+
+  /// No description provided for @sessionStartLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Started at'**
+  String get sessionStartLabel;
+
+  /// No description provided for @sessionAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Session added'**
+  String get sessionAdded;
+
+  /// No description provided for @sessionAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add the session'**
+  String get sessionAddFailed;
 
   /// No description provided for @removeSeriesFromContinueSeries.
   ///
@@ -7552,6 +9072,12 @@ abstract class AppLocalizations {
   /// **'Failed to update - check your connection'**
   String get failedToUpdateCheckConnection;
 
+  /// No description provided for @markedFinishedWillSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked as finished - will sync when you\'re back online'**
+  String get markedFinishedWillSync;
+
   /// No description provided for @markAsNotFinishedQuestion.
   ///
   /// In en, this message translates to:
@@ -7582,11 +9108,35 @@ abstract class AppLocalizations {
   /// **'Reset Progress?'**
   String get resetProgressQuestion;
 
-  /// No description provided for @resetProgressContent.
+  /// No description provided for @resetProgressListeningAndReading.
   ///
   /// In en, this message translates to:
-  /// **'This will erase all progress for this book and set it back to the beginning. This can\'t be undone.'**
-  String get resetProgressContent;
+  /// **'Your listening and reading progress will both go back to 0%.'**
+  String get resetProgressListeningAndReading;
+
+  /// No description provided for @resetProgressListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Your listening progress will go back to 0%.'**
+  String get resetProgressListening;
+
+  /// No description provided for @resetProgressReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Your reading progress will go back to 0%.'**
+  String get resetProgressReading;
+
+  /// No description provided for @resetProgressMarksUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'The book will also be marked as unread.'**
+  String get resetProgressMarksUnread;
+
+  /// No description provided for @resetProgressCantUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'This can\'t be undone.'**
+  String get resetProgressCantUndo;
 
   /// No description provided for @progressResetFreshStart.
   ///
@@ -7761,6 +9311,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Jumped to {position}'**
   String jumpedToPosition(String position);
+
+  /// No description provided for @jumpUndoMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved your spot'**
+  String get jumpUndoMessage;
+
+  /// No description provided for @jumpUndoAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get jumpUndoAction;
 
   /// No description provided for @booksInSeriesCount.
   ///
@@ -8260,6 +9822,12 @@ abstract class AppLocalizations {
   /// **'Loudness'**
   String get loudness;
 
+  /// No description provided for @pitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Pitch'**
+  String get pitch;
+
   /// No description provided for @monoAudio.
   ///
   /// In en, this message translates to:
@@ -8464,6 +10032,30 @@ abstract class AppLocalizations {
   /// **'Cast to Device'**
   String get castToDevice;
 
+  /// No description provided for @settingsGroupCasting.
+  ///
+  /// In en, this message translates to:
+  /// **'Casting'**
+  String get settingsGroupCasting;
+
+  /// No description provided for @castThroughPhoneLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cast through this phone'**
+  String get castThroughPhoneLabel;
+
+  /// No description provided for @castThroughPhoneSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'For a server your cast device can\'t reach on its own. The phone has to stay on the same Wi-Fi while casting'**
+  String get castThroughPhoneSubtitle;
+
+  /// No description provided for @castNarratedUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'A book narrated from its ebook can\'t be cast'**
+  String get castNarratedUnavailable;
+
   /// No description provided for @searchingForCastDevices.
   ///
   /// In en, this message translates to:
@@ -8602,6 +10194,12 @@ abstract class AppLocalizations {
   /// **'This will be removed from your device.'**
   String get removeDownloadContent;
 
+  /// No description provided for @removeWhichDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'The audiobook and the ebook are both on this device. Choose what to remove.'**
+  String get removeWhichDownload;
+
   /// No description provided for @downloadRemoved.
   ///
   /// In en, this message translates to:
@@ -8637,6 +10235,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Refresh'**
   String get refreshTooltip;
+
+  /// No description provided for @openNowPlayingTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Now Playing'**
+  String get openNowPlayingTooltip;
+
+  /// No description provided for @previousChapterTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous chapter'**
+  String get previousChapterTooltip;
+
+  /// No description provided for @nextChapterTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Next chapter'**
+  String get nextChapterTooltip;
 
   /// No description provided for @noBooksFound.
   ///
@@ -8752,6 +10368,18 @@ abstract class AppLocalizations {
   /// **'Card background'**
   String get cardBackground;
 
+  /// No description provided for @bookCardsBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Book cards'**
+  String get bookCardsBackground;
+
+  /// No description provided for @bookCardsBackgroundSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Behind the player card and book details'**
+  String get bookCardsBackgroundSubtitle;
+
   /// No description provided for @cardBackgroundBlurred.
   ///
   /// In en, this message translates to:
@@ -8763,6 +10391,204 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Gradient'**
   String get cardBackgroundGradient;
+
+  /// No description provided for @cardBackgroundSolid.
+  ///
+  /// In en, this message translates to:
+  /// **'Solid'**
+  String get cardBackgroundSolid;
+
+  /// No description provided for @cardMotionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'While playing'**
+  String get cardMotionTitle;
+
+  /// No description provided for @cardMotionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On the card of the book that is playing'**
+  String get cardMotionSubtitle;
+
+  /// No description provided for @cardMotionGlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Glow'**
+  String get cardMotionGlow;
+
+  /// No description provided for @cardMotionFireflies.
+  ///
+  /// In en, this message translates to:
+  /// **'Fireflies'**
+  String get cardMotionFireflies;
+
+  /// No description provided for @cardBackgroundTonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Tonal'**
+  String get cardBackgroundTonal;
+
+  /// No description provided for @watchVersionMismatchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch and phone don\'t match'**
+  String get watchVersionMismatchTitle;
+
+  /// No description provided for @keyboardShortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard shortcuts'**
+  String get keyboardShortcuts;
+
+  /// No description provided for @startWithWindowsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Start with Windows'**
+  String get startWithWindowsLabel;
+
+  /// No description provided for @startWithWindowsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the app when you sign in to this computer'**
+  String get startWithWindowsSubtitle;
+
+  /// No description provided for @startWithWindowsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change this in Windows'**
+  String get startWithWindowsFailed;
+
+  /// No description provided for @shortcutPlayPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Play or pause'**
+  String get shortcutPlayPause;
+
+  /// No description provided for @shortcutSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip back or forward'**
+  String get shortcutSkip;
+
+  /// No description provided for @shortcutChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous or next chapter'**
+  String get shortcutChapter;
+
+  /// No description provided for @shortcutTabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch tabs'**
+  String get shortcutTabs;
+
+  /// No description provided for @shortcutSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get shortcutSearch;
+
+  /// No description provided for @shortcutBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back'**
+  String get shortcutBack;
+
+  /// No description provided for @shortcutKeysPlayPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Space'**
+  String get shortcutKeysPlayPause;
+
+  /// No description provided for @shortcutKeysSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'{mod} + Left or Right'**
+  String shortcutKeysSkip(String mod);
+
+  /// No description provided for @shortcutKeysChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'{mod} + Shift + Left or Right'**
+  String shortcutKeysChapter(String mod);
+
+  /// No description provided for @shortcutKeysTabs.
+  ///
+  /// In en, this message translates to:
+  /// **'{mod} + 1 to 5'**
+  String shortcutKeysTabs(String mod);
+
+  /// No description provided for @shortcutKeysSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'{mod} + F'**
+  String shortcutKeysSearch(String mod);
+
+  /// No description provided for @shortcutKeysSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'{mod} + comma'**
+  String shortcutKeysSettings(String mod);
+
+  /// No description provided for @shortcutKeysBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Alt + Left, or the mouse\'s back button'**
+  String get shortcutKeysBack;
+
+  /// No description provided for @watchVersionOlderBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Absorb on your watch is older than on this phone. Turn on Auto update in the watch app\'s settings, or install the new watch app.'**
+  String get watchVersionOlderBody;
+
+  /// No description provided for @watchVersionNewerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Absorb on your watch is newer than on this phone. Update Absorb on this phone so the two match.'**
+  String get watchVersionNewerBody;
+
+  /// No description provided for @cardBackgroundHydroDip.
+  ///
+  /// In en, this message translates to:
+  /// **'Hydro dip'**
+  String get cardBackgroundHydroDip;
+
+  /// No description provided for @cardBackgroundSoak.
+  ///
+  /// In en, this message translates to:
+  /// **'Soak'**
+  String get cardBackgroundSoak;
+
+  /// No description provided for @cardBackgroundSoakIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Soak in'**
+  String get cardBackgroundSoakIn;
+
+  /// No description provided for @cardSwipeStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Card swipe style'**
+  String get cardSwipeStyle;
+
+  /// No description provided for @cardSwipeStyleClassic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get cardSwipeStyleClassic;
+
+  /// No description provided for @cardSwipeStyleCarousel.
+  ///
+  /// In en, this message translates to:
+  /// **'Carousel'**
+  String get cardSwipeStyleCarousel;
+
+  /// No description provided for @cardSwipeStyleStack.
+  ///
+  /// In en, this message translates to:
+  /// **'Stack'**
+  String get cardSwipeStyleStack;
 
   /// No description provided for @queueModeMergedSubtitle.
   ///
@@ -9446,6 +11272,36 @@ abstract class AppLocalizations {
   /// **'Hidden'**
   String get cardLayoutHidden;
 
+  /// No description provided for @roundNameWake.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen on'**
+  String get roundNameWake;
+
+  /// No description provided for @roundNameFind.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get roundNameFind;
+
+  /// No description provided for @roundNameTranscript.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcript'**
+  String get roundNameTranscript;
+
+  /// No description provided for @cardLayoutLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {count} buttons on the card'**
+  String cardLayoutLimit(int count);
+
+  /// No description provided for @cardLayoutLimitBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {count} buttons in the bar, counting More'**
+  String cardLayoutLimitBar(int count);
+
   /// No description provided for @speed.
   ///
   /// In en, this message translates to:
@@ -9529,6 +11385,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{value} kbps'**
   String kbpsValue(int value);
+
+  /// No description provided for @fileInfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'File info'**
+  String get fileInfoTitle;
+
+  /// No description provided for @fileInfoFileCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}'**
+  String fileInfoFileCount(int count);
+
+  /// No description provided for @fileInfoNone.
+  ///
+  /// In en, this message translates to:
+  /// **'This book has no file details.'**
+  String get fileInfoNone;
+
+  /// No description provided for @fileInfoAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get fileInfoAudio;
+
+  /// No description provided for @fileInfoEbook.
+  ///
+  /// In en, this message translates to:
+  /// **'Ebook'**
+  String get fileInfoEbook;
+
+  /// No description provided for @fileInfoOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other files'**
+  String get fileInfoOther;
+
+  /// No description provided for @fileInfoBookOrbitNote.
+  ///
+  /// In en, this message translates to:
+  /// **'BookOrbit doesn\'t report codec or bitrate.'**
+  String get fileInfoBookOrbitNote;
+
+  /// No description provided for @fileInfoChannels.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} channels'**
+  String fileInfoChannels(int count);
+
+  /// No description provided for @fileInfoCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get fileInfoCover;
+
+  /// No description provided for @fileInfoMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata'**
+  String get fileInfoMetadata;
+
+  /// No description provided for @fileInfoSupplement.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra'**
+  String get fileInfoSupplement;
+
+  /// No description provided for @fileInfoPathCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Path copied'**
+  String get fileInfoPathCopied;
 
   /// No description provided for @resetMayNotHaveSynced.
   ///
@@ -9992,6 +11920,12 @@ abstract class AppLocalizations {
   /// **'Username is required'**
   String get adminUsersUsernameRequired;
 
+  /// No description provided for @adminUsersPickLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick at least one library, or turn on access to all libraries'**
+  String get adminUsersPickLibrary;
+
   /// No description provided for @adminUsersPasswordRequired.
   ///
   /// In en, this message translates to:
@@ -10309,6 +12243,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'All'**
   String get adminPodcastsGenreAll;
+
+  /// No description provided for @adminPodcastsGenreTrending.
+  ///
+  /// In en, this message translates to:
+  /// **'Trending'**
+  String get adminPodcastsGenreTrending;
 
   /// No description provided for @adminPodcastsGenreArts.
   ///
@@ -10993,6 +12933,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hide Finished Episodes'**
   String get episodeListHideFinishedEpisodes;
+
+  /// No description provided for @episodeListHideFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide finished'**
+  String get episodeListHideFinished;
 
   /// No description provided for @episodeListShowSettings.
   ///
@@ -11823,6 +13769,78 @@ abstract class AppLocalizations {
   /// **'(scanned today)'**
   String get upcomingReleasesScannedToday;
 
+  /// No description provided for @upcomingReleasesServerScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Server scan'**
+  String get upcomingReleasesServerScan;
+
+  /// No description provided for @upcomingReleasesServerInfoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned by the server'**
+  String get upcomingReleasesServerInfoTitle;
+
+  /// No description provided for @upcomingReleasesServerInfoBody.
+  ///
+  /// In en, this message translates to:
+  /// **'An admin set this scan up to run on the server, so it stays up to date for everyone. You can still check one book or one series again from its menu.'**
+  String get upcomingReleasesServerInfoBody;
+
+  /// No description provided for @upcomingReleasesServerNeedsKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a server key in Absorb companion first'**
+  String get upcomingReleasesServerNeedsKey;
+
+  /// No description provided for @upcomingReleasesServerNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not start the scan'**
+  String get upcomingReleasesServerNotStarted;
+
+  /// No description provided for @upcomingReleasesServerNotSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save that to the server'**
+  String get upcomingReleasesServerNotSaved;
+
+  /// No description provided for @upcomingReleasesServerSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Server scan settings'**
+  String get upcomingReleasesServerSettings;
+
+  /// No description provided for @upcomingReleasesServerSettingsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule and Audible store'**
+  String get upcomingReleasesServerSettingsDesc;
+
+  /// No description provided for @upcomingReleasesServerScanNote.
+  ///
+  /// In en, this message translates to:
+  /// **'This scan runs on the server and covers every library, for everyone.'**
+  String get upcomingReleasesServerScanNote;
+
+  /// No description provided for @upcomingReleasesServerScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'The server is starting a scan'**
+  String get upcomingReleasesServerScanning;
+
+  /// No description provided for @upcomingReleasesServerNoScanYet.
+  ///
+  /// In en, this message translates to:
+  /// **'The server has not scanned yet'**
+  String get upcomingReleasesServerNoScanYet;
+
+  /// No description provided for @upcomingReleasesServerNoScanAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Scan series to start the first one.'**
+  String get upcomingReleasesServerNoScanAdmin;
+
   /// No description provided for @upcomingReleasesScannedYesterday.
   ///
   /// In en, this message translates to:
@@ -12098,6 +14116,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'NEW'**
   String get upcomingReleasesBadgeNew;
+
+  /// No description provided for @upcomingReleasesOpenSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'Open series on Audible'**
+  String get upcomingReleasesOpenSeries;
 
   /// No description provided for @upcomingReleasesOpenLibrarySeries.
   ///
@@ -13644,7 +15668,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipsSheetCoverPlayPauseDesc.
   ///
   /// In en, this message translates to:
-  /// **'Tap the cover art on any card to play or pause. Toggle this in Settings under Absorbing Cards. A faint pause icon shows when playing so you know it\'s tappable.'**
+  /// **'Turn on Cover play/pause in Settings under Playback, then tap the cover on any card to play or pause. The controls below lose their play button to make room.'**
   String get tipsSheetCoverPlayPauseDesc;
 
   /// No description provided for @tipsSheetFullScreenPlayerTitle.
@@ -13692,7 +15716,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipsSheetSeriesNavigationDesc.
   ///
   /// In en, this message translates to:
-  /// **'Tap the series name in any book\'s detail popup to see all books in the series, sorted in reading order with sequence badges on each cover.'**
+  /// **'Tap the series name in a book\'s details to see every book in the series, in reading order.'**
   String get tipsSheetSeriesNavigationDesc;
 
   /// No description provided for @tipsSheetSwipeBetweenBooksTitle.
@@ -13776,7 +15800,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipsSheetOfflineModeDesc.
   ///
   /// In en, this message translates to:
-  /// **'Tap the airplane button on the Absorbing screen to enter offline mode. This stops syncing, saves data, and only shows your downloaded books. Great for flights or low signal areas.'**
+  /// **'Tap the green cloud at the top of Home, Library or Absorbing to go offline. Syncing stops, nothing uses data and only your downloads show. The cloud goes orange while you\'re offline, and tapping it again reconnects. A red cloud means you\'ve been signed out: your downloads still play, and what you listen to syncs once you sign back in.'**
   String get tipsSheetOfflineModeDesc;
 
   /// No description provided for @tipsSheetUpcomingReleasesTitle.
@@ -13824,7 +15848,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipsSheetAutoSleepWindowDesc.
   ///
   /// In en, this message translates to:
-  /// **'Pick the hours you usually fall asleep and the sleep timer will start itself when you begin listening in that window.'**
+  /// **'Turn on Auto sleep timer in Settings under Sleep Timer and pick the hours you usually fall asleep. The timer starts itself when you listen in that window.'**
   String get tipsSheetAutoSleepWindowDesc;
 
   /// No description provided for @tipsSheetSleepFadeChimeTitle.
@@ -13854,13 +15878,13 @@ abstract class AppLocalizations {
   /// No description provided for @tipsSheetAudibleSeriesTitle.
   ///
   /// In en, this message translates to:
-  /// **'Audible Series Discovery'**
+  /// **'Find Missing Books'**
   String get tipsSheetAudibleSeriesTitle;
 
   /// No description provided for @tipsSheetAudibleSeriesDesc.
   ///
   /// In en, this message translates to:
-  /// **'Open a series and use the overflow menu (the three dots) to pull the full series list from Audible, including missing entries and books you haven\'t started.'**
+  /// **'Open a series and tap Find Missing Books to compare it with the full list on Audible and see what you don\'t have yet.'**
   String get tipsSheetAudibleSeriesDesc;
 
   /// No description provided for @tipsSheetTranscribeBookmarkTitle.
@@ -13884,7 +15908,7 @@ abstract class AppLocalizations {
   /// No description provided for @tipsSheetFindBetweenFormatsDesc.
   ///
   /// In en, this message translates to:
-  /// **'With transcription on and the book downloaded, pause and tap Find position in ebook on the player to open the ebook at the passage you just heard. In the reader, select some text and tap the headphones to start the audiobook right there.'**
+  /// **'Tap Find in ebook on a card to open the ebook where you\'re listening. In the reader, select some text and tap the headphones to start the audiobook right there. Most books need Transcription turned on in Settings under Advanced. A read aloud EPUB works without it.'**
   String get tipsSheetFindBetweenFormatsDesc;
 
   /// No description provided for @tipsSheetShareQuoteTitle.
@@ -13956,8 +15980,170 @@ abstract class AppLocalizations {
   /// No description provided for @tipsSheetNavLongPressDesc.
   ///
   /// In en, this message translates to:
-  /// **'Hold the Home tab to switch libraries from any page. Hold the Library tab to jump straight into search.'**
+  /// **'Hold any tab at the bottom and pick what holding it does, like play or pause, search or your current book\'s details. Change it later in Settings under Advanced, in Tab hold shortcuts.'**
   String get tipsSheetNavLongPressDesc;
+
+  /// No description provided for @tipsSheetReadAlongTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Read Along on the Card'**
+  String get tipsSheetReadAlongTitle;
+
+  /// No description provided for @tipsSheetReadAlongDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Read along on a card and the cover makes way for the words as they\'re read. A read aloud EPUB works right away, and other audiobooks need Transcription turned on. Size, color and where it opens are in Settings under Advanced.'**
+  String get tipsSheetReadAlongDesc;
+
+  /// No description provided for @tipsSheetJumpUndoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo a Jump'**
+  String get tipsSheetJumpUndoTitle;
+
+  /// No description provided for @tipsSheetJumpUndoDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Bumped the progress bar? Tap Undo on the card right after and you\'re back where you were.'**
+  String get tipsSheetJumpUndoDesc;
+
+  /// No description provided for @tipsSheetReaderSwipeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe the Reader\'s Player'**
+  String get tipsSheetReaderSwipeTitle;
+
+  /// No description provided for @tipsSheetReaderSwipeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'While a book plays in the reader, swipe the small player right or left to skip. Swipe it up for the rest of the controls.'**
+  String get tipsSheetReaderSwipeDesc;
+
+  /// No description provided for @tipsSheetSentenceModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sentence Mode'**
+  String get tipsSheetSentenceModeTitle;
+
+  /// No description provided for @tipsSheetSentenceModeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Read one sentence at a time, with nothing else on the page. Turn it on in the reader\'s settings.'**
+  String get tipsSheetSentenceModeDesc;
+
+  /// No description provided for @tipsSheetTapZonesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Own Tap Zones'**
+  String get tipsSheetTapZonesTitle;
+
+  /// No description provided for @tipsSheetTapZonesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what tapping each part of a page does, and drag the lines to resize the squares. Look for Tap zones in the reader\'s settings.'**
+  String get tipsSheetTapZonesDesc;
+
+  /// No description provided for @tipsSheetAutoScrollTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto Scroll'**
+  String get tipsSheetAutoScrollTitle;
+
+  /// No description provided for @tipsSheetAutoScrollDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Auto scroll in the reader and the pages move on their own. Drag the middle of the screen to change the speed and tap to stop. Hold the button to set a sleep timer for it.'**
+  String get tipsSheetAutoScrollDesc;
+
+  /// No description provided for @tipsSheetQuickMenuTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold a Book'**
+  String get tipsSheetQuickMenuTitle;
+
+  /// No description provided for @tipsSheetQuickMenuDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Press and hold a book on Home or in the Library for quick actions, without opening its details.'**
+  String get tipsSheetQuickMenuDesc;
+
+  /// No description provided for @tipsSheetShareStatsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Your Stats'**
+  String get tipsSheetShareStatsTitle;
+
+  /// No description provided for @tipsSheetShareStatsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the share button on the Stats page to turn your week, month or year of listening and reading into pictures. You choose what goes in them.'**
+  String get tipsSheetShareStatsDesc;
+
+  /// No description provided for @tipsSheetLibrarySpeedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A Speed for Each Library'**
+  String get tipsSheetLibrarySpeedTitle;
+
+  /// No description provided for @tipsSheetLibrarySpeedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Give each library its own default speed and skip times, so podcasts can start faster than audiobooks. It\'s in Settings under Library.'**
+  String get tipsSheetLibrarySpeedDesc;
+
+  /// No description provided for @tipsSheetEditLayoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Arrange the Card\'s Buttons'**
+  String get tipsSheetEditLayoutTitle;
+
+  /// No description provided for @tipsSheetEditLayoutDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Open More on a card and tap the pencil to pick which buttons show on the card and in what order.'**
+  String get tipsSheetEditLayoutDesc;
+
+  /// No description provided for @tipsSheetAppLookTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Color From the Cover'**
+  String get tipsSheetAppLookTitle;
+
+  /// No description provided for @tipsSheetAppLookDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'In Settings under Appearance, let the app take its color from the book you\'re playing. The Tonal background carries that color through every page.'**
+  String get tipsSheetAppLookDesc;
+
+  /// No description provided for @tipsSectionListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening'**
+  String get tipsSectionListening;
+
+  /// No description provided for @tipsSectionReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get tipsSectionReading;
+
+  /// No description provided for @tipsSectionFinding.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding books'**
+  String get tipsSectionFinding;
+
+  /// No description provided for @tipsSectionSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarks and sharing'**
+  String get tipsSectionSaving;
+
+  /// No description provided for @tipsSectionYours.
+  ///
+  /// In en, this message translates to:
+  /// **'Make it yours'**
+  String get tipsSectionYours;
 
   /// No description provided for @bookCardUnknownTitle.
   ///
@@ -14180,6 +16366,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Invalid username or password'**
   String get authInvalidUsernameOrPassword;
+
+  /// No description provided for @authTooManyTries.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many sign-in tries. Wait a few minutes and try again.'**
+  String get authTooManyTries;
 
   /// No description provided for @authInvalidApiKey.
   ///
@@ -14589,6 +16781,18 @@ abstract class AppLocalizations {
   /// **'For shows you listen to from the start'**
   String get carEpisodesOldestFirstSubtitle;
 
+  /// No description provided for @carGroupContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Group Continue by library'**
+  String get carGroupContinue;
+
+  /// No description provided for @carGroupContinueSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A folder for each library, then your 10 most recent'**
+  String get carGroupContinueSubtitle;
+
   /// No description provided for @androidAutoCatBooks.
   ///
   /// In en, this message translates to:
@@ -14948,6 +17152,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chapters updated'**
   String get chaptersUpdated;
+
+  /// No description provided for @chapterReadAlongOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This book\'s chapters come from its read along ebook and can\'t be edited'**
+  String get chapterReadAlongOnly;
 
   /// No description provided for @ok.
   ///
@@ -16188,7 +18398,7 @@ abstract class AppLocalizations {
   /// No description provided for @statsYearReview.
   ///
   /// In en, this message translates to:
-  /// **'Year in review'**
+  /// **'Year in Review'**
   String get statsYearReview;
 
   /// No description provided for @statsNoYearData.
@@ -16971,6 +19181,24 @@ abstract class AppLocalizations {
   /// **'This saves a copy of the ebook file somewhere on your device (you pick where). It won\'t make the book available offline in the reader - use Download for that.'**
   String get ebookSaveToDeviceBody;
 
+  /// No description provided for @ebookSaveNarratedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This EPUB has its narration built in, so the full file is large. Text only saves just the book\'s text and pictures, which is much smaller.'**
+  String get ebookSaveNarratedBody;
+
+  /// No description provided for @ebookSaveTextOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Text only'**
+  String get ebookSaveTextOnly;
+
+  /// No description provided for @ebookSaveWithNarration.
+  ///
+  /// In en, this message translates to:
+  /// **'With narration'**
+  String get ebookSaveWithNarration;
+
   /// No description provided for @readerFormatUnsupported.
   ///
   /// In en, this message translates to:
@@ -16994,6 +19222,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Chapters'**
   String get readerChapters;
+
+  /// No description provided for @readerAudioChapters.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio chapters'**
+  String get readerAudioChapters;
 
   /// No description provided for @readerSettings.
   ///
@@ -17115,6 +19349,18 @@ abstract class AppLocalizations {
   /// **'Stats'**
   String get readerSectionStats;
 
+  /// No description provided for @readerSectionReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get readerSectionReading;
+
+  /// No description provided for @readerSectionScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen'**
+  String get readerSectionScreen;
+
   /// No description provided for @readerParagraphSpacing.
   ///
   /// In en, this message translates to:
@@ -17138,6 +19384,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Drag the lines to resize the squares. Tap a square to change what it does, or start from a layout.'**
   String get readerTapZonesHint;
+
+  /// No description provided for @readerTapZonesCardTop.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to the top'**
+  String get readerTapZonesCardTop;
+
+  /// No description provided for @readerTapZonesCardBottom.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to the bottom'**
+  String get readerTapZonesCardBottom;
+
+  /// No description provided for @readerTapZonesCardHide.
+  ///
+  /// In en, this message translates to:
+  /// **'Shrink the card'**
+  String get readerTapZonesCardHide;
+
+  /// No description provided for @readerTapZonesCardShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the card'**
+  String get readerTapZonesCardShow;
 
   /// No description provided for @readerTapPrev.
   ///
@@ -17205,6 +19475,30 @@ abstract class AppLocalizations {
   /// **'Page turn'**
   String get readerPageTurn;
 
+  /// No description provided for @readerTurnInput.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn pages with'**
+  String get readerTurnInput;
+
+  /// No description provided for @readerTurnInputBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'Taps and swipes'**
+  String get readerTurnInputBoth;
+
+  /// No description provided for @readerTurnInputTap.
+  ///
+  /// In en, this message translates to:
+  /// **'Taps'**
+  String get readerTurnInputTap;
+
+  /// No description provided for @readerTurnInputSwipe.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipes'**
+  String get readerTurnInputSwipe;
+
   /// No description provided for @readerPageTurnNone.
   ///
   /// In en, this message translates to:
@@ -17234,6 +19528,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Scroll mode'**
   String get readerScrollMode;
+
+  /// No description provided for @readerSentenceMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Sentence mode'**
+  String get readerSentenceMode;
+
+  /// No description provided for @readerSentenceModeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One sentence at a time, tap or swipe to move on. Applies to every book.'**
+  String get readerSentenceModeHint;
+
+  /// No description provided for @readerSentencesAtATime.
+  ///
+  /// In en, this message translates to:
+  /// **'Sentences at a time'**
+  String get readerSentencesAtATime;
+
+  /// No description provided for @readerSentenceTransition.
+  ///
+  /// In en, this message translates to:
+  /// **'Transition'**
+  String get readerSentenceTransition;
+
+  /// No description provided for @readerSentenceTransitionFade.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade'**
+  String get readerSentenceTransitionFade;
+
+  /// No description provided for @readerSentenceTransitionBurst.
+  ///
+  /// In en, this message translates to:
+  /// **'Burst'**
+  String get readerSentenceTransitionBurst;
+
+  /// No description provided for @readerSentenceSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get readerSentenceSpeed;
+
+  /// No description provided for @readerSentenceAutoAdvance.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto advance'**
+  String get readerSentenceAutoAdvance;
+
+  /// No description provided for @readerSentenceWpmValue.
+  ///
+  /// In en, this message translates to:
+  /// **'{wpm} words per minute'**
+  String readerSentenceWpmValue(int wpm);
+
+  /// No description provided for @readerSentencePreparing.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing sentences'**
+  String get readerSentencePreparing;
+
+  /// No description provided for @readerSentenceEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s the end of the book'**
+  String get readerSentenceEnd;
 
   /// No description provided for @readerScrollModeHint.
   ///
@@ -17325,6 +19685,24 @@ abstract class AppLocalizations {
   /// **'Auto scroll started'**
   String get readerAutoScrollStarted;
 
+  /// No description provided for @readerAutoScrollLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto scroll look'**
+  String get readerAutoScrollLook;
+
+  /// No description provided for @readerAutoScrollLookHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Rolling blind paints the next page over this one from the top down. Disappearing Ink writes the page in at your reading speed and fades it out behind.'**
+  String get readerAutoScrollLookHint;
+
+  /// No description provided for @readerAutoScrollLookBlind.
+  ///
+  /// In en, this message translates to:
+  /// **'Rolling blind'**
+  String get readerAutoScrollLookBlind;
+
   /// No description provided for @readerAutoScrollPaused.
   ///
   /// In en, this message translates to:
@@ -17349,17 +19727,29 @@ abstract class AppLocalizations {
   /// **'End of book - auto scroll off'**
   String get readerAutoScrollEndOfBook;
 
-  /// No description provided for @readerAutoScrollSpeed.
-  ///
-  /// In en, this message translates to:
-  /// **'Speed {percent}%'**
-  String readerAutoScrollSpeed(int percent);
-
   /// No description provided for @readerMoreControls.
   ///
   /// In en, this message translates to:
   /// **'More controls'**
   String get readerMoreControls;
+
+  /// No description provided for @readerTuckPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Tuck the player away'**
+  String get readerTuckPlayer;
+
+  /// No description provided for @readerShowPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the player'**
+  String get readerShowPlayer;
+
+  /// No description provided for @readerSwipeToSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe the player right or left to skip. Swipe up for the rest of the controls.'**
+  String get readerSwipeToSkip;
 
   /// No description provided for @readerAutoScrollSleep.
   ///
@@ -17493,6 +19883,36 @@ abstract class AppLocalizations {
   /// **'Even while audio is playing'**
   String get readerVolumeNavWhilePlaying;
 
+  /// No description provided for @readerTranslateWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate with'**
+  String get readerTranslateWith;
+
+  /// No description provided for @readerTranslateApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App on this device'**
+  String get readerTranslateApp;
+
+  /// No description provided for @readerTranslateApple.
+  ///
+  /// In en, this message translates to:
+  /// **'Built into iOS'**
+  String get readerTranslateApple;
+
+  /// No description provided for @readerTranslateWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens in your browser'**
+  String get readerTranslateWeb;
+
+  /// No description provided for @readerTranslateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected text is sent to the translator you pick.'**
+  String get readerTranslateHint;
+
   /// No description provided for @readerMoreFonts.
   ///
   /// In en, this message translates to:
@@ -17504,6 +19924,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove download'**
   String get readerFontRemove;
+
+  /// No description provided for @readerServerFonts.
+  ///
+  /// In en, this message translates to:
+  /// **'From your server'**
+  String get readerServerFonts;
+
+  /// No description provided for @readerFontNewerVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'A newer version is out: {name}'**
+  String readerFontNewerVersion(String name);
+
+  /// No description provided for @readerFontGetNewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Get the newer version'**
+  String get readerFontGetNewer;
+
+  /// No description provided for @readerFontTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'Too large to use in the reader'**
+  String get readerFontTooLarge;
 
   /// No description provided for @readerFontDownloadFailed.
   ///
@@ -17534,6 +19978,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No highlights yet'**
   String get readerNoHighlights;
+
+  /// No description provided for @readerWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Words ({count})'**
+  String readerWords(int count);
 
   /// No description provided for @readerHistory.
   ///
@@ -17619,18 +20069,6 @@ abstract class AppLocalizations {
   /// **'Save a backup file, or keep settings in step across devices'**
   String get backupAndSyncSubtitle;
 
-  /// No description provided for @syncSettingsExperimental.
-  ///
-  /// In en, this message translates to:
-  /// **'Experimental'**
-  String get syncSettingsExperimental;
-
-  /// No description provided for @syncSettingsExperimentalBody.
-  ///
-  /// In en, this message translates to:
-  /// **'Sync is new and still being worked on. If two devices change things while they are apart, one side can lose its changes. Keep a backup file as your safe copy.'**
-  String get syncSettingsExperimentalBody;
-
   /// No description provided for @syncSettingsNeedServer.
   ///
   /// In en, this message translates to:
@@ -17697,6 +20135,18 @@ abstract class AppLocalizations {
   /// **'Also sync'**
   String get syncSettingsExtras;
 
+  /// No description provided for @syncSettingsIncludeLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme and look'**
+  String get syncSettingsIncludeLook;
+
+  /// No description provided for @syncSettingsIncludeLookSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off to keep this device\'s own theme, colors and card background'**
+  String get syncSettingsIncludeLookSub;
+
   /// No description provided for @syncSettingsIncludeRmab.
   ///
   /// In en, this message translates to:
@@ -17714,6 +20164,1068 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Keep your settings in step through your own WebDAV server'**
   String get syncSettingsSubtitle;
+
+  /// No description provided for @syncSettingsSubtitleCompanion.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep your settings in step through this server\'s Absorb companion or your own WebDAV server'**
+  String get syncSettingsSubtitleCompanion;
+
+  /// No description provided for @syncSettingsKeptOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep them on'**
+  String get syncSettingsKeptOn;
+
+  /// No description provided for @syncSettingsOnCompanion.
+  ///
+  /// In en, this message translates to:
+  /// **'Absorb companion'**
+  String get syncSettingsOnCompanion;
+
+  /// No description provided for @syncSettingsOnWebdav.
+  ///
+  /// In en, this message translates to:
+  /// **'WebDAV'**
+  String get syncSettingsOnWebdav;
+
+  /// No description provided for @syncSettingsCompanionDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Kept on your server, under your account. Nothing to set up.'**
+  String get syncSettingsCompanionDescription;
+
+  /// No description provided for @syncSettingsNoCompanion.
+  ///
+  /// In en, this message translates to:
+  /// **'No Absorb companion answered on this server'**
+  String get syncSettingsNoCompanion;
+
+  /// No description provided for @syncSettingsCompanionAuthFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not accept your sign-in'**
+  String get syncSettingsCompanionAuthFailed;
+
+  /// No description provided for @companionAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Absorb companion'**
+  String get companionAdmin;
+
+  /// No description provided for @companionAdminSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what the companion offers everyone on this server'**
+  String get companionAdminSubtitle;
+
+  /// No description provided for @companionAdminIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'The companion runs beside your server and keeps things the server has no place for. Whatever is switched on here is there for every account.'**
+  String get companionAdminIntro;
+
+  /// No description provided for @companionGroupPersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal'**
+  String get companionGroupPersonal;
+
+  /// No description provided for @companionGroupShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared'**
+  String get companionGroupShared;
+
+  /// No description provided for @companionGroupCompanion.
+  ///
+  /// In en, this message translates to:
+  /// **'Companion'**
+  String get companionGroupCompanion;
+
+  /// No description provided for @companionFeatureSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings sync'**
+  String get companionFeatureSync;
+
+  /// No description provided for @companionFeatureSyncSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Each person can keep their Absorb settings in step between their devices'**
+  String get companionFeatureSyncSubtitle;
+
+  /// No description provided for @companionFeatureLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Left out in the container\'s own settings'**
+  String get companionFeatureLocked;
+
+  /// No description provided for @companionAdminLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the companion\'s settings'**
+  String get companionAdminLoadFailed;
+
+  /// No description provided for @companionAdminSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save that'**
+  String get companionAdminSaveFailed;
+
+  /// No description provided for @companionVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Version {version}'**
+  String companionVersion(String version);
+
+  /// No description provided for @companionLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs'**
+  String get companionLogs;
+
+  /// No description provided for @companionLogsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What the companion has been doing'**
+  String get companionLogsSubtitle;
+
+  /// No description provided for @companionLogsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing logged yet'**
+  String get companionLogsEmpty;
+
+  /// No description provided for @companionLogsFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load the log'**
+  String get companionLogsFailed;
+
+  /// No description provided for @companionLogsTooOld.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the companion to see its log here'**
+  String get companionLogsTooOld;
+
+  /// No description provided for @companionLogsNotAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Only an admin of the server can read this'**
+  String get companionLogsNotAdmin;
+
+  /// No description provided for @companionLogsSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not accept this sign-in'**
+  String get companionLogsSignIn;
+
+  /// No description provided for @companionLogsUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the companion'**
+  String get companionLogsUnreachable;
+
+  /// No description provided for @companionLogsAnswered.
+  ///
+  /// In en, this message translates to:
+  /// **'The companion answered {status}'**
+  String companionLogsAnswered(int status);
+
+  /// No description provided for @companionLogsSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to file'**
+  String get companionLogsSave;
+
+  /// No description provided for @companionFeatureSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'Series scan'**
+  String get companionFeatureSeries;
+
+  /// No description provided for @companionFeatureSeriesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The companion checks every series for upcoming and missing books, so nobody\'s phone has to. Needs a server key'**
+  String get companionFeatureSeriesSubtitle;
+
+  /// No description provided for @companionFeaturePodcasts.
+  ///
+  /// In en, this message translates to:
+  /// **'Podcasts'**
+  String get companionFeaturePodcasts;
+
+  /// No description provided for @companionFeaturePodcastsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A Podcasts library for BookOrbit. Episodes download to the companion\'s data folder'**
+  String get companionFeaturePodcastsSubtitle;
+
+  /// No description provided for @companionPodcastsWho.
+  ///
+  /// In en, this message translates to:
+  /// **'Who sees podcasts'**
+  String get companionPodcastsWho;
+
+  /// No description provided for @companionPodcastsOnlyAdmins.
+  ///
+  /// In en, this message translates to:
+  /// **'Only admins'**
+  String get companionPodcastsOnlyAdmins;
+
+  /// No description provided for @companionPodcastsPickHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Admins always see podcasts. People show up here once they have opened Absorb on this server.'**
+  String get companionPodcastsPickHint;
+
+  /// No description provided for @seriesScanSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'How often'**
+  String get seriesScanSchedule;
+
+  /// No description provided for @seriesScanOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get seriesScanOff;
+
+  /// No description provided for @seriesScanDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get seriesScanDaily;
+
+  /// No description provided for @seriesScanWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get seriesScanWeekly;
+
+  /// No description provided for @seriesScanMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly'**
+  String get seriesScanMonthly;
+
+  /// No description provided for @seriesScanDayOfMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Day of the month'**
+  String get seriesScanDayOfMonth;
+
+  /// No description provided for @seriesScanShortMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'Shorter months use their last day'**
+  String get seriesScanShortMonths;
+
+  /// No description provided for @seriesScanStartsAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled scans start around {time}'**
+  String seriesScanStartsAt(String time);
+
+  /// No description provided for @seriesScanScheduleDeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep scan on the schedule'**
+  String get seriesScanScheduleDeep;
+
+  /// No description provided for @seriesScanScheduleDeepDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks every series, even finished ones, and finds missing books. Takes longer.'**
+  String get seriesScanScheduleDeepDesc;
+
+  /// No description provided for @seriesScanStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Audible store'**
+  String get seriesScanStore;
+
+  /// No description provided for @seriesScanNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan now'**
+  String get seriesScanNow;
+
+  /// No description provided for @seriesScanStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get seriesScanStop;
+
+  /// No description provided for @seriesScanNeedsKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a server key below first'**
+  String get seriesScanNeedsKey;
+
+  /// No description provided for @seriesScanStarting.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting the scan'**
+  String get seriesScanStarting;
+
+  /// No description provided for @seriesScanChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking {name} ({done} of {total})'**
+  String seriesScanChecking(String name, int done, int total);
+
+  /// No description provided for @seriesScanLast.
+  ///
+  /// In en, this message translates to:
+  /// **'Last scan {date}: {upcoming} upcoming, {recent} new, {missing} missing'**
+  String seriesScanLast(String date, int upcoming, int recent, int missing);
+
+  /// No description provided for @seriesScanNever.
+  ///
+  /// In en, this message translates to:
+  /// **'No scan yet'**
+  String get seriesScanNever;
+
+  /// No description provided for @seriesScanDidNotFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'The last scan did not finish'**
+  String get seriesScanDidNotFinish;
+
+  /// No description provided for @companionKeyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Server key'**
+  String get companionKeyTitle;
+
+  /// No description provided for @companionKeyIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'With an API key, the companion can do work on the server by itself, with nobody\'s app open. It reads shared listening progress on Audiobookshelf and runs the series scan.'**
+  String get companionKeyIntro;
+
+  /// No description provided for @companionKeyCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a key'**
+  String get companionKeyCreate;
+
+  /// No description provided for @companionKeyPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste a key'**
+  String get companionKeyPaste;
+
+  /// No description provided for @companionKeyCreateConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a server key?'**
+  String get companionKeyCreateConfirmTitle;
+
+  /// No description provided for @companionKeyCreateConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This makes an API key named Absorb companion on the server, with your admin access, and hands it to the companion. The companion keeps it in its data folder and never shows it again.'**
+  String get companionKeyCreateConfirmBody;
+
+  /// No description provided for @companionKeyPasteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'An API key with admin access'**
+  String get companionKeyPasteHint;
+
+  /// No description provided for @companionKeyAddedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Added by {name} on {date}'**
+  String companionKeyAddedBy(String name, String date);
+
+  /// No description provided for @companionKeyAddedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Added on {date}'**
+  String companionKeyAddedOn(String date);
+
+  /// No description provided for @companionKeyWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'The server accepts it'**
+  String get companionKeyWorking;
+
+  /// No description provided for @companionKeyNotWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'The server no longer accepts this key'**
+  String get companionKeyNotWorking;
+
+  /// No description provided for @companionKeyUnchecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check it with the server just now'**
+  String get companionKeyUnchecked;
+
+  /// No description provided for @companionKeyRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get companionKeyRemove;
+
+  /// No description provided for @companionKeyRemoveConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the server key?'**
+  String get companionKeyRemoveConfirmTitle;
+
+  /// No description provided for @companionKeyRemoveConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The companion forgets the key. The key stays on the server until you delete it there.'**
+  String get companionKeyRemoveConfirmBody;
+
+  /// No description provided for @companionKeyRemoveConfirmBodyBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'The companion forgets the key, and the key is deleted from the server.'**
+  String get companionKeyRemoveConfirmBodyBoth;
+
+  /// No description provided for @companionKeyCreateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not make a key'**
+  String get companionKeyCreateFailed;
+
+  /// No description provided for @companionKeyNotAKey.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not an API key of this server'**
+  String get companionKeyNotAKey;
+
+  /// No description provided for @companionKeyRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The server did not accept that key'**
+  String get companionKeyRefused;
+
+  /// No description provided for @companionKeyNotAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'That key does not have admin access'**
+  String get companionKeyNotAdmin;
+
+  /// No description provided for @companionKeyAddFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not hand the key to the companion'**
+  String get companionKeyAddFailed;
+
+  /// No description provided for @companionKeyReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'That key can only read. Use an API key that can make changes'**
+  String get companionKeyReadOnly;
+
+  /// No description provided for @companionKeyUnconfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check what that key can do. Sign in with your password, not an API key, and try again'**
+  String get companionKeyUnconfirmed;
+
+  /// No description provided for @companionSignInKeyReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Your API key can only read, so the companion cannot save your changes. Sign in with a key that can make changes, or with your password'**
+  String get companionSignInKeyReadOnly;
+
+  /// No description provided for @companionSignInKeyUnchecked.
+  ///
+  /// In en, this message translates to:
+  /// **'The companion could not check your API key. Try again later'**
+  String get companionSignInKeyUnchecked;
+
+  /// No description provided for @companionKeyRemoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove the key'**
+  String get companionKeyRemoveFailed;
+
+  /// No description provided for @companionKeyStillOnServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed here, but the key is still on the server. Delete it there.'**
+  String get companionKeyStillOnServer;
+
+  /// No description provided for @companionFeatureRatings.
+  ///
+  /// In en, this message translates to:
+  /// **'Ratings'**
+  String get companionFeatureRatings;
+
+  /// No description provided for @companionFeatureRatingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'People can rate books and see what others on this server gave them'**
+  String get companionFeatureRatingsSubtitle;
+
+  /// No description provided for @companionFeatureRatingNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Show names on ratings'**
+  String get companionFeatureRatingNames;
+
+  /// No description provided for @companionFeatureRatingNamesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'When off, people see the average and their own rating only'**
+  String get companionFeatureRatingNamesSubtitle;
+
+  /// No description provided for @companionFeatureAnnouncements.
+  ///
+  /// In en, this message translates to:
+  /// **'Announcements'**
+  String get companionFeatureAnnouncements;
+
+  /// No description provided for @companionFeatureAnnouncementsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a short note to everyone on this server, or only to the people you pick'**
+  String get companionFeatureAnnouncementsSubtitle;
+
+  /// No description provided for @ratingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ratings'**
+  String get ratingsTitle;
+
+  /// No description provided for @ratingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What people on this server rated'**
+  String get ratingsSubtitle;
+
+  /// No description provided for @ratingsYours.
+  ///
+  /// In en, this message translates to:
+  /// **'Your rating'**
+  String get ratingsYours;
+
+  /// No description provided for @ratingsTapOrDrag.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap or drag the stars'**
+  String get ratingsTapOrDrag;
+
+  /// No description provided for @ratingsClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get ratingsClear;
+
+  /// No description provided for @ratingsEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone on this server'**
+  String get ratingsEveryone;
+
+  /// No description provided for @ratingsOnServer.
+  ///
+  /// In en, this message translates to:
+  /// **'on this server'**
+  String get ratingsOnServer;
+
+  /// No description provided for @ratingsWriteReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a review'**
+  String get ratingsWriteReview;
+
+  /// No description provided for @ratingsYourReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Your review'**
+  String get ratingsYourReview;
+
+  /// No description provided for @ratingsReviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What did you think?'**
+  String get ratingsReviewHint;
+
+  /// No description provided for @ratingsRemoveReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove review'**
+  String get ratingsRemoveReview;
+
+  /// No description provided for @ratingsRemoveReviewConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this review? The stars stay.'**
+  String get ratingsRemoveReviewConfirm;
+
+  /// No description provided for @ratingsRemoveReviewFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove that'**
+  String get ratingsRemoveReviewFailed;
+
+  /// No description provided for @companionFeatureRecommendations.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommendations'**
+  String get companionFeatureRecommendations;
+
+  /// No description provided for @companionFeatureRecommendationsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'People can recommend a book to others on this server, and see who else uses Absorb here'**
+  String get companionFeatureRecommendationsSubtitle;
+
+  /// No description provided for @companionFeatureNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Private notes'**
+  String get companionFeatureNotes;
+
+  /// No description provided for @companionFeatureNotesSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Each person can keep their own note on a book'**
+  String get companionFeatureNotesSubtitle;
+
+  /// No description provided for @companionFeatureReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading now'**
+  String get companionFeatureReading;
+
+  /// No description provided for @companionFeatureReadingSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'People who choose to can share what they are reading and how far along they are'**
+  String get companionFeatureReadingSubtitle;
+
+  /// No description provided for @readingNowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading now'**
+  String get readingNowTitle;
+
+  /// No description provided for @readingNowSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What people on this server are reading'**
+  String get readingNowSubtitle;
+
+  /// No description provided for @readingShareMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Share what I\'m reading'**
+  String get readingShareMine;
+
+  /// No description provided for @readingShareMineSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'People on this server see the books you are part way through and how far along you are. Turning this off removes them.'**
+  String get readingShareMineSubtitle;
+
+  /// No description provided for @readingShareFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not change that'**
+  String get readingShareFailed;
+
+  /// No description provided for @readingNobody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody is sharing yet'**
+  String get readingNobody;
+
+  /// No description provided for @readingLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this'**
+  String get readingLoadFailed;
+
+  /// No description provided for @readingAlsoOnBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Also on this book'**
+  String get readingAlsoOnBook;
+
+  /// No description provided for @readingPin.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin to the top'**
+  String get readingPin;
+
+  /// No description provided for @readingUnpin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin'**
+  String get readingUnpin;
+
+  /// No description provided for @readingListenFromHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen from here'**
+  String get readingListenFromHere;
+
+  /// No description provided for @readingListenConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen from {name}\'s spot?'**
+  String readingListenConfirmTitle(String name);
+
+  /// No description provided for @readingListenConfirmBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts at {spot}. Your own place in this book moves there.'**
+  String readingListenConfirmBody(String spot);
+
+  /// No description provided for @readingListen.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen'**
+  String get readingListen;
+
+  /// No description provided for @readingListenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t start that book'**
+  String get readingListenFailed;
+
+  /// No description provided for @recommendBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommend'**
+  String get recommendBook;
+
+  /// No description provided for @recommendTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommend to'**
+  String get recommendTo;
+
+  /// No description provided for @recommendNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a note (optional)'**
+  String get recommendNoteHint;
+
+  /// No description provided for @recommendSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get recommendSend;
+
+  /// No description provided for @recommendSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommendation sent'**
+  String get recommendSent;
+
+  /// No description provided for @recommendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send that'**
+  String get recommendFailed;
+
+  /// No description provided for @recommendNoPeople.
+  ///
+  /// In en, this message translates to:
+  /// **'Nobody else has opened Absorb on this server yet.'**
+  String get recommendNoPeople;
+
+  /// No description provided for @recommendationsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommendations'**
+  String get recommendationsTitle;
+
+  /// No description provided for @recommendationsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Books people here picked for you'**
+  String get recommendationsSubtitle;
+
+  /// No description provided for @recommendationsForYou.
+  ///
+  /// In en, this message translates to:
+  /// **'For you'**
+  String get recommendationsForYou;
+
+  /// No description provided for @recommendationsFromYou.
+  ///
+  /// In en, this message translates to:
+  /// **'From you'**
+  String get recommendationsFromYou;
+
+  /// No description provided for @recommendationsPopupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended for you'**
+  String get recommendationsPopupTitle;
+
+  /// No description provided for @seriesArrivalsPopupTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New in your series'**
+  String get seriesArrivalsPopupTitle;
+
+  /// No description provided for @seriesArrivalsTurnOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn these off'**
+  String get seriesArrivalsTurnOff;
+
+  /// No description provided for @seriesArrivalsOffToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Turned off. You can turn it back on in Scan Series settings.'**
+  String get seriesArrivalsOffToast;
+
+  /// No description provided for @seriesArrivalsSetting.
+  ///
+  /// In en, this message translates to:
+  /// **'New books in my series'**
+  String get seriesArrivalsSetting;
+
+  /// No description provided for @seriesArrivalsSettingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a note when a book is added to a series I finished'**
+  String get seriesArrivalsSettingDesc;
+
+  /// No description provided for @recommendationFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {name}'**
+  String recommendationFrom(String name);
+
+  /// No description provided for @recommendationTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To {names}'**
+  String recommendationTo(String names);
+
+  /// No description provided for @recommendationOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open book'**
+  String get recommendationOpen;
+
+  /// No description provided for @recommendationsNoneForYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing recommended to you yet'**
+  String get recommendationsNoneForYou;
+
+  /// No description provided for @recommendationsNoneFromYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not recommended anything yet'**
+  String get recommendationsNoneFromYou;
+
+  /// No description provided for @recommendationsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load recommendations'**
+  String get recommendationsLoadFailed;
+
+  /// No description provided for @recommendationRemoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove that'**
+  String get recommendationRemoveFailed;
+
+  /// No description provided for @ratingsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No one has rated this yet'**
+  String get ratingsNone;
+
+  /// No description provided for @ratingsYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get ratingsYou;
+
+  /// No description provided for @ratingsSeeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All ratings'**
+  String get ratingsSeeAll;
+
+  /// No description provided for @ratingsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save your rating'**
+  String get ratingsSaveFailed;
+
+  /// No description provided for @ratingsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load ratings'**
+  String get ratingsLoadFailed;
+
+  /// No description provided for @ratingsTabMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Mine'**
+  String get ratingsTabMine;
+
+  /// No description provided for @ratingsTabEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get ratingsTabEveryone;
+
+  /// No description provided for @ratingsSortRating.
+  ///
+  /// In en, this message translates to:
+  /// **'Highest rated'**
+  String get ratingsSortRating;
+
+  /// No description provided for @ratingsSortCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Most rated'**
+  String get ratingsSortCount;
+
+  /// No description provided for @ratingsSortRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Most recent'**
+  String get ratingsSortRecent;
+
+  /// No description provided for @ratingsEmptyMine.
+  ///
+  /// In en, this message translates to:
+  /// **'You have not rated anything yet'**
+  String get ratingsEmptyMine;
+
+  /// No description provided for @ratingsEmptyEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has been rated on this server yet'**
+  String get ratingsEmptyEveryone;
+
+  /// No description provided for @ratingsYouGave.
+  ///
+  /// In en, this message translates to:
+  /// **'You gave it {value}'**
+  String ratingsYouGave(String value);
+
+  /// No description provided for @announcementsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Announcements'**
+  String get announcementsTitle;
+
+  /// No description provided for @announcementTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Announcement'**
+  String get announcementTitle;
+
+  /// No description provided for @announcementFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {name}'**
+  String announcementFrom(String name);
+
+  /// No description provided for @announcementHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a short note'**
+  String get announcementHint;
+
+  /// No description provided for @announcementPost.
+  ///
+  /// In en, this message translates to:
+  /// **'Post'**
+  String get announcementPost;
+
+  /// No description provided for @announcementPostFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not post that'**
+  String get announcementPostFailed;
+
+  /// No description provided for @announcementDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not delete that'**
+  String get announcementDeleteFailed;
+
+  /// No description provided for @announcementDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this announcement?'**
+  String get announcementDeleteConfirm;
+
+  /// No description provided for @announcementNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing posted'**
+  String get announcementNone;
+
+  /// No description provided for @announcementTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get announcementTo;
+
+  /// No description provided for @announcementEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get announcementEveryone;
+
+  /// No description provided for @announcementForNames.
+  ///
+  /// In en, this message translates to:
+  /// **'For {names}'**
+  String announcementForNames(String names);
+
+  /// No description provided for @announcementPeopleCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person} other{{count} people}}'**
+  String announcementPeopleCount(int count);
+
+  /// No description provided for @announcementPickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Who is this for'**
+  String get announcementPickTitle;
+
+  /// No description provided for @announcementPickHint.
+  ///
+  /// In en, this message translates to:
+  /// **'People show up here once they have opened Absorb on this server.'**
+  String get announcementPickHint;
+
+  /// No description provided for @announcementsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notes from this server\'s admins'**
+  String get announcementsSubtitle;
+
+  /// No description provided for @announcementsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load announcements'**
+  String get announcementsLoadFailed;
+
+  /// No description provided for @announcementNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get announcementNew;
 
   /// No description provided for @syncSettingsEnable.
   ///
@@ -18069,6 +21581,510 @@ abstract class AppLocalizations {
   /// **'Checked {when}'**
   String bookStatsLastChecked(String when);
 
+  /// No description provided for @activityYourReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Your reading'**
+  String get activityYourReading;
+
+  /// No description provided for @activityYourListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Your listening'**
+  String get activityYourListening;
+
+  /// No description provided for @activityLastRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Last read {when}'**
+  String activityLastRead(String when);
+
+  /// No description provided for @activityLastListened.
+  ///
+  /// In en, this message translates to:
+  /// **'Last listened {when}'**
+  String activityLastListened(String when);
+
+  /// No description provided for @activityNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Not started'**
+  String get activityNotStarted;
+
+  /// No description provided for @activityNoReading.
+  ///
+  /// In en, this message translates to:
+  /// **'No reading sessions yet'**
+  String get activityNoReading;
+
+  /// No description provided for @activityTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get activityTime;
+
+  /// No description provided for @activityAverage.
+  ///
+  /// In en, this message translates to:
+  /// **'Avg'**
+  String get activityAverage;
+
+  /// No description provided for @activityProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress'**
+  String get activityProgress;
+
+  /// No description provided for @activityReached.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} reached'**
+  String activityReached(String percent);
+
+  /// No description provided for @readingLogTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading log'**
+  String get readingLogTitle;
+
+  /// No description provided for @readingLogTotalTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Total time'**
+  String get readingLogTotalTime;
+
+  /// No description provided for @readingLogAverageSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Average session'**
+  String get readingLogAverageSession;
+
+  /// No description provided for @readingLogActiveDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Active days'**
+  String get readingLogActiveDays;
+
+  /// No description provided for @readingLogActiveDaysOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{active} of {total}'**
+  String readingLogActiveDaysOf(int active, int total);
+
+  /// No description provided for @readingLogPace.
+  ///
+  /// In en, this message translates to:
+  /// **'Pace'**
+  String get readingLogPace;
+
+  /// No description provided for @readingLogPacePerHour.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%/h'**
+  String readingLogPacePerHour(String percent);
+
+  /// No description provided for @readingLogLastRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Last read'**
+  String get readingLogLastRead;
+
+  /// No description provided for @readingLogStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Started'**
+  String get readingLogStarted;
+
+  /// No description provided for @readingLogFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get readingLogFinished;
+
+  /// No description provided for @readingLogNotSet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not set'**
+  String get readingLogNotSet;
+
+  /// No description provided for @readingLogLeftMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'About {m}m to finish'**
+  String readingLogLeftMinutes(int m);
+
+  /// No description provided for @readingLogLeftHours.
+  ///
+  /// In en, this message translates to:
+  /// **'About {h}h to finish'**
+  String readingLogLeftHours(int h);
+
+  /// No description provided for @readingLogLeftHoursMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'About {h}h {m}m to finish'**
+  String readingLogLeftHoursMinutes(int h, int m);
+
+  /// No description provided for @readingLogLeftMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Over 99h to finish'**
+  String get readingLogLeftMax;
+
+  /// No description provided for @readingLogUpOnLastWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Up {percent}% on the week before'**
+  String readingLogUpOnLastWeek(int percent);
+
+  /// No description provided for @readingLogDownOnLastWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Down {percent}% on the week before'**
+  String readingLogDownOnLastWeek(int percent);
+
+  /// No description provided for @readingLogNewThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'New this week'**
+  String get readingLogNewThisWeek;
+
+  /// No description provided for @readingLogSameAsLastWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Same as the week before'**
+  String get readingLogSameAsLastWeek;
+
+  /// No description provided for @readingLogQuietTwoWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing in the last two weeks'**
+  String get readingLogQuietTwoWeeks;
+
+  /// No description provided for @readingLogWhereYouRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Where you read it'**
+  String get readingLogWhereYouRead;
+
+  /// No description provided for @readingLogSourceIos.
+  ///
+  /// In en, this message translates to:
+  /// **'iOS app'**
+  String get readingLogSourceIos;
+
+  /// No description provided for @readingLogSourceAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Android app'**
+  String get readingLogSourceAndroid;
+
+  /// No description provided for @readingLogChartTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress over time'**
+  String get readingLogChartTitle;
+
+  /// No description provided for @readingLogChartPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'Position reached'**
+  String get readingLogChartPosition;
+
+  /// No description provided for @readingLogChartMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes'**
+  String get readingLogChartMinutes;
+
+  /// No description provided for @readingLogRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Records'**
+  String get readingLogRecords;
+
+  /// No description provided for @readingLogLongestSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest session'**
+  String get readingLogLongestSession;
+
+  /// No description provided for @readingLogBestDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Best day'**
+  String get readingLogBestDay;
+
+  /// No description provided for @readingLogLongestStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest streak'**
+  String get readingLogLongestStreak;
+
+  /// No description provided for @readingLogStreakDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String readingLogStreakDays(int count);
+
+  /// No description provided for @readingLogJumpedBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Jumped back'**
+  String get readingLogJumpedBack;
+
+  /// No description provided for @readingLogJumpedBackTimes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 time} other{{count} times}}'**
+  String readingLogJumpedBackTimes(int count);
+
+  /// No description provided for @readingLogFirstOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'First opened'**
+  String get readingLogFirstOpened;
+
+  /// No description provided for @readingLogAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'Attempts'**
+  String get readingLogAttempts;
+
+  /// No description provided for @readingLogAttempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Attempt {index}'**
+  String readingLogAttempt(int index);
+
+  /// No description provided for @readingLogAttemptBegan.
+  ///
+  /// In en, this message translates to:
+  /// **'Attempt {index} began'**
+  String readingLogAttemptBegan(int index);
+
+  /// No description provided for @readingLogOutcomeCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed'**
+  String get readingLogOutcomeCompleted;
+
+  /// No description provided for @readingLogOutcomeSkimmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Skimmed'**
+  String get readingLogOutcomeSkimmed;
+
+  /// No description provided for @readingLogOutcomeAbandoned.
+  ///
+  /// In en, this message translates to:
+  /// **'Abandoned'**
+  String get readingLogOutcomeAbandoned;
+
+  /// No description provided for @readingLogOutcomeInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get readingLogOutcomeInProgress;
+
+  /// No description provided for @readingLogSpanRange.
+  ///
+  /// In en, this message translates to:
+  /// **'{from} to {to}'**
+  String readingLogSpanRange(String from, String to);
+
+  /// No description provided for @readingLogSpanSince.
+  ///
+  /// In en, this message translates to:
+  /// **'Since {from}'**
+  String readingLogSpanSince(String from);
+
+  /// No description provided for @readingLogSpanEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Ended {to}'**
+  String readingLogSpanEnded(String to);
+
+  /// No description provided for @readingLogSpanUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'No dates recorded'**
+  String get readingLogSpanUnknown;
+
+  /// No description provided for @readingLogSessionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 session} other{{count} sessions}}'**
+  String readingLogSessionCount(int count);
+
+  /// No description provided for @readingLogShowing.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {total}'**
+  String readingLogShowing(int shown, int total);
+
+  /// No description provided for @readingLogGapDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day without reading} other{{count} days without reading}}'**
+  String readingLogGapDays(int count);
+
+  /// No description provided for @readingLogEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No sessions recorded yet'**
+  String get readingLogEmpty;
+
+  /// No description provided for @readingLogEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions show up here as you read or listen, from any app or device that syncs with BookOrbit.'**
+  String get readingLogEmptyHint;
+
+  /// No description provided for @readingLogNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No sessions in this range'**
+  String get readingLogNoMatches;
+
+  /// No description provided for @readingLogAllTime.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get readingLogAllTime;
+
+  /// No description provided for @readingLogLast30.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get readingLogLast30;
+
+  /// No description provided for @readingLogLast90.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 90 days'**
+  String get readingLogLast90;
+
+  /// No description provided for @readingLogThisYear.
+  ///
+  /// In en, this message translates to:
+  /// **'This year'**
+  String get readingLogThisYear;
+
+  /// No description provided for @readingLogAllFormats.
+  ///
+  /// In en, this message translates to:
+  /// **'All formats'**
+  String get readingLogAllFormats;
+
+  /// No description provided for @readingLogSortBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by'**
+  String get readingLogSortBy;
+
+  /// No description provided for @readingLogSortDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get readingLogSortDay;
+
+  /// No description provided for @readingLogSortLength.
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get readingLogSortLength;
+
+  /// No description provided for @readingLogSortChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get readingLogSortChange;
+
+  /// No description provided for @readingLogSortReached.
+  ///
+  /// In en, this message translates to:
+  /// **'Reached'**
+  String get readingLogSortReached;
+
+  /// No description provided for @readingLogNewestFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Newest first'**
+  String get readingLogNewestFirst;
+
+  /// No description provided for @readingLogOldestFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest first'**
+  String get readingLogOldestFirst;
+
+  /// No description provided for @readingLogMostFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Most first'**
+  String get readingLogMostFirst;
+
+  /// No description provided for @readingLogLeastFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Least first'**
+  String get readingLogLeastFirst;
+
+  /// No description provided for @readingLogDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this session?'**
+  String get readingLogDeleteTitle;
+
+  /// No description provided for @readingLogDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'It comes off the book\'s reading log and your stats on BookOrbit.'**
+  String get readingLogDeleteBody;
+
+  /// No description provided for @readingLogDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the session'**
+  String get readingLogDeleteFailed;
+
+  /// No description provided for @readingLogMergeAttempt.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge with the attempt before'**
+  String get readingLogMergeAttempt;
+
+  /// No description provided for @readingLogMergeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge attempt {later} with attempt {earlier}?'**
+  String readingLogMergeTitle(int later, int earlier);
+
+  /// No description provided for @readingLogMergeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'They become one attempt with the sessions of both. It starts when attempt {earlier} did and ends the way attempt {later} did. This can\'t be undone.'**
+  String readingLogMergeBody(int later, int earlier);
+
+  /// No description provided for @readingLogMerge.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get readingLogMerge;
+
+  /// No description provided for @readingLogMergeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t merge the attempts. Check the list and try again.'**
+  String get readingLogMergeFailed;
+
+  /// No description provided for @readingLogLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the reading log'**
+  String get readingLogLoadFailed;
+
   /// No description provided for @navHoldServerScan.
   ///
   /// In en, this message translates to:
@@ -18177,6 +22193,96 @@ abstract class AppLocalizations {
   /// **'Replace'**
   String get syncSettingsDownloadWarnConfirm;
 
+  /// No description provided for @syncFirstTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your server already has settings'**
+  String get syncFirstTitle;
+
+  /// No description provided for @syncFirstBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Another device has synced settings for this account. Download them to this device, or replace them with the settings on this device? Replacing changes them on every synced device.'**
+  String get syncFirstBody;
+
+  /// No description provided for @syncFirstDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get syncFirstDownload;
+
+  /// No description provided for @syncFirstUseDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this device'**
+  String get syncFirstUseDevice;
+
+  /// No description provided for @syncHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier settings'**
+  String get syncHistoryTitle;
+
+  /// No description provided for @syncHistoryBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This device keeps its settings from before a sync changed them, so you can go back. Lists, notes and highlights are not included.'**
+  String get syncHistoryBody;
+
+  /// No description provided for @syncHistoryKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Copies to keep'**
+  String get syncHistoryKeep;
+
+  /// No description provided for @syncHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing kept yet'**
+  String get syncHistoryEmpty;
+
+  /// No description provided for @syncHistoryBeforeSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Before a sync'**
+  String get syncHistoryBeforeSync;
+
+  /// No description provided for @syncHistoryBeforeDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Before a download'**
+  String get syncHistoryBeforeDownload;
+
+  /// No description provided for @syncHistoryBeforeGoBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Before going back'**
+  String get syncHistoryBeforeGoBack;
+
+  /// No description provided for @syncHistoryGoBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back'**
+  String get syncHistoryGoBack;
+
+  /// No description provided for @syncHistoryGoBackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to these settings?'**
+  String get syncHistoryGoBackTitle;
+
+  /// No description provided for @syncHistoryGoBackBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This device goes back to its settings from {when}. Your other devices get them on their next sync.'**
+  String syncHistoryGoBackBody(String when);
+
+  /// No description provided for @syncHistoryRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings restored'**
+  String get syncHistoryRestored;
+
   /// No description provided for @readerCopied.
   ///
   /// In en, this message translates to:
@@ -18224,6 +22330,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Define'**
   String get readerTooltipDefine;
+
+  /// No description provided for @readerTooltipTranslate.
+  ///
+  /// In en, this message translates to:
+  /// **'Translate'**
+  String get readerTooltipTranslate;
 
   /// No description provided for @readerSearchHint.
   ///
@@ -18453,6 +22565,30 @@ abstract class AppLocalizations {
   /// **'Listening ahead...'**
   String get lyricsListeningAhead;
 
+  /// No description provided for @lyricsFindingWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the book...'**
+  String get lyricsFindingWords;
+
+  /// No description provided for @lyricsAudioUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Live transcript stopped. Couldn\'t load this book\'s audio.'**
+  String get lyricsAudioUnreadable;
+
+  /// No description provided for @lyricsNoWords.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the words for this book'**
+  String get lyricsNoWords;
+
+  /// No description provided for @cardShowCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get cardShowCover;
+
   /// No description provided for @lyricsDisplaySection.
   ///
   /// In en, this message translates to:
@@ -18465,28 +22601,88 @@ abstract class AppLocalizations {
   /// **'Line size'**
   String get lyricsFontSize;
 
-  /// No description provided for @lyricsMaxLines.
+  /// No description provided for @readAlongSettingsSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Lines shown'**
-  String get lyricsMaxLines;
+  /// **'What it needs, and how the words look'**
+  String get readAlongSettingsSubtitle;
 
-  /// No description provided for @lyricsFullCover.
+  /// No description provided for @readAlongNeedsOne.
   ///
   /// In en, this message translates to:
-  /// **'Use the whole cover'**
-  String get lyricsFullCover;
+  /// **'Read along needs one of these'**
+  String get readAlongNeedsOne;
 
-  /// No description provided for @lyricsFullCoverHint.
+  /// No description provided for @readAlongNeedsThis.
   ///
   /// In en, this message translates to:
-  /// **'Shows the transcript in place of the artwork while it runs, fitting as many lines as there is room for.'**
-  String get lyricsFullCoverHint;
+  /// **'Read along needs this'**
+  String get readAlongNeedsThis;
+
+  /// No description provided for @readAlongNeedsEpub.
+  ///
+  /// In en, this message translates to:
+  /// **'A read aloud EPUB'**
+  String get readAlongNeedsEpub;
+
+  /// No description provided for @readAlongNeedsEpubHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The narration and its timing are already in the book, so there is nothing to set up.'**
+  String get readAlongNeedsEpubHint;
+
+  /// No description provided for @readAlongNeedsWhisper.
+  ///
+  /// In en, this message translates to:
+  /// **'Transcription'**
+  String get readAlongNeedsWhisper;
+
+  /// No description provided for @readAlongNeedsWhisperHint.
+  ///
+  /// In en, this message translates to:
+  /// **'For other audiobooks, Whisper listens along and writes out the words on this device.'**
+  String get readAlongNeedsWhisperHint;
+
+  /// No description provided for @readAlongWhisperReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready'**
+  String get readAlongWhisperReady;
+
+  /// No description provided for @readAlongWhisperSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get readAlongWhisperSetUp;
+
+  /// No description provided for @readAlongOpens.
+  ///
+  /// In en, this message translates to:
+  /// **'Read along opens'**
+  String get readAlongOpens;
+
+  /// No description provided for @readAlongOpensHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The card shows the words in place of the cover while you listen. The reader opens the whole ebook.'**
+  String get readAlongOpensHint;
+
+  /// No description provided for @readAlongOpensCard.
+  ///
+  /// In en, this message translates to:
+  /// **'On the card'**
+  String get readAlongOpensCard;
+
+  /// No description provided for @readAlongOpensReader.
+  ///
+  /// In en, this message translates to:
+  /// **'In the reader'**
+  String get readAlongOpensReader;
 
   /// No description provided for @lyricsBatteryInfo.
   ///
   /// In en, this message translates to:
-  /// **'Live transcript and read along use extra battery and processing while they run. On phones with slower processors, lines can take longer to appear.'**
+  /// **'Transcribing while you listen uses extra battery and processing. On phones with slower processors, lines can take longer to appear.'**
   String get lyricsBatteryInfo;
 
   /// No description provided for @lyricsClearCache.
@@ -18708,7 +22904,7 @@ abstract class AppLocalizations {
   /// No description provided for @readAlongFollowHint.
   ///
   /// In en, this message translates to:
-  /// **'Word timing is worked out between the transcript\'s timestamps, so it can drift slightly inside a sentence.'**
+  /// **'Most read aloud EPUBs only have timing for whole sentences. With transcription, word timing is worked out and can drift slightly.'**
   String get readAlongFollowHint;
 
   /// No description provided for @readAlongFollowWord.
@@ -18722,6 +22918,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sentence'**
   String get readAlongFollowSentence;
+
+  /// No description provided for @readAlongStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight style'**
+  String get readAlongStyle;
+
+  /// No description provided for @readAlongStyleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic colors the words as they are read. Disappearing Ink writes them onto the page as they are read and fades them out behind. Only used in the reader.'**
+  String get readAlongStyleHint;
+
+  /// No description provided for @readAlongStyleClassic.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get readAlongStyleClassic;
+
+  /// No description provided for @readAlongStyleInk.
+  ///
+  /// In en, this message translates to:
+  /// **'Disappearing Ink'**
+  String get readAlongStyleInk;
+
+  /// No description provided for @readAlongAsReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Count read along as reading time'**
+  String get readAlongAsReading;
+
+  /// No description provided for @readAlongAsReadingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When this is off, it counts as listening time in your stats.'**
+  String get readAlongAsReadingHint;
 
   /// No description provided for @readAlongColor.
   ///
@@ -18933,6 +23165,12 @@ abstract class AppLocalizations {
   /// **'Password sign-in is turned off on this server. Sign in with a magic link or single sign-on.'**
   String get authBookOrbitPasswordOff;
 
+  /// No description provided for @authBookOrbitMagicLinkBrowserOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This server only accepts magic links in a browser. Sign in with your password or an API key instead.'**
+  String get authBookOrbitMagicLinkBrowserOnly;
+
   /// No description provided for @authServerIsBookOrbit.
   ///
   /// In en, this message translates to:
@@ -18960,7 +23198,7 @@ abstract class AppLocalizations {
   /// No description provided for @loginMagicLinkDescription.
   ///
   /// In en, this message translates to:
-  /// **'Sign in with a BookOrbit magic link instead of a password.'**
+  /// **'Sign in with a BookOrbit magic link, or paste a password link to set your password.'**
   String get loginMagicLinkDescription;
 
   /// No description provided for @collectionPublicTitle.
@@ -19008,7 +23246,7 @@ abstract class AppLocalizations {
   /// No description provided for @readStatusHint.
   ///
   /// In en, this message translates to:
-  /// **'BookOrbit keeps a status you pick here until you change it.'**
+  /// **'Listening to or reading the book can change this again.'**
   String get readStatusHint;
 
   /// No description provided for @readStatusUnread.
@@ -19095,6 +23333,36 @@ abstract class AppLocalizations {
   /// **'Book cover'**
   String get coverSlotBook;
 
+  /// No description provided for @cardButtonShape.
+  ///
+  /// In en, this message translates to:
+  /// **'Button shape'**
+  String get cardButtonShape;
+
+  /// No description provided for @cardButtonShapeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Wide pills in a grid, round buttons with their names under them, or one bar of icons'**
+  String get cardButtonShapeSubtitle;
+
+  /// No description provided for @cardButtonShapePills.
+  ///
+  /// In en, this message translates to:
+  /// **'Pills'**
+  String get cardButtonShapePills;
+
+  /// No description provided for @cardButtonShapeRound.
+  ///
+  /// In en, this message translates to:
+  /// **'Round'**
+  String get cardButtonShapeRound;
+
+  /// No description provided for @cardButtonShapeBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Bar'**
+  String get cardButtonShapeBar;
+
   /// No description provided for @cardButtonFill.
   ///
   /// In en, this message translates to:
@@ -19124,12 +23392,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Solid'**
   String get cardButtonFillSolid;
-
-  /// No description provided for @loginBookOrbitPreview.
-  ///
-  /// In en, this message translates to:
-  /// **'BookOrbit support is new. Playback, downloads and browsing work, but some screens may still look or act like Audiobookshelf. Follow the progress on GitHub, and let us know if something seems off.'**
-  String get loginBookOrbitPreview;
 
   /// No description provided for @signedOutTapToSignIn.
   ///
@@ -19179,6 +23441,12 @@ abstract class AppLocalizations {
   /// **'Right to left (manga)'**
   String get comicRightToLeft;
 
+  /// Short name under the reading direction button in the comic reader's bottom panel
+  ///
+  /// In en, this message translates to:
+  /// **'Direction'**
+  String get readerDirection;
+
   /// No description provided for @comicNeedsConnection.
   ///
   /// In en, this message translates to:
@@ -19190,6 +23458,6438 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No pages found in this comic.'**
   String get comicNoPages;
+
+  /// No description provided for @boAdminTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Server admin'**
+  String get boAdminTitle;
+
+  /// No description provided for @boAdminSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Users and libraries on this BookOrbit server'**
+  String get boAdminSubtitle;
+
+  /// No description provided for @boAdminUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'Users'**
+  String get boAdminUsers;
+
+  /// No description provided for @boAdminLibraries.
+  ///
+  /// In en, this message translates to:
+  /// **'Libraries'**
+  String get boAdminLibraries;
+
+  /// No description provided for @boAdminUserCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 person} other{{count} people}}'**
+  String boAdminUserCount(int count);
+
+  /// No description provided for @boAdminLibraryCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 library} other{{count} libraries}}'**
+  String boAdminLibraryCount(int count);
+
+  /// No description provided for @boAdminSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved'**
+  String get boAdminSaved;
+
+  /// No description provided for @boAdminFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t work. Try again.'**
+  String get boAdminFailed;
+
+  /// No description provided for @boAdminOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the server.'**
+  String get boAdminOffline;
+
+  /// No description provided for @boUsersSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search users'**
+  String get boUsersSearch;
+
+  /// No description provided for @boUsersNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No users here'**
+  String get boUsersNone;
+
+  /// No description provided for @boUsersFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get boUsersFilterAll;
+
+  /// No description provided for @boUsersFilterAdmins.
+  ///
+  /// In en, this message translates to:
+  /// **'Admins'**
+  String get boUsersFilterAdmins;
+
+  /// No description provided for @boUsersFilterActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get boUsersFilterActive;
+
+  /// No description provided for @boUsersFilterInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Inactive'**
+  String get boUsersFilterInactive;
+
+  /// No description provided for @boUsersFilterAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs attention'**
+  String get boUsersFilterAttention;
+
+  /// No description provided for @boUserBadgeAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin'**
+  String get boUserBadgeAdmin;
+
+  /// No description provided for @boUserBadgeInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Inactive'**
+  String get boUserBadgeInactive;
+
+  /// No description provided for @boUserBadgeLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get boUserBadgeLocked;
+
+  /// No description provided for @boUserBadgeNoPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'No password yet'**
+  String get boUserBadgeNoPassword;
+
+  /// No description provided for @boUserLastActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Last active {date}'**
+  String boUserLastActive(String date);
+
+  /// No description provided for @boUserNeverSignedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Never signed in'**
+  String get boUserNeverSignedIn;
+
+  /// No description provided for @boUserNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New user'**
+  String get boUserNew;
+
+  /// No description provided for @boUserCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get boUserCreate;
+
+  /// No description provided for @boUserUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get boUserUsername;
+
+  /// No description provided for @boUserUsernameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 3 characters. It cannot be changed later.'**
+  String get boUserUsernameHint;
+
+  /// No description provided for @boUserName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get boUserName;
+
+  /// No description provided for @boUserEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get boUserEmail;
+
+  /// No description provided for @boUserEmailInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid email address'**
+  String get boUserEmailInvalid;
+
+  /// No description provided for @boUserActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Active'**
+  String get boUserActive;
+
+  /// No description provided for @boUserActiveSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Inactive users can\'t sign in'**
+  String get boUserActiveSubtitle;
+
+  /// No description provided for @boUserAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrator'**
+  String get boUserAdmin;
+
+  /// No description provided for @boUserAdminSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Full access to everything on the server'**
+  String get boUserAdminSubtitle;
+
+  /// No description provided for @boUserAdminHasAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrators have every permission and see every library.'**
+  String get boUserAdminHasAll;
+
+  /// No description provided for @boUserPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions'**
+  String get boUserPermissions;
+
+  /// No description provided for @boUserPresetNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get boUserPresetNone;
+
+  /// No description provided for @boUserPresetStandard.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard'**
+  String get boUserPresetStandard;
+
+  /// No description provided for @boUserPresetEverything.
+  ///
+  /// In en, this message translates to:
+  /// **'Everything'**
+  String get boUserPresetEverything;
+
+  /// No description provided for @boUserLibraries.
+  ///
+  /// In en, this message translates to:
+  /// **'Libraries'**
+  String get boUserLibraries;
+
+  /// No description provided for @boUserLibrariesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The libraries this person can see.'**
+  String get boUserLibrariesHint;
+
+  /// No description provided for @boUserRestrictions.
+  ///
+  /// In en, this message translates to:
+  /// **'Restrictions'**
+  String get boUserRestrictions;
+
+  /// No description provided for @boUserLimitBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Limit which books they see'**
+  String get boUserLimitBooks;
+
+  /// No description provided for @boUserLimitBooksSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show or hide books by tag or genre'**
+  String get boUserLimitBooksSubtitle;
+
+  /// No description provided for @boUserLimitOff.
+  ///
+  /// In en, this message translates to:
+  /// **'They can see every book in their libraries.'**
+  String get boUserLimitOff;
+
+  /// No description provided for @boUserLimitAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrators see every book, so book limits don\'t apply to them.'**
+  String get boUserLimitAdmin;
+
+  /// No description provided for @boUserLimitAfterCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Book limits can be set once the user is created.'**
+  String get boUserLimitAfterCreate;
+
+  /// No description provided for @boUserLimitLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load this user\'s book limits.'**
+  String get boUserLimitLoadFailed;
+
+  /// No description provided for @boUserLimitOnlyTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Only show books with these tags'**
+  String get boUserLimitOnlyTags;
+
+  /// No description provided for @boUserLimitHideTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide books with these tags'**
+  String get boUserLimitHideTags;
+
+  /// No description provided for @boUserLimitOnlyGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'Only show books with these genres'**
+  String get boUserLimitOnlyGenres;
+
+  /// No description provided for @boUserLimitHideGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide books with these genres'**
+  String get boUserLimitHideGenres;
+
+  /// No description provided for @boUserLimitHowTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Type in a box to search this server\'s tags or genres, then tap one to add it. Add as many as you need.'**
+  String get boUserLimitHowTo;
+
+  /// No description provided for @boPickerNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing on the server matches that.'**
+  String get boPickerNoMatch;
+
+  /// No description provided for @boPickerAllAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Every match is already added.'**
+  String get boPickerAllAdded;
+
+  /// No description provided for @boPickerSearchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search. Check the connection and try again.'**
+  String get boPickerSearchFailed;
+
+  /// No description provided for @boUserLimitSearchTags.
+  ///
+  /// In en, this message translates to:
+  /// **'Search tags'**
+  String get boUserLimitSearchTags;
+
+  /// No description provided for @boUserLimitSearchGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'Search genres'**
+  String get boUserLimitSearchGenres;
+
+  /// No description provided for @boUserLimitSeeRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Let them see books they asked for'**
+  String get boUserLimitSeeRequested;
+
+  /// No description provided for @boUserLimitSeeRequestedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A book added from their own request shows up even if these limits would hide it.'**
+  String get boUserLimitSeeRequestedSubtitle;
+
+  /// No description provided for @boUserLimitsPartlySaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Your other changes saved, but the book limits didn\'t. {reason}'**
+  String boUserLimitsPartlySaved(String reason);
+
+  /// No description provided for @boUserDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo account'**
+  String get boUserDemo;
+
+  /// No description provided for @boUserDemoSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps this account to BookOrbit\'s limited demo mode'**
+  String get boUserDemoSubtitle;
+
+  /// No description provided for @boUserBadgeLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'Limited books'**
+  String get boUserBadgeLimited;
+
+  /// No description provided for @boUserBadgeDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo'**
+  String get boUserBadgeDemo;
+
+  /// No description provided for @boUserPasswordLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Send password link'**
+  String get boUserPasswordLink;
+
+  /// No description provided for @boUserPasswordLinkSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A link to set a new password'**
+  String get boUserPasswordLinkSubtitle;
+
+  /// No description provided for @boUserExternal.
+  ///
+  /// In en, this message translates to:
+  /// **'Signs in through single sign-on, so the password is managed there.'**
+  String get boUserExternal;
+
+  /// No description provided for @boUserUnlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock account'**
+  String get boUserUnlock;
+
+  /// No description provided for @boUserUnlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Account unlocked'**
+  String get boUserUnlocked;
+
+  /// No description provided for @boUserDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete user'**
+  String get boUserDelete;
+
+  /// No description provided for @boUserDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String boUserDeleteTitle(String name);
+
+  /// No description provided for @boUserDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Their account and everything they have on this server are removed. This cannot be undone.'**
+  String get boUserDeleteBody;
+
+  /// No description provided for @boUserDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'User deleted'**
+  String get boUserDeleted;
+
+  /// No description provided for @boUserLinkTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Password link'**
+  String get boUserLinkTitle;
+
+  /// No description provided for @boUserLinkBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this link with {name}. It lets them set a password and works for 15 minutes.'**
+  String boUserLinkBody(String name);
+
+  /// No description provided for @boUserLinkBodyUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Share this link with {name}. It lets them set a password and works until {time}.'**
+  String boUserLinkBodyUntil(String name, String time);
+
+  /// No description provided for @boPasswordRules.
+  ///
+  /// In en, this message translates to:
+  /// **'At least 8 characters, with an uppercase letter, a lowercase letter and a number.'**
+  String get boPasswordRules;
+
+  /// No description provided for @boSetPasswordTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set your password'**
+  String get boSetPasswordTitle;
+
+  /// No description provided for @boSetPasswordSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Set password and sign in'**
+  String get boSetPasswordSubmit;
+
+  /// No description provided for @boSetPasswordLinkBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a password for {username} on {server}.'**
+  String boSetPasswordLinkBody(String username, String server);
+
+  /// No description provided for @boSetPasswordLinkBodyNoName.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a password for your account on {server}.'**
+  String boSetPasswordLinkBodyNoName(String server);
+
+  /// No description provided for @boSetPasswordStartingBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This account still has the password it was created with. Choose a new one to finish signing in.'**
+  String get boSetPasswordStartingBody;
+
+  /// No description provided for @boSetPasswordTrust.
+  ///
+  /// In en, this message translates to:
+  /// **'Only continue if you trust who sent this link.'**
+  String get boSetPasswordTrust;
+
+  /// No description provided for @boPasswordLinkExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This link has expired or was already used. Ask your server admin for a new one.'**
+  String get boPasswordLinkExpired;
+
+  /// No description provided for @boPasswordSetSignInFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Your password is set, but signing in failed: {error}'**
+  String boPasswordSetSignInFailed(String error);
+
+  /// No description provided for @boChangePasswordSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Update your BookOrbit password'**
+  String get boChangePasswordSubtitle;
+
+  /// No description provided for @boPasswordChangeEffect.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing your password signs out your other BookOrbit sessions. This device stays signed in.'**
+  String get boPasswordChangeEffect;
+
+  /// No description provided for @boPasswordChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'Password changed. Other signed-in devices were signed out.'**
+  String get boPasswordChanged;
+
+  /// No description provided for @boPasswordShareDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Send this link or have {username} scan the QR code to choose a password and sign in to Absorb. It works for 15 minutes.'**
+  String boPasswordShareDescription(String username);
+
+  /// No description provided for @boPasswordShareDescriptionUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Send this link or have {username} scan the QR code to choose a password and sign in to Absorb. It works until {time}.'**
+  String boPasswordShareDescriptionUntil(String username, String time);
+
+  /// No description provided for @boPasswordShareWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with this link can choose the password for {username} until it is used or expires.'**
+  String boPasswordShareWarning(String username);
+
+  /// No description provided for @setupLinkCopyWebLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy web link'**
+  String get setupLinkCopyWebLink;
+
+  /// No description provided for @boUserLinkCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy link'**
+  String get boUserLinkCopy;
+
+  /// No description provided for @boUserLinkCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Link copied'**
+  String get boUserLinkCopied;
+
+  /// No description provided for @boUserLinkShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get boUserLinkShare;
+
+  /// No description provided for @boUserNoLink.
+  ///
+  /// In en, this message translates to:
+  /// **'The user was added, but the server sent no password link. Send one from their page.'**
+  String get boUserNoLink;
+
+  /// No description provided for @boPermGroupLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library and books'**
+  String get boPermGroupLibrary;
+
+  /// No description provided for @boPermGroupRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Book requests'**
+  String get boPermGroupRequests;
+
+  /// No description provided for @boPermGroupDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get boPermGroupDevices;
+
+  /// No description provided for @boPermGroupIntegrations.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading integrations'**
+  String get boPermGroupIntegrations;
+
+  /// No description provided for @boPermGroupDock.
+  ///
+  /// In en, this message translates to:
+  /// **'Book Dock'**
+  String get boPermGroupDock;
+
+  /// No description provided for @boPermGroupEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email and notifications'**
+  String get boPermGroupEmail;
+
+  /// No description provided for @boPermGroupAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Administration'**
+  String get boPermGroupAdmin;
+
+  /// No description provided for @boPermLibraryDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download books'**
+  String get boPermLibraryDownload;
+
+  /// No description provided for @boPermLibraryUpload.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload books'**
+  String get boPermLibraryUpload;
+
+  /// No description provided for @boPermLibraryEditMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit metadata'**
+  String get boPermLibraryEditMetadata;
+
+  /// No description provided for @boPermLibraryDeleteBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete books'**
+  String get boPermLibraryDeleteBooks;
+
+  /// No description provided for @boPermBookRequestAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Request books'**
+  String get boPermBookRequestAccess;
+
+  /// No description provided for @boPermBookRequestAutoApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Requests approved automatically'**
+  String get boPermBookRequestAutoApprove;
+
+  /// No description provided for @boPermBookRequestSelfFulfill.
+  ///
+  /// In en, this message translates to:
+  /// **'Download requested books directly'**
+  String get boPermBookRequestSelfFulfill;
+
+  /// No description provided for @boPermManageBookRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage book requests'**
+  String get boPermManageBookRequests;
+
+  /// No description provided for @boPermKoboSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Kobo sync'**
+  String get boPermKoboSync;
+
+  /// No description provided for @boPermKoreaderSync.
+  ///
+  /// In en, this message translates to:
+  /// **'KOReader sync'**
+  String get boPermKoreaderSync;
+
+  /// No description provided for @boPermOpdsAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'OPDS access'**
+  String get boPermOpdsAccess;
+
+  /// No description provided for @boPermHardcoverSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Hardcover sync'**
+  String get boPermHardcoverSync;
+
+  /// No description provided for @boPermReadwiseSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Readwise sync'**
+  String get boPermReadwiseSync;
+
+  /// No description provided for @boPermStorygraphSync.
+  ///
+  /// In en, this message translates to:
+  /// **'StoryGraph sync'**
+  String get boPermStorygraphSync;
+
+  /// No description provided for @boPermBookDockAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the Book Dock'**
+  String get boPermBookDockAccess;
+
+  /// No description provided for @boPermManageBookDock.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage the Book Dock'**
+  String get boPermManageBookDock;
+
+  /// No description provided for @boPermEmailSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send books by email'**
+  String get boPermEmailSend;
+
+  /// No description provided for @boPermNotificationAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get boPermNotificationAccess;
+
+  /// No description provided for @boPermManageEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage email'**
+  String get boPermManageEmail;
+
+  /// No description provided for @boPermManageLibraries.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage libraries'**
+  String get boPermManageLibraries;
+
+  /// No description provided for @boPermManageMetadataConfig.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata settings'**
+  String get boPermManageMetadataConfig;
+
+  /// No description provided for @boPermManageIcons.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage icons'**
+  String get boPermManageIcons;
+
+  /// No description provided for @boPermManageUsers.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage users'**
+  String get boPermManageUsers;
+
+  /// No description provided for @boPermViewUserActivity.
+  ///
+  /// In en, this message translates to:
+  /// **'View user activity'**
+  String get boPermViewUserActivity;
+
+  /// No description provided for @boPermViewAuditLog.
+  ///
+  /// In en, this message translates to:
+  /// **'View the audit log'**
+  String get boPermViewAuditLog;
+
+  /// No description provided for @boPermManageAppSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'App settings'**
+  String get boPermManageAppSettings;
+
+  /// No description provided for @boLibsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No libraries yet'**
+  String get boLibsNone;
+
+  /// No description provided for @boLibBookCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 book} other{{count} books}}'**
+  String boLibBookCount(int count);
+
+  /// No description provided for @boLibScanNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan now'**
+  String get boLibScanNow;
+
+  /// No description provided for @boLibScanStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan started'**
+  String get boLibScanStarted;
+
+  /// No description provided for @boLibScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning'**
+  String get boLibScanning;
+
+  /// No description provided for @boLibLastScan.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanned {date}: {added} added, {updated} updated, {missing} missing'**
+  String boLibLastScan(String date, int added, int updated, int missing);
+
+  /// No description provided for @boLibScanFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The last scan failed'**
+  String get boLibScanFailed;
+
+  /// No description provided for @boLibNeverScanned.
+  ///
+  /// In en, this message translates to:
+  /// **'Not scanned yet'**
+  String get boLibNeverScanned;
+
+  /// No description provided for @boLibNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New library'**
+  String get boLibNew;
+
+  /// No description provided for @boLibName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get boLibName;
+
+  /// No description provided for @boLibNeedName.
+  ///
+  /// In en, this message translates to:
+  /// **'Give the library a name'**
+  String get boLibNeedName;
+
+  /// No description provided for @boLibIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon'**
+  String get boLibIcon;
+
+  /// No description provided for @boLibFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders'**
+  String get boLibFolders;
+
+  /// No description provided for @boLibFoldersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders on the server where this library\'s books live.'**
+  String get boLibFoldersHint;
+
+  /// No description provided for @boLibNeedFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Add at least one folder'**
+  String get boLibNeedFolder;
+
+  /// No description provided for @boLibAddFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Add folder'**
+  String get boLibAddFolder;
+
+  /// No description provided for @boLibFolderFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file} other{{count} files}}'**
+  String boLibFolderFiles(int count);
+
+  /// No description provided for @boLibFolderInUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in {library}'**
+  String boLibFolderInUse(String library);
+
+  /// No description provided for @boLibFolderUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'The server can\'t read this folder'**
+  String get boLibFolderUnreadable;
+
+  /// No description provided for @boLibFolderRescan.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing the folders rescans the library.'**
+  String get boLibFolderRescan;
+
+  /// No description provided for @boLibOrganization.
+  ///
+  /// In en, this message translates to:
+  /// **'Books are stored as'**
+  String get boLibOrganization;
+
+  /// No description provided for @boLibPerFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'One book per folder'**
+  String get boLibPerFolder;
+
+  /// No description provided for @boLibPerFile.
+  ///
+  /// In en, this message translates to:
+  /// **'One book per file'**
+  String get boLibPerFile;
+
+  /// No description provided for @boLibOrganizationFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be changed after the library is created.'**
+  String get boLibOrganizationFixed;
+
+  /// No description provided for @boLibWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch for changes'**
+  String get boLibWatch;
+
+  /// No description provided for @boLibWatchSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick up new and changed files as they appear'**
+  String get boLibWatchSubtitle;
+
+  /// No description provided for @boLibSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Scheduled scan'**
+  String get boLibSchedule;
+
+  /// No description provided for @boLibScheduleOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get boLibScheduleOff;
+
+  /// No description provided for @boLibScheduleDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily'**
+  String get boLibScheduleDaily;
+
+  /// No description provided for @boLibScheduleWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly'**
+  String get boLibScheduleWeekly;
+
+  /// No description provided for @boLibScheduleCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom ({cron})'**
+  String boLibScheduleCustom(String cron);
+
+  /// No description provided for @boLibScheduleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs at 3 AM server time.'**
+  String get boLibScheduleHint;
+
+  /// No description provided for @boLibCovers.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover shape'**
+  String get boLibCovers;
+
+  /// No description provided for @boLibCoverBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Book (2:3)'**
+  String get boLibCoverBook;
+
+  /// No description provided for @boLibCoverSquare.
+  ///
+  /// In en, this message translates to:
+  /// **'Square (1:1)'**
+  String get boLibCoverSquare;
+
+  /// No description provided for @boLibAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Who can see it'**
+  String get boLibAccess;
+
+  /// No description provided for @boLibAccessHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrators see every library. Others need access here.'**
+  String get boLibAccessHint;
+
+  /// No description provided for @boLibAccessNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Only administrators so far'**
+  String get boLibAccessNone;
+
+  /// No description provided for @boLibAccessAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add person'**
+  String get boLibAccessAdd;
+
+  /// No description provided for @boLibAccessEveryoneHas.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone already has access'**
+  String get boLibAccessEveryoneHas;
+
+  /// No description provided for @boLibLevelViewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Viewer'**
+  String get boLibLevelViewer;
+
+  /// No description provided for @boLibLevelEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Editor'**
+  String get boLibLevelEditor;
+
+  /// No description provided for @boLibLevelOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Owner'**
+  String get boLibLevelOwner;
+
+  /// No description provided for @boLibAccessRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove access'**
+  String get boLibAccessRemove;
+
+  /// No description provided for @boLibDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete library'**
+  String get boLibDelete;
+
+  /// No description provided for @boLibDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String boLibDeleteTitle(String name);
+
+  /// No description provided for @boLibDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The library is removed from BookOrbit, with its books\' progress and highlights. The files on the server stay where they are.'**
+  String get boLibDeleteBody;
+
+  /// No description provided for @boLibDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Library deleted'**
+  String get boLibDeleted;
+
+  /// No description provided for @boFolderPickTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder'**
+  String get boFolderPickTitle;
+
+  /// No description provided for @boFolderUseThis.
+  ///
+  /// In en, this message translates to:
+  /// **'Use this folder'**
+  String get boFolderUseThis;
+
+  /// No description provided for @boFolderEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No folders inside'**
+  String get boFolderEmpty;
+
+  /// No description provided for @statsTotalTime.
+  ///
+  /// In en, this message translates to:
+  /// **'TOTAL TIME'**
+  String get statsTotalTime;
+
+  /// No description provided for @statsTotalReadingTime.
+  ///
+  /// In en, this message translates to:
+  /// **'TOTAL READING TIME'**
+  String get statsTotalReadingTime;
+
+  /// No description provided for @statsDaysOfTime.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s {days} days'**
+  String statsDaysOfTime(String days);
+
+  /// No description provided for @statsHoursOfTime.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s {hours} hours'**
+  String statsHoursOfTime(String hours);
+
+  /// No description provided for @statsMediaAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get statsMediaAll;
+
+  /// No description provided for @statsMediaListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening'**
+  String get statsMediaListening;
+
+  /// No description provided for @statsMediaReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get statsMediaReading;
+
+  /// No description provided for @statsZoneMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'BookOrbit counts your days in {server}, but this phone is set to {phone}. Time late in the day can land on the wrong day.'**
+  String statsZoneMismatch(String server, String phone);
+
+  /// No description provided for @statsZoneUse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use {zone}'**
+  String statsZoneUse(String zone);
+
+  /// No description provided for @statsZoneSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'BookOrbit now uses {zone}. Older days can take a few minutes to catch up.'**
+  String statsZoneSaved(String zone);
+
+  /// No description provided for @statsZoneFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t change the time zone on BookOrbit'**
+  String get statsZoneFailed;
+
+  /// No description provided for @statsTimeOfDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Time of day'**
+  String get statsTimeOfDay;
+
+  /// No description provided for @statsBusiestAround.
+  ///
+  /// In en, this message translates to:
+  /// **'Busiest around {time}'**
+  String statsBusiestAround(String time);
+
+  /// No description provided for @statsFinishedByMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Books finished by month'**
+  String get statsFinishedByMonth;
+
+  /// No description provided for @statsFinishedLast12.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} in the last 12 months'**
+  String statsFinishedLast12(int count);
+
+  /// No description provided for @statsWhereTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Where you listen and read'**
+  String get statsWhereTitle;
+
+  /// No description provided for @statsLast12Months.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 12 months'**
+  String get statsLast12Months;
+
+  /// No description provided for @statsHabits.
+  ///
+  /// In en, this message translates to:
+  /// **'Habits'**
+  String get statsHabits;
+
+  /// No description provided for @statsTypicalSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Typical session'**
+  String get statsTypicalSession;
+
+  /// No description provided for @statsProgressPerSession.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress per session'**
+  String get statsProgressPerSession;
+
+  /// No description provided for @statsTimeToFinish.
+  ///
+  /// In en, this message translates to:
+  /// **'Time to finish'**
+  String get statsTimeToFinish;
+
+  /// No description provided for @statsDayCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String statsDayCount(int count);
+
+  /// No description provided for @statsBooksStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Books started'**
+  String get statsBooksStarted;
+
+  /// No description provided for @statsBooksInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get statsBooksInProgress;
+
+  /// No description provided for @statsAverageProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Average progress'**
+  String get statsAverageProgress;
+
+  /// No description provided for @statsTopBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Top books'**
+  String get statsTopBooks;
+
+  /// No description provided for @statsYearRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get statsYearRead;
+
+  /// No description provided for @boNotificationsUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Nothing new} =1{1 unread} other{{count} unread}}'**
+  String boNotificationsUnread(int count);
+
+  /// No description provided for @boNotificationsMarkAllRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all read'**
+  String get boNotificationsMarkAllRead;
+
+  /// No description provided for @boNotificationsClearAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all'**
+  String get boNotificationsClearAll;
+
+  /// No description provided for @boNotificationsClearTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear all notifications?'**
+  String get boNotificationsClearTitle;
+
+  /// No description provided for @boNotificationsClearBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This removes every notification from your BookOrbit account.'**
+  String get boNotificationsClearBody;
+
+  /// No description provided for @boNotificationsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No notifications yet'**
+  String get boNotificationsEmpty;
+
+  /// No description provided for @boNotificationsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load notifications'**
+  String get boNotificationsLoadFailed;
+
+  /// No description provided for @boNotificationsUpdateFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update notifications on BookOrbit'**
+  String get boNotificationsUpdateFailed;
+
+  /// No description provided for @boNotificationsOccurrences.
+  ///
+  /// In en, this message translates to:
+  /// **'Happened {count} times'**
+  String boNotificationsOccurrences(int count);
+
+  /// No description provided for @boNotificationsSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification settings'**
+  String get boNotificationsSettings;
+
+  /// No description provided for @boNotificationsSettingsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which notifications BookOrbit keeps for you.'**
+  String get boNotificationsSettingsIntro;
+
+  /// No description provided for @boNotificationsProblemsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Problems only notifies you when something fails or needs attention.'**
+  String get boNotificationsProblemsHint;
+
+  /// No description provided for @boNotificationLevelOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get boNotificationLevelOff;
+
+  /// No description provided for @boNotificationLevelProblems.
+  ///
+  /// In en, this message translates to:
+  /// **'Problems'**
+  String get boNotificationLevelProblems;
+
+  /// No description provided for @boNotificationLevelAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get boNotificationLevelAll;
+
+  /// No description provided for @boNotificationsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification settings saved'**
+  String get boNotificationsSaved;
+
+  /// No description provided for @boNotificationsSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save notification settings'**
+  String get boNotificationsSaveFailed;
+
+  /// No description provided for @boNotificationGroupLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get boNotificationGroupLibrary;
+
+  /// No description provided for @boNotificationGroupFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get boNotificationGroupFiles;
+
+  /// No description provided for @boNotificationGroupIntegrations.
+  ///
+  /// In en, this message translates to:
+  /// **'Integrations'**
+  String get boNotificationGroupIntegrations;
+
+  /// No description provided for @boNotificationGroupPersonal.
+  ///
+  /// In en, this message translates to:
+  /// **'Personal'**
+  String get boNotificationGroupPersonal;
+
+  /// No description provided for @boNotifyScanning.
+  ///
+  /// In en, this message translates to:
+  /// **'Library scanning'**
+  String get boNotifyScanning;
+
+  /// No description provided for @boNotifyScanningDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When a library scan finishes, fails, or finds missing books.'**
+  String get boNotifyScanningDesc;
+
+  /// No description provided for @boNotifyMetadata.
+  ///
+  /// In en, this message translates to:
+  /// **'Metadata fetching'**
+  String get boNotifyMetadata;
+
+  /// No description provided for @boNotifyMetadataDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When metadata lookups for your books finish or fail.'**
+  String get boNotifyMetadataDesc;
+
+  /// No description provided for @boNotifyAuthorEnrichment.
+  ///
+  /// In en, this message translates to:
+  /// **'Author details'**
+  String get boNotifyAuthorEnrichment;
+
+  /// No description provided for @boNotifyAuthorEnrichmentDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When author biographies and photos finish downloading.'**
+  String get boNotifyAuthorEnrichmentDesc;
+
+  /// No description provided for @boNotifyFileWriteBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving to files'**
+  String get boNotifyFileWriteBack;
+
+  /// No description provided for @boNotifyFileWriteBackDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When edited details are saved into the book files on disk.'**
+  String get boNotifyFileWriteBackDesc;
+
+  /// No description provided for @boNotifyFileRename.
+  ///
+  /// In en, this message translates to:
+  /// **'File renaming'**
+  String get boNotifyFileRename;
+
+  /// No description provided for @boNotifyFileRenameDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When a book file is renamed to match your naming pattern.'**
+  String get boNotifyFileRenameDesc;
+
+  /// No description provided for @boNotifyBulkRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Bulk renaming'**
+  String get boNotifyBulkRename;
+
+  /// No description provided for @boNotifyBulkRenameDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When renaming many books, or moving books between libraries, finishes or fails.'**
+  String get boNotifyBulkRenameDesc;
+
+  /// No description provided for @boNotifyMigration.
+  ///
+  /// In en, this message translates to:
+  /// **'Imports'**
+  String get boNotifyMigration;
+
+  /// No description provided for @boNotifyMigrationDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When an import from another library app finishes or fails.'**
+  String get boNotifyMigrationDesc;
+
+  /// No description provided for @boNotifyBookDock.
+  ///
+  /// In en, this message translates to:
+  /// **'Book Dock'**
+  String get boNotifyBookDock;
+
+  /// No description provided for @boNotifyBookDockDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When Book Dock finishes adding books or runs into problems.'**
+  String get boNotifyBookDockDesc;
+
+  /// No description provided for @boNotifyBookRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Book requests'**
+  String get boNotifyBookRequests;
+
+  /// No description provided for @boNotifyBookRequestsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When a book request is submitted or decided, or the book becomes available.'**
+  String get boNotifyBookRequestsDesc;
+
+  /// No description provided for @boNotifyEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email delivery'**
+  String get boNotifyEmail;
+
+  /// No description provided for @boNotifyEmailDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When sending a book by email works or fails.'**
+  String get boNotifyEmailDesc;
+
+  /// No description provided for @boNotifyAchievements.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievements'**
+  String get boNotifyAchievements;
+
+  /// No description provided for @boNotifyAchievementsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When you unlock a new achievement.'**
+  String get boNotifyAchievementsDesc;
+
+  /// No description provided for @achievementsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievements'**
+  String get achievementsTitle;
+
+  /// No description provided for @achievementsEarnedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{earned} of {total} earned'**
+  String achievementsEarnedSummary(int earned, int total);
+
+  /// No description provided for @achievementsFilterAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get achievementsFilterAll;
+
+  /// No description provided for @achievementsFilterEarned.
+  ///
+  /// In en, this message translates to:
+  /// **'Earned'**
+  String get achievementsFilterEarned;
+
+  /// No description provided for @achievementsFilterInProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'In progress'**
+  String get achievementsFilterInProgress;
+
+  /// No description provided for @achievementsFilterLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked'**
+  String get achievementsFilterLocked;
+
+  /// No description provided for @achievementsCategoryReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading'**
+  String get achievementsCategoryReading;
+
+  /// No description provided for @achievementsCategoryLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get achievementsCategoryLibrary;
+
+  /// No description provided for @achievementsCategoryExploration.
+  ///
+  /// In en, this message translates to:
+  /// **'Exploration'**
+  String get achievementsCategoryExploration;
+
+  /// No description provided for @achievementsCategoryDedication.
+  ///
+  /// In en, this message translates to:
+  /// **'Dedication'**
+  String get achievementsCategoryDedication;
+
+  /// No description provided for @achievementsCategoryDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get achievementsCategoryDevices;
+
+  /// No description provided for @achievementsRarityCommon.
+  ///
+  /// In en, this message translates to:
+  /// **'Common'**
+  String get achievementsRarityCommon;
+
+  /// No description provided for @achievementsRarityRare.
+  ///
+  /// In en, this message translates to:
+  /// **'Rare'**
+  String get achievementsRarityRare;
+
+  /// No description provided for @achievementsRarityEpic.
+  ///
+  /// In en, this message translates to:
+  /// **'Epic'**
+  String get achievementsRarityEpic;
+
+  /// No description provided for @achievementsRarityLegendary.
+  ///
+  /// In en, this message translates to:
+  /// **'Legendary'**
+  String get achievementsRarityLegendary;
+
+  /// No description provided for @achievementsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load achievements'**
+  String get achievementsLoadFailed;
+
+  /// No description provided for @achievementsNoneMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No achievements match this filter'**
+  String get achievementsNoneMatch;
+
+  /// No description provided for @achievementsSecretName.
+  ///
+  /// In en, this message translates to:
+  /// **'Secret achievement'**
+  String get achievementsSecretName;
+
+  /// No description provided for @achievementsSecretHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep reading to reveal this one.'**
+  String get achievementsSecretHint;
+
+  /// No description provided for @achievementsEarnedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Earned {date}'**
+  String achievementsEarnedOn(String date);
+
+  /// No description provided for @achievementsWhileReading.
+  ///
+  /// In en, this message translates to:
+  /// **'While reading {title}'**
+  String achievementsWhileReading(String title);
+
+  /// No description provided for @achievementsTierOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Tier {earned} of {total}'**
+  String achievementsTierOf(int earned, int total);
+
+  /// No description provided for @achievementsTiers.
+  ///
+  /// In en, this message translates to:
+  /// **'Tiers'**
+  String get achievementsTiers;
+
+  /// No description provided for @achievementsAllTiers.
+  ///
+  /// In en, this message translates to:
+  /// **'Every tier earned'**
+  String get achievementsAllTiers;
+
+  /// No description provided for @achievementsProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {threshold}'**
+  String achievementsProgress(String current, String threshold);
+
+  /// No description provided for @achievementsProgressBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {threshold} books'**
+  String achievementsProgressBooks(String current, String threshold);
+
+  /// No description provided for @achievementsProgressPages.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {threshold} pages'**
+  String achievementsProgressPages(String current, String threshold);
+
+  /// No description provided for @achievementsProgressHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {threshold} hours'**
+  String achievementsProgressHours(String current, String threshold);
+
+  /// No description provided for @achievementsProgressAnnotations.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {threshold} highlights and notes'**
+  String achievementsProgressAnnotations(String current, String threshold);
+
+  /// No description provided for @achievementsProgressRatings.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {threshold} ratings'**
+  String achievementsProgressRatings(String current, String threshold);
+
+  /// No description provided for @achievementsProgressGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {threshold} genres'**
+  String achievementsProgressGenres(String current, String threshold);
+
+  /// No description provided for @achievementsProgressLanguages.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {threshold} languages'**
+  String achievementsProgressLanguages(String current, String threshold);
+
+  /// No description provided for @achievementsProgressDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{current} / {threshold} days'**
+  String achievementsProgressDays(String current, String threshold);
+
+  /// No description provided for @achievementsHowToGetIt.
+  ///
+  /// In en, this message translates to:
+  /// **'How to get it'**
+  String get achievementsHowToGetIt;
+
+  /// No description provided for @achievementsHintReadingPace.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{You read 1 hour in the last {days} days.} other{You read {count} hours in the last {days} days.}}'**
+  String achievementsHintReadingPace(int count, int days);
+
+  /// No description provided for @achievementsHintEtaDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{About 1 day at this pace.} other{About {count} days at this pace.}}'**
+  String achievementsHintEtaDays(int count);
+
+  /// No description provided for @achievementsHintEtaWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{About 1 week at this pace.} other{About {count} weeks at this pace.}}'**
+  String achievementsHintEtaWeeks(int count);
+
+  /// No description provided for @achievementsHintEtaMonths.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{About 1 month at this pace.} other{About {count} months at this pace.}}'**
+  String achievementsHintEtaMonths(int count);
+
+  /// No description provided for @achievementsHintDecadeUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 book from the {decade}s is waiting on your shelves.} other{{count} books from the {decade}s are waiting on your shelves.}}'**
+  String achievementsHintDecadeUnread(int count, String decade);
+
+  /// No description provided for @achievementsHintCenturyUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 book from the {century}s is waiting on your shelves.} other{{count} books from the {century}s are waiting on your shelves.}}'**
+  String achievementsHintCenturyUnread(int count, String century);
+
+  /// No description provided for @achievementsHintStalled.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} is {percent} read and was started on {date}.'**
+  String achievementsHintStalled(String title, String percent, String date);
+
+  /// No description provided for @achievementsHintStalledNoProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} was started on {date}.'**
+  String achievementsHintStalledNoProgress(String title, String date);
+
+  /// No description provided for @achievementsHintUntitledBook.
+  ///
+  /// In en, this message translates to:
+  /// **'A book in progress'**
+  String get achievementsHintUntitledBook;
+
+  /// No description provided for @achievementsHintNearlyFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 book in progress is past {percent}.} other{{count} books in progress are past {percent}.}}'**
+  String achievementsHintNearlyFinished(int count, String percent);
+
+  /// No description provided for @achievementsHintUnrated.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 book you finished has no rating yet.} other{{count} books you finished have no rating yet.}}'**
+  String achievementsHintUnrated(int count);
+
+  /// No description provided for @achievementsHintShortBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 book under {pages} pages is waiting on your shelves.} other{{count} books under {pages} pages are waiting on your shelves.}}'**
+  String achievementsHintShortBooks(int count, String pages);
+
+  /// No description provided for @achievementsHintAlreadyStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 is already in progress.} other{{count} are already in progress.}}'**
+  String achievementsHintAlreadyStarted(int count);
+
+  /// No description provided for @achievementsHintLongBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 book of {pages} pages or more is waiting on your shelves.} other{{count} books of {pages} pages or more are waiting on your shelves.}}'**
+  String achievementsHintLongBooks(int count, String pages);
+
+  /// No description provided for @achievementsHintOldBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 book published before {year} is waiting on your shelves.} other{{count} books published before {year} are waiting on your shelves.}}'**
+  String achievementsHintOldBooks(int count, String year);
+
+  /// No description provided for @achievementsHintAuthorUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'{author}: {finished} finished, {count} more on your shelves.'**
+  String achievementsHintAuthorUnread(String author, int finished, int count);
+
+  /// No description provided for @achievementsHintLanguageUnread.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 book in {language} is waiting on your shelves.} other{{count} books in {language} are waiting on your shelves.}}'**
+  String achievementsHintLanguageUnread(int count, String language);
+
+  /// No description provided for @achievementsHintMonthsRead.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{You have read in 1 month of {year} so far.} other{You have read in {count} months of {year} so far.}}'**
+  String achievementsHintMonthsRead(int count, String year);
+
+  /// No description provided for @achievementsHintMonthsLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{months} is left.} other{{months} are left.}}'**
+  String achievementsHintMonthsLeft(int count, String months);
+
+  /// No description provided for @achievementsHintNoLongBook.
+  ///
+  /// In en, this message translates to:
+  /// **'No book on your shelves has {pages} pages or more yet.'**
+  String achievementsHintNoLongBook(String pages);
+
+  /// No description provided for @achievementsHintNothingBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing on your shelves was published before {year}.'**
+  String achievementsHintNothingBefore(String year);
+
+  /// No description provided for @achievementsHintTooFewDecades.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Your shelves span only 1 decade so far.} other{Your shelves span only {count} decades so far.}}'**
+  String achievementsHintTooFewDecades(int count);
+
+  /// No description provided for @achievementsHintTooFewCenturies.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Your shelves span only 1 century so far.} other{Your shelves span only {count} centuries so far.}}'**
+  String achievementsHintTooFewCenturies(int count);
+
+  /// No description provided for @achievementsHintMissedMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'You did not read in {month}, so {year} is out of reach. The count starts again in January.'**
+  String achievementsHintMissedMonth(String month, String year);
+
+  /// No description provided for @achievementsSwitch.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievements'**
+  String get achievementsSwitch;
+
+  /// No description provided for @achievementsSwitchSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Track achievements on BookOrbit. Turning this off hides them here and on the web.'**
+  String get achievementsSwitchSubtitle;
+
+  /// No description provided for @achievementsTurnedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievements turned on'**
+  String get achievementsTurnedOn;
+
+  /// No description provided for @achievementsTurnedOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievements turned off'**
+  String get achievementsTurnedOff;
+
+  /// No description provided for @achievementsSwitchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t change achievements on BookOrbit'**
+  String get achievementsSwitchFailed;
+
+  /// No description provided for @boLibraryVisibilityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Library visibility'**
+  String get boLibraryVisibilityTitle;
+
+  /// No description provided for @boLibraryVisibilityIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide a library from any of these places. It stays in the library list, search and its own page. This is saved on your account, so the web app follows it too.'**
+  String get boLibraryVisibilityIntro;
+
+  /// No description provided for @boLibraryVisibilityShelves.
+  ///
+  /// In en, this message translates to:
+  /// **'Shelves'**
+  String get boLibraryVisibilityShelves;
+
+  /// No description provided for @boLibraryVisibilityShelvesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue Reading, Continue Listening, Up Next in Series and Discover Something New.'**
+  String get boLibraryVisibilityShelvesDesc;
+
+  /// No description provided for @boLibraryVisibilitySeries.
+  ///
+  /// In en, this message translates to:
+  /// **'Series'**
+  String get boLibraryVisibilitySeries;
+
+  /// No description provided for @boLibraryVisibilitySeriesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The Series page. A series split across libraries keeps the books from libraries still shown.'**
+  String get boLibraryVisibilitySeriesDesc;
+
+  /// No description provided for @boLibraryVisibilityStats.
+  ///
+  /// In en, this message translates to:
+  /// **'Stats'**
+  String get boLibraryVisibilityStats;
+
+  /// No description provided for @boLibraryVisibilityStatsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Stats, reading history and Year in Review. Reading is still recorded, so showing the library again brings its numbers back.'**
+  String get boLibraryVisibilityStatsDesc;
+
+  /// No description provided for @boLibraryVisibilitySaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save library visibility'**
+  String get boLibraryVisibilitySaveFailed;
+
+  /// No description provided for @readAlongPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get readAlongPaused;
+
+  /// No description provided for @readAlongPausedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'It keeps its place and starts again once resumed.'**
+  String get readAlongPausedHint;
+
+  /// No description provided for @readAlongPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get readAlongPause;
+
+  /// No description provided for @readAlongResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get readAlongResume;
+
+  /// No description provided for @boQuickMatchStillRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Still matching on the server ({count})'**
+  String boQuickMatchStillRunning(int count);
+
+  /// No description provided for @boQuickMatchBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The server already has too many matches waiting. Try again once some finish.'**
+  String get boQuickMatchBusy;
+
+  /// No description provided for @boNotifyStoryGuides.
+  ///
+  /// In en, this message translates to:
+  /// **'Story guides'**
+  String get boNotifyStoryGuides;
+
+  /// No description provided for @boNotifyStoryGuidesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When a story guide you started building is ready or fails.'**
+  String get boNotifyStoryGuidesDesc;
+
+  /// No description provided for @boNotifyBulkActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Bulk actions'**
+  String get boNotifyBulkActions;
+
+  /// No description provided for @boNotifyBulkActionsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When a bulk action you started finishes after you left it, stops, or is cut short by a restart.'**
+  String get boNotifyBulkActionsDesc;
+
+  /// No description provided for @boNotifyReadAlong.
+  ///
+  /// In en, this message translates to:
+  /// **'Read alongs'**
+  String get boNotifyReadAlong;
+
+  /// No description provided for @boNotifyReadAlongDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'When a read along you started is ready, needs a look, or fails.'**
+  String get boNotifyReadAlongDesc;
+
+  /// No description provided for @readAlongCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create read along'**
+  String get readAlongCreate;
+
+  /// No description provided for @readAlongLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t check whether a read along can be made for this book.'**
+  String get readAlongLoadFailed;
+
+  /// No description provided for @readAlongCheckAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get readAlongCheckAgain;
+
+  /// No description provided for @readAlongWhyWorkerOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'BookOrbit\'s read along worker is offline right now.'**
+  String get readAlongWhyWorkerOffline;
+
+  /// No description provided for @readAlongWhyWorkerOutdated.
+  ///
+  /// In en, this message translates to:
+  /// **'BookOrbit\'s read along worker needs an update to work with this server.'**
+  String get readAlongWhyWorkerOutdated;
+
+  /// No description provided for @readAlongWhyFilesMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore this book\'s missing files to make a read along.'**
+  String get readAlongWhyFilesMissing;
+
+  /// No description provided for @readAlongWhyNoEpub.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a plain EPUB to this book to make a read along.'**
+  String get readAlongWhyNoEpub;
+
+  /// No description provided for @readAlongWhyNoEpubHasOne.
+  ///
+  /// In en, this message translates to:
+  /// **'This book already has a read along and no plain EPUB to make another from.'**
+  String get readAlongWhyNoEpubHasOne;
+
+  /// No description provided for @readAlongWhyTooManyTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'This audiobook has more files than a read along can be made from.'**
+  String get readAlongWhyTooManyTracks;
+
+  /// No description provided for @readAlongWhyEpubNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'This library doesn\'t take EPUB files, so a read along can\'t be added.'**
+  String get readAlongWhyEpubNotAllowed;
+
+  /// No description provided for @readAlongWhyNotMounted.
+  ///
+  /// In en, this message translates to:
+  /// **'BookOrbit\'s read along worker can\'t reach this library\'s folder.'**
+  String get readAlongWhyNotMounted;
+
+  /// No description provided for @readAlongWhyReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This library is read only, so BookOrbit can\'t add a read along to it.'**
+  String get readAlongWhyReadOnly;
+
+  /// No description provided for @readAlongWhyRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'A read along is already being made for this book.'**
+  String get readAlongWhyRunning;
+
+  /// No description provided for @readAlongWhyUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'A read along can\'t be made for this book right now.'**
+  String get readAlongWhyUnknown;
+
+  /// No description provided for @readAlongSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Create a read along'**
+  String get readAlongSheetTitle;
+
+  /// No description provided for @readAlongSheetIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'BookOrbit matches the narration to the ebook text and adds an EPUB that highlights along with the audio.'**
+  String get readAlongSheetIntro;
+
+  /// No description provided for @readAlongEbook.
+  ///
+  /// In en, this message translates to:
+  /// **'Ebook'**
+  String get readAlongEbook;
+
+  /// No description provided for @readAlongEbookHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the plain EPUB that matches the narration.'**
+  String get readAlongEbookHint;
+
+  /// No description provided for @readAlongAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audiobook'**
+  String get readAlongAudio;
+
+  /// No description provided for @readAlongTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 track} other{{count} tracks}}'**
+  String readAlongTracks(int count);
+
+  /// No description provided for @readAlongExistingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This book already has a read along} other{This book already has {count} read alongs}}'**
+  String readAlongExistingTitle(int count);
+
+  /// No description provided for @readAlongReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace {name}'**
+  String readAlongReplace(String name);
+
+  /// No description provided for @readAlongKeepBoth.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Keep both} other{Keep all of them}}'**
+  String readAlongKeepBoth(int count);
+
+  /// No description provided for @readAlongKeepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The new read along is added as another file.'**
+  String get readAlongKeepHint;
+
+  /// No description provided for @readAlongReplaceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The old file is only replaced once the new one passes its checks, and reading spots carry over.'**
+  String get readAlongReplaceHint;
+
+  /// No description provided for @readAlongReplaceNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'Replacing a read along needs permission to delete books, so the new one is added as another file.'**
+  String get readAlongReplaceNotAllowed;
+
+  /// No description provided for @readAlongMadeByBookOrbit.
+  ///
+  /// In en, this message translates to:
+  /// **'Made by BookOrbit'**
+  String get readAlongMadeByBookOrbit;
+
+  /// No description provided for @readAlongImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported'**
+  String get readAlongImported;
+
+  /// No description provided for @readAlongLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Narration language'**
+  String get readAlongLanguage;
+
+  /// No description provided for @readAlongPickLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a language'**
+  String get readAlongPickLanguage;
+
+  /// No description provided for @readAlongLanguageUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'The speech model doesn\'t know this book\'s language ({language}).'**
+  String readAlongLanguageUnsupported(String language);
+
+  /// No description provided for @readAlongLanguageFromBook.
+  ///
+  /// In en, this message translates to:
+  /// **'From this book\'s details.'**
+  String get readAlongLanguageFromBook;
+
+  /// No description provided for @readAlongLanguageIsDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Your default language.'**
+  String get readAlongLanguageIsDefault;
+
+  /// No description provided for @readAlongLanguageSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved as your default language.'**
+  String get readAlongLanguageSaved;
+
+  /// No description provided for @readAlongSetDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Set as default'**
+  String get readAlongSetDefault;
+
+  /// No description provided for @readAlongDefaultFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save your default language.'**
+  String get readAlongDefaultFailed;
+
+  /// No description provided for @readAlongHighlighting.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlighting'**
+  String get readAlongHighlighting;
+
+  /// No description provided for @readAlongSentence.
+  ///
+  /// In en, this message translates to:
+  /// **'Sentence'**
+  String get readAlongSentence;
+
+  /// No description provided for @readAlongSentenceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlights one sentence at a time. Recommended.'**
+  String get readAlongSentenceHint;
+
+  /// No description provided for @readAlongWord.
+  ///
+  /// In en, this message translates to:
+  /// **'Word'**
+  String get readAlongWord;
+
+  /// No description provided for @readAlongWordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlights each word. Takes longer and makes a bigger file. Still experimental.'**
+  String get readAlongWordHint;
+
+  /// No description provided for @readAlongEstimatedSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated size: {size}'**
+  String readAlongEstimatedSize(String size);
+
+  /// No description provided for @readAlongBackgroundNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs on the server, so you can close this. Long audiobooks can take hours, and the first run for a language downloads its speech model.'**
+  String get readAlongBackgroundNote;
+
+  /// No description provided for @readAlongLowDisk.
+  ///
+  /// In en, this message translates to:
+  /// **'Low disk space: this needs about {needed} of working space on the worker, which has {free} free.'**
+  String readAlongLowDisk(String needed, String free);
+
+  /// No description provided for @readAlongStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get readAlongStart;
+
+  /// No description provided for @readAlongStartFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The read along couldn\'t be started. Try again.'**
+  String get readAlongStartFailed;
+
+  /// No description provided for @readAlongStartInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Some of the picked files are no longer on this book. Check them and try again.'**
+  String get readAlongStartInvalid;
+
+  /// No description provided for @readAlongStartOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'BookOrbit\'s read along worker is offline. Try again later.'**
+  String get readAlongStartOffline;
+
+  /// No description provided for @readAlongNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have permission to do that.'**
+  String get readAlongNotAllowed;
+
+  /// No description provided for @readAlongGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This read along job is gone.'**
+  String get readAlongGone;
+
+  /// No description provided for @readAlongMovedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'This job had already moved on. It now shows where it is.'**
+  String get readAlongMovedOn;
+
+  /// No description provided for @readAlongActionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'That didn\'t go through. Try again.'**
+  String get readAlongActionFailed;
+
+  /// No description provided for @readAlongStartedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Started by {name}'**
+  String readAlongStartedBy(String name);
+
+  /// No description provided for @readAlongStartedByOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Started by another user'**
+  String get readAlongStartedByOther;
+
+  /// No description provided for @readAlongWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to start'**
+  String get readAlongWaiting;
+
+  /// No description provided for @readAlongNextInLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Next in line'**
+  String get readAlongNextInLine;
+
+  /// No description provided for @readAlongJobsAhead.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 job ahead} other{{count} jobs ahead}}'**
+  String readAlongJobsAhead(int count);
+
+  /// No description provided for @readAlongStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping'**
+  String get readAlongStopping;
+
+  /// No description provided for @readAlongStoppingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Finishing the current step, then it stops. Nothing will be added to this book.'**
+  String get readAlongStoppingHint;
+
+  /// No description provided for @readAlongStagePreparingAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Preparing the audio'**
+  String get readAlongStagePreparingAudio;
+
+  /// No description provided for @readAlongStageDownloadingModel.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading the speech model'**
+  String get readAlongStageDownloadingModel;
+
+  /// No description provided for @readAlongStageListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening to the narration'**
+  String get readAlongStageListening;
+
+  /// No description provided for @readAlongStageMarkingUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Marking up the ebook text'**
+  String get readAlongStageMarkingUp;
+
+  /// No description provided for @readAlongStageAligning.
+  ///
+  /// In en, this message translates to:
+  /// **'Matching the text to the narration'**
+  String get readAlongStageAligning;
+
+  /// No description provided for @readAlongStageChecking.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the result'**
+  String get readAlongStageChecking;
+
+  /// No description provided for @readAlongStagePublishing.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding the read along to this book'**
+  String get readAlongStagePublishing;
+
+  /// No description provided for @readAlongStageWorking.
+  ///
+  /// In en, this message translates to:
+  /// **'Working'**
+  String get readAlongStageWorking;
+
+  /// No description provided for @readAlongFileOf.
+  ///
+  /// In en, this message translates to:
+  /// **'File {current} of {total}'**
+  String readAlongFileOf(int current, int total);
+
+  /// No description provided for @readAlongTrackOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Track {current} of {total}'**
+  String readAlongTrackOf(int current, int total);
+
+  /// No description provided for @readAlongChapterOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter {current} of {total}'**
+  String readAlongChapterOf(int current, int total);
+
+  /// No description provided for @readAlongStepOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Step {current} of {total}'**
+  String readAlongStepOf(int current, int total);
+
+  /// No description provided for @readAlongFirstRun.
+  ///
+  /// In en, this message translates to:
+  /// **'First run for this language'**
+  String get readAlongFirstRun;
+
+  /// No description provided for @readAlongJustStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Just started'**
+  String get readAlongJustStarted;
+
+  /// No description provided for @readAlongRunningFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Running for {duration}'**
+  String readAlongRunningFor(String duration);
+
+  /// No description provided for @readAlongStepAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio'**
+  String get readAlongStepAudio;
+
+  /// No description provided for @readAlongStepSpeech.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech'**
+  String get readAlongStepSpeech;
+
+  /// No description provided for @readAlongStepText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get readAlongStepText;
+
+  /// No description provided for @readAlongStepAlign.
+  ///
+  /// In en, this message translates to:
+  /// **'Align'**
+  String get readAlongStepAlign;
+
+  /// No description provided for @readAlongStepCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get readAlongStepCheck;
+
+  /// No description provided for @readAlongStepAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get readAlongStepAdd;
+
+  /// No description provided for @readAlongReviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready for review'**
+  String get readAlongReviewTitle;
+
+  /// No description provided for @readAlongReviewMatched.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} of the text matched the narration. Check it before adding it to the book.'**
+  String readAlongReviewMatched(String percent);
+
+  /// No description provided for @readAlongReviewPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Check it before adding it to the book.'**
+  String get readAlongReviewPlain;
+
+  /// No description provided for @readAlongReviewWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'To leave chapters out and match again, open this book in BookOrbit on the web.'**
+  String get readAlongReviewWeb;
+
+  /// No description provided for @readAlongReviewExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'Thrown away on its own on {date} unless you review it.'**
+  String readAlongReviewExpires(String date);
+
+  /// No description provided for @readAlongAddAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Add it anyway'**
+  String get readAlongAddAnyway;
+
+  /// No description provided for @readAlongDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get readAlongDiscard;
+
+  /// No description provided for @readAlongDiscardPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard this read along?'**
+  String get readAlongDiscardPrompt;
+
+  /// No description provided for @readAlongKeepIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get readAlongKeepIt;
+
+  /// No description provided for @readAlongReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Read along ready'**
+  String get readAlongReady;
+
+  /// No description provided for @readAlongReadyWarnings.
+  ///
+  /// In en, this message translates to:
+  /// **'Read along ready, with warnings'**
+  String get readAlongReadyWarnings;
+
+  /// No description provided for @readAlongAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to this book as a new EPUB.'**
+  String get readAlongAdded;
+
+  /// No description provided for @readAlongReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'Replaced the old read along. Reading spots carry over.'**
+  String get readAlongReplaced;
+
+  /// No description provided for @readAlongMatchedSentences.
+  ///
+  /// In en, this message translates to:
+  /// **'{matched} of {total} sentences matched the narration'**
+  String readAlongMatchedSentences(String matched, String total);
+
+  /// No description provided for @readAlongAudioUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} of the audio used'**
+  String readAlongAudioUsed(String percent);
+
+  /// No description provided for @readAlongOutside.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in the narration, so left without audio: {chapters}.'**
+  String readAlongOutside(String chapters);
+
+  /// No description provided for @readAlongOutsideMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 more chapter} other{{count} more chapters}}'**
+  String readAlongOutsideMore(int count);
+
+  /// No description provided for @readAlongWarnUnaligned.
+  ///
+  /// In en, this message translates to:
+  /// **'One or more audio tracks couldn\'t be matched.'**
+  String get readAlongWarnUnaligned;
+
+  /// No description provided for @readAlongWarnUnmatched.
+  ///
+  /// In en, this message translates to:
+  /// **'A noticeable amount of the ebook text wasn\'t matched to the narration.'**
+  String get readAlongWarnUnmatched;
+
+  /// No description provided for @readAlongWarnInterpolated.
+  ///
+  /// In en, this message translates to:
+  /// **'Some text timing was estimated between confident matches.'**
+  String get readAlongWarnInterpolated;
+
+  /// No description provided for @readAlongWarnDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Some ebook text was left out of the highlighting.'**
+  String get readAlongWarnDropped;
+
+  /// No description provided for @readAlongFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Read along failed'**
+  String get readAlongFailed;
+
+  /// No description provided for @readAlongCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Read along cancelled'**
+  String get readAlongCancelled;
+
+  /// No description provided for @readAlongDiscarded.
+  ///
+  /// In en, this message translates to:
+  /// **'Read along thrown away'**
+  String get readAlongDiscarded;
+
+  /// No description provided for @readAlongNothingAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was added to this book.'**
+  String get readAlongNothingAdded;
+
+  /// No description provided for @readAlongExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'It wasn\'t reviewed within 14 days, so nothing was added to this book.'**
+  String get readAlongExpired;
+
+  /// No description provided for @readAlongRetryUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry picks up from the last finished step until {date}.'**
+  String readAlongRetryUntil(String date);
+
+  /// No description provided for @readAlongStartOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Start over'**
+  String get readAlongStartOver;
+
+  /// No description provided for @readAlongCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel read along'**
+  String get readAlongCancel;
+
+  /// No description provided for @readAlongCancelPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this read along?'**
+  String get readAlongCancelPrompt;
+
+  /// No description provided for @readAlongKeepRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep running'**
+  String get readAlongKeepRunning;
+
+  /// No description provided for @readAlongErrorWorkerOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'BookOrbit couldn\'t reach its read along worker.'**
+  String get readAlongErrorWorkerOffline;
+
+  /// No description provided for @readAlongErrorWorkerCrashed.
+  ///
+  /// In en, this message translates to:
+  /// **'The read along worker stopped unexpectedly.'**
+  String get readAlongErrorWorkerCrashed;
+
+  /// No description provided for @readAlongErrorSourceMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'A picked file is no longer there.'**
+  String get readAlongErrorSourceMissing;
+
+  /// No description provided for @readAlongErrorSourceChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'A picked file changed after the job started.'**
+  String get readAlongErrorSourceChanged;
+
+  /// No description provided for @readAlongErrorInvalidSource.
+  ///
+  /// In en, this message translates to:
+  /// **'The EPUB or audiobook couldn\'t be read.'**
+  String get readAlongErrorInvalidSource;
+
+  /// No description provided for @readAlongErrorLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'The speech model doesn\'t know the picked language.'**
+  String get readAlongErrorLanguage;
+
+  /// No description provided for @readAlongErrorStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'There isn\'t enough free disk space on the worker to finish.'**
+  String get readAlongErrorStorage;
+
+  /// No description provided for @readAlongErrorAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'The audiobook couldn\'t be prepared.'**
+  String get readAlongErrorAudio;
+
+  /// No description provided for @readAlongErrorModel.
+  ///
+  /// In en, this message translates to:
+  /// **'The speech model couldn\'t be downloaded.'**
+  String get readAlongErrorModel;
+
+  /// No description provided for @readAlongErrorListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Speech recognition failed while listening to the narration.'**
+  String get readAlongErrorListening;
+
+  /// No description provided for @readAlongErrorMarkup.
+  ///
+  /// In en, this message translates to:
+  /// **'The ebook text couldn\'t be prepared for matching.'**
+  String get readAlongErrorMarkup;
+
+  /// No description provided for @readAlongErrorAlignment.
+  ///
+  /// In en, this message translates to:
+  /// **'The text couldn\'t be matched to the narration.'**
+  String get readAlongErrorAlignment;
+
+  /// No description provided for @readAlongErrorOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'The new EPUB failed its checks.'**
+  String get readAlongErrorOutput;
+
+  /// No description provided for @readAlongErrorPublish.
+  ///
+  /// In en, this message translates to:
+  /// **'The new EPUB couldn\'t be added to this book.'**
+  String get readAlongErrorPublish;
+
+  /// No description provided for @readAlongErrorDiscarded.
+  ///
+  /// In en, this message translates to:
+  /// **'It was thrown away at review.'**
+  String get readAlongErrorDiscarded;
+
+  /// No description provided for @readAlongErrorCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'It was cancelled.'**
+  String get readAlongErrorCancelled;
+
+  /// No description provided for @readAlongErrorUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Something went wrong while making the read along.'**
+  String get readAlongErrorUnknown;
+
+  /// No description provided for @fileInfoNoAudiobook.
+  ///
+  /// In en, this message translates to:
+  /// **'No audiobook yet'**
+  String get fileInfoNoAudiobook;
+
+  /// No description provided for @fileInfoNoEbook.
+  ///
+  /// In en, this message translates to:
+  /// **'No e-book yet'**
+  String get fileInfoNoEbook;
+
+  /// No description provided for @fileInfoRequestedBySomeone.
+  ///
+  /// In en, this message translates to:
+  /// **'Requested by someone else'**
+  String get fileInfoRequestedBySomeone;
+
+  /// No description provided for @fileInfoOwnedSeparately.
+  ///
+  /// In en, this message translates to:
+  /// **'In your library as a separate book'**
+  String get fileInfoOwnedSeparately;
+
+  /// No description provided for @fileInfoCopyPath.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy path'**
+  String get fileInfoCopyPath;
+
+  /// No description provided for @fileInfoSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a copy'**
+  String get fileInfoSave;
+
+  /// No description provided for @fileInfoSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the file'**
+  String get fileInfoSaveFailed;
+
+  /// No description provided for @fileInfoDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete file?'**
+  String get fileInfoDeleteTitle;
+
+  /// No description provided for @fileInfoDeletePrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" will be deleted from the server. This can\'t be undone.'**
+  String fileInfoDeletePrompt(String name);
+
+  /// No description provided for @fileInfoDeleteLast.
+  ///
+  /// In en, this message translates to:
+  /// **'It\'s the book\'s last audio or e-book file, so the book will show as missing.'**
+  String get fileInfoDeleteLast;
+
+  /// No description provided for @fileInfoDeleteNotAllowed.
+  ///
+  /// In en, this message translates to:
+  /// **'You don\'t have permission to delete files'**
+  String get fileInfoDeleteNotAllowed;
+
+  /// No description provided for @chapterSourceEmbedded.
+  ///
+  /// In en, this message translates to:
+  /// **'Read from the audio files'**
+  String get chapterSourceEmbedded;
+
+  /// No description provided for @chapterSourceTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'One chapter per audio file, not saved'**
+  String get chapterSourceTracks;
+
+  /// No description provided for @chapterSourceProvider.
+  ///
+  /// In en, this message translates to:
+  /// **'From fetched metadata'**
+  String get chapterSourceProvider;
+
+  /// No description provided for @chapterSourceMigration.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported from Audiobookshelf'**
+  String get chapterSourceMigration;
+
+  /// No description provided for @chapterSourceManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited in BookOrbit'**
+  String get chapterSourceManual;
+
+  /// No description provided for @chapterSourceManualBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Edited by {name}'**
+  String chapterSourceManualBy(String name);
+
+  /// No description provided for @chapterSourceNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No chapters yet'**
+  String get chapterSourceNone;
+
+  /// No description provided for @chapterProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'Protected from rescans'**
+  String get chapterProtected;
+
+  /// No description provided for @chapterNotProtected.
+  ///
+  /// In en, this message translates to:
+  /// **'A rescan can replace these'**
+  String get chapterNotProtected;
+
+  /// No description provided for @chapterProtectOnSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Protect from rescans'**
+  String get chapterProtectOnSave;
+
+  /// No description provided for @chapterGetFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Get Chapters From'**
+  String get chapterGetFrom;
+
+  /// No description provided for @chapterFromFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'The audio files'**
+  String get chapterFromFiles;
+
+  /// No description provided for @chapterFromEbookToc.
+  ///
+  /// In en, this message translates to:
+  /// **'The e-book\'s contents'**
+  String get chapterFromEbookToc;
+
+  /// No description provided for @chapterFromReadAlong.
+  ///
+  /// In en, this message translates to:
+  /// **'The read along'**
+  String get chapterFromReadAlong;
+
+  /// No description provided for @chapterFromHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier versions'**
+  String get chapterFromHistory;
+
+  /// No description provided for @chapterHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier versions'**
+  String get chapterHistoryTitle;
+
+  /// No description provided for @chapterHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved versions show up here.'**
+  String get chapterHistoryEmpty;
+
+  /// No description provided for @chapterHistoryBy.
+  ///
+  /// In en, this message translates to:
+  /// **'{source} by {name}'**
+  String chapterHistoryBy(String source, String name);
+
+  /// No description provided for @chapterReadingFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading the audio files...'**
+  String get chapterReadingFiles;
+
+  /// No description provided for @chapterRevertToFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Revert to Files'**
+  String get chapterRevertToFiles;
+
+  /// No description provided for @chapterRevertTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to the chapters in the files?'**
+  String get chapterRevertTitle;
+
+  /// No description provided for @chapterRevertMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'BookOrbit reads the chapters in the audio files again and stops protecting them from rescans. Unsaved edits are lost. The current list stays in the earlier versions.'**
+  String get chapterRevertMessage;
+
+  /// No description provided for @chapterReverted.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters set back to the audio files'**
+  String get chapterReverted;
+
+  /// No description provided for @chapterWriteFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Write to Files'**
+  String get chapterWriteFiles;
+
+  /// No description provided for @chapterWriteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Write the chapters into the audio files?'**
+  String get chapterWriteTitle;
+
+  /// No description provided for @chapterWriteMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{This rewrites the book\'s audio file with these chapters.} other{This rewrites the book\'s {count} audio files with these chapters.}} The audio itself is copied unchanged. Phones that already downloaded the book keep their copy until it\'s downloaded again.'**
+  String chapterWriteMessage(int count);
+
+  /// No description provided for @chapterWriteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Write'**
+  String get chapterWriteConfirm;
+
+  /// No description provided for @chapterWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing the chapters into the audio files...'**
+  String get chapterWriting;
+
+  /// No description provided for @chapterWritten.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Chapters written into the audio file} other{Chapters written into all {count} audio files}}'**
+  String chapterWritten(int count);
+
+  /// No description provided for @chapterWrittenPartly.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters written into {written} of {total} files. The rest were left as they were.'**
+  String chapterWrittenPartly(int written, int total);
+
+  /// No description provided for @chapterStaleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'These chapters changed'**
+  String get chapterStaleTitle;
+
+  /// No description provided for @chapterStaleMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone else saved these chapters after you opened them. Reload to see their version. Your edits stay until you do.'**
+  String get chapterStaleMessage;
+
+  /// No description provided for @chapterReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get chapterReload;
+
+  /// No description provided for @chapterKeepEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep editing'**
+  String get chapterKeepEditing;
+
+  /// No description provided for @matchExplicitYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Marked explicit'**
+  String get matchExplicitYes;
+
+  /// No description provided for @matchExplicitNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Not explicit'**
+  String get matchExplicitNo;
+
+  /// No description provided for @matchAbridgedYes.
+  ///
+  /// In en, this message translates to:
+  /// **'Abridged'**
+  String get matchAbridgedYes;
+
+  /// No description provided for @matchAbridgedNo.
+  ///
+  /// In en, this message translates to:
+  /// **'Unabridged'**
+  String get matchAbridgedNo;
+
+  /// No description provided for @boQuickMatchBody.
+  ///
+  /// In en, this message translates to:
+  /// **'BookOrbit looks up {count, plural, =1{this book} other{these {count} books}} and fills in what it finds, following its metadata settings.'**
+  String boQuickMatchBody(int count);
+
+  /// No description provided for @boQuickMatchIgnoreCache.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask every source again'**
+  String get boQuickMatchIgnoreCache;
+
+  /// No description provided for @boQuickMatchIgnoreCacheHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Skips saved answers. Slower, and uses more of each source\'s request limit.'**
+  String get boQuickMatchIgnoreCacheHint;
+
+  /// No description provided for @boAdminServerCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{None yet} =1{1 mail server} other{{count} mail servers}}'**
+  String boAdminServerCount(int count);
+
+  /// No description provided for @boEmailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send by email'**
+  String get boEmailTitle;
+
+  /// No description provided for @boEmailSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices, mail servers and templates for sending books'**
+  String get boEmailSubtitle;
+
+  /// No description provided for @boEmailTabDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get boEmailTabDevices;
+
+  /// No description provided for @boEmailTabServers.
+  ///
+  /// In en, this message translates to:
+  /// **'Mail servers'**
+  String get boEmailTabServers;
+
+  /// No description provided for @boEmailTabTemplates.
+  ///
+  /// In en, this message translates to:
+  /// **'Templates'**
+  String get boEmailTabTemplates;
+
+  /// No description provided for @boEmailTabHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get boEmailTabHistory;
+
+  /// No description provided for @boEmailName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get boEmailName;
+
+  /// No description provided for @boEmailDeleteTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {name}?'**
+  String boEmailDeleteTitle(String name);
+
+  /// No description provided for @boEmailMakeDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Make default'**
+  String get boEmailMakeDefault;
+
+  /// No description provided for @boEmailBadgeDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Default'**
+  String get boEmailBadgeDefault;
+
+  /// No description provided for @boEmailBadgeShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared'**
+  String get boEmailBadgeShared;
+
+  /// No description provided for @boEmailBadgeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Password resets'**
+  String get boEmailBadgeSystem;
+
+  /// No description provided for @boEmailBadgeBuiltIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Built in'**
+  String get boEmailBadgeBuiltIn;
+
+  /// No description provided for @boEmailDevicesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No devices yet. Add your e-reader\'s email address to send it books.'**
+  String get boEmailDevicesEmpty;
+
+  /// No description provided for @boEmailAddDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Add device'**
+  String get boEmailAddDevice;
+
+  /// No description provided for @boEmailNewDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'New device'**
+  String get boEmailNewDevice;
+
+  /// No description provided for @boEmailDeviceNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'My Kindle'**
+  String get boEmailDeviceNameHint;
+
+  /// No description provided for @boEmailDeviceAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address'**
+  String get boEmailDeviceAddress;
+
+  /// No description provided for @boEmailDeviceType.
+  ///
+  /// In en, this message translates to:
+  /// **'Device'**
+  String get boEmailDeviceType;
+
+  /// No description provided for @boEmailDeviceNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Person or inbox'**
+  String get boEmailDeviceNone;
+
+  /// No description provided for @boEmailDeviceKindle.
+  ///
+  /// In en, this message translates to:
+  /// **'Kindle'**
+  String get boEmailDeviceKindle;
+
+  /// No description provided for @boEmailDeviceKobo.
+  ///
+  /// In en, this message translates to:
+  /// **'Kobo'**
+  String get boEmailDeviceKobo;
+
+  /// No description provided for @boEmailDeviceOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other e-reader'**
+  String get boEmailDeviceOther;
+
+  /// No description provided for @boEmailKindleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Kindle gets the subject \"convert\" and only takes EPUB and PDF by email.'**
+  String get boEmailKindleHint;
+
+  /// No description provided for @boEmailKindleApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Kindle drops mail from addresses it doesn\'t know. In Amazon\'s Personal Document Settings, add {address} to the approved list.'**
+  String boEmailKindleApprove(String address);
+
+  /// No description provided for @boEmailKindleApproveNoServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a mail server first to see the address Kindle needs to approve.'**
+  String get boEmailKindleApproveNoServer;
+
+  /// No description provided for @boEmailFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get boEmailFormat;
+
+  /// No description provided for @boEmailFormatPrimary.
+  ///
+  /// In en, this message translates to:
+  /// **'Book\'s main file'**
+  String get boEmailFormatPrimary;
+
+  /// No description provided for @boEmailFormatHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A book without this format gets its main file.'**
+  String get boEmailFormatHint;
+
+  /// No description provided for @boEmailReadAlong.
+  ///
+  /// In en, this message translates to:
+  /// **'Read along books'**
+  String get boEmailReadAlong;
+
+  /// No description provided for @boEmailReadAlongAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get boEmailReadAlongAuto;
+
+  /// No description provided for @boEmailReadAlongAutoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Text only when a copy can be made, otherwise the original.'**
+  String get boEmailReadAlongAutoHint;
+
+  /// No description provided for @boEmailReadAlongText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text only'**
+  String get boEmailReadAlongText;
+
+  /// No description provided for @boEmailReadAlongTextHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Narration removed. Small enough for email.'**
+  String get boEmailReadAlongTextHint;
+
+  /// No description provided for @boEmailReadAlongOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'With narration'**
+  String get boEmailReadAlongOriginal;
+
+  /// No description provided for @boEmailReadAlongOriginalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps the narration. Often 100 MB or more, over most mail servers\' limits.'**
+  String get boEmailReadAlongOriginalHint;
+
+  /// No description provided for @boEmailTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Template'**
+  String get boEmailTemplate;
+
+  /// No description provided for @boEmailTemplateYourDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Your default'**
+  String get boEmailTemplateYourDefault;
+
+  /// No description provided for @boEmailTemplateKindleHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Kindle never shows the message, so it skips the template.'**
+  String get boEmailTemplateKindleHint;
+
+  /// No description provided for @boEmailDefaultDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Default device'**
+  String get boEmailDefaultDevice;
+
+  /// No description provided for @boEmailDefaultDeviceHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Picked first when you send a book.'**
+  String get boEmailDefaultDeviceHint;
+
+  /// No description provided for @boEmailSendTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a test email'**
+  String get boEmailSendTest;
+
+  /// No description provided for @boEmailTestSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Test email from Absorb'**
+  String get boEmailTestSubject;
+
+  /// No description provided for @boEmailTestBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a test from Absorb. If you can read it, books sent to {name} will arrive here too.'**
+  String boEmailTestBody(String name);
+
+  /// No description provided for @boEmailTestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Test email sent to {name}'**
+  String boEmailTestSent(String name);
+
+  /// No description provided for @boEmailTestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The test email didn\'t go out: {error}'**
+  String boEmailTestFailed(String error);
+
+  /// No description provided for @boEmailDeleteDevice.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete device'**
+  String get boEmailDeleteDevice;
+
+  /// No description provided for @boEmailDeleteDeviceBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Its send history stays.'**
+  String get boEmailDeleteDeviceBody;
+
+  /// No description provided for @boEmailDeviceRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name and an email address'**
+  String get boEmailDeviceRequired;
+
+  /// No description provided for @boEmailLastSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last send failed'**
+  String get boEmailLastSendFailed;
+
+  /// No description provided for @boEmailGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get boEmailGroups;
+
+  /// No description provided for @boEmailGroupsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Send to several devices at once.'**
+  String get boEmailGroupsHint;
+
+  /// No description provided for @boEmailNewGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get boEmailNewGroup;
+
+  /// No description provided for @boEmailGroupNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Book club'**
+  String get boEmailGroupNameHint;
+
+  /// No description provided for @boEmailGroupMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices in this group'**
+  String get boEmailGroupMembers;
+
+  /// No description provided for @boEmailGroupMembersEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a device first.'**
+  String get boEmailGroupMembersEmpty;
+
+  /// No description provided for @boEmailGroupMemberCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No devices} =1{1 device} other{{count} devices}}'**
+  String boEmailGroupMemberCount(int count);
+
+  /// No description provided for @boEmailDeleteGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete group'**
+  String get boEmailDeleteGroup;
+
+  /// No description provided for @boEmailDeleteGroupBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The devices in it stay.'**
+  String get boEmailDeleteGroupBody;
+
+  /// No description provided for @boEmailGroupRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a group name'**
+  String get boEmailGroupRequired;
+
+  /// No description provided for @boEmailServersEmptyManage.
+  ///
+  /// In en, this message translates to:
+  /// **'No mail servers yet. Add one to start sending books.'**
+  String get boEmailServersEmptyManage;
+
+  /// No description provided for @boEmailServersEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No mail servers yet. Ask an admin to add one.'**
+  String get boEmailServersEmpty;
+
+  /// No description provided for @boEmailAddServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Add mail server'**
+  String get boEmailAddServer;
+
+  /// No description provided for @boEmailNewServer.
+  ///
+  /// In en, this message translates to:
+  /// **'New mail server'**
+  String get boEmailNewServer;
+
+  /// No description provided for @boEmailServerPresetOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get boEmailServerPresetOther;
+
+  /// No description provided for @boEmailServerPresetHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A preset fills in the host, port and security. You can still change them.'**
+  String get boEmailServerPresetHint;
+
+  /// No description provided for @boEmailServerHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host'**
+  String get boEmailServerHost;
+
+  /// No description provided for @boEmailServerPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Port'**
+  String get boEmailServerPort;
+
+  /// No description provided for @boEmailServerSecurity.
+  ///
+  /// In en, this message translates to:
+  /// **'Security'**
+  String get boEmailServerSecurity;
+
+  /// No description provided for @boEmailServerSecurityNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get boEmailServerSecurityNone;
+
+  /// No description provided for @boEmailServerSecurityHint.
+  ///
+  /// In en, this message translates to:
+  /// **'STARTTLS on port 587, SSL/TLS on 465.'**
+  String get boEmailServerSecurityHint;
+
+  /// No description provided for @boEmailServerNeedsPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Signs in with a password'**
+  String get boEmailServerNeedsPassword;
+
+  /// No description provided for @boEmailServerUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get boEmailServerUsername;
+
+  /// No description provided for @boEmailServerPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get boEmailServerPassword;
+
+  /// No description provided for @boEmailServerAppPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'App password'**
+  String get boEmailServerAppPassword;
+
+  /// No description provided for @boEmailServerPasswordKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved. Type to replace it'**
+  String get boEmailServerPasswordKeep;
+
+  /// No description provided for @boEmailServerAppPasswordHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Gmail and iCloud need an app password, not your account password.'**
+  String get boEmailServerAppPasswordHint;
+
+  /// No description provided for @boEmailServerFromName.
+  ///
+  /// In en, this message translates to:
+  /// **'From name'**
+  String get boEmailServerFromName;
+
+  /// No description provided for @boEmailServerFromAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'From address'**
+  String get boEmailServerFromAddress;
+
+  /// No description provided for @boEmailServerFromAddressHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Kindle owners need to approve this address.'**
+  String get boEmailServerFromAddressHint;
+
+  /// No description provided for @boEmailServerShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share with everyone'**
+  String get boEmailServerShare;
+
+  /// No description provided for @boEmailServerShareHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Other people can send books through this server without seeing the password.'**
+  String get boEmailServerShareHint;
+
+  /// No description provided for @boEmailServerSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'Send password resets and sign-in links'**
+  String get boEmailServerSystem;
+
+  /// No description provided for @boEmailServerSystemHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The server BookOrbit uses for its own mail.'**
+  String get boEmailServerSystemHint;
+
+  /// No description provided for @boEmailServerVerifyTls.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the server\'s certificate'**
+  String get boEmailServerVerifyTls;
+
+  /// No description provided for @boEmailServerVerifyTlsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn this off only for a server on your own network with a self-signed certificate.'**
+  String get boEmailServerVerifyTlsHint;
+
+  /// No description provided for @boEmailServerTest.
+  ///
+  /// In en, this message translates to:
+  /// **'Test connection'**
+  String get boEmailServerTest;
+
+  /// No description provided for @boEmailServerTestSaveFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Save first, then test'**
+  String get boEmailServerTestSaveFirst;
+
+  /// No description provided for @boEmailServerTestOk.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get boEmailServerTestOk;
+
+  /// No description provided for @boEmailServerTestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t connect: {error}'**
+  String boEmailServerTestFailed(String error);
+
+  /// No description provided for @boEmailServerDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete mail server'**
+  String get boEmailServerDelete;
+
+  /// No description provided for @boEmailServerDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone it\'s shared with loses it.'**
+  String get boEmailServerDeleteBody;
+
+  /// No description provided for @boEmailServerSystemFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn off password resets on this server before deleting it.'**
+  String get boEmailServerSystemFirst;
+
+  /// No description provided for @boEmailServerRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name and a host'**
+  String get boEmailServerRequired;
+
+  /// No description provided for @boEmailServerNotYours.
+  ///
+  /// In en, this message translates to:
+  /// **'Someone else added this server. Only they can change it.'**
+  String get boEmailServerNotYours;
+
+  /// No description provided for @boEmailTemplatesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No templates yet.'**
+  String get boEmailTemplatesEmpty;
+
+  /// No description provided for @boEmailNewTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'New template'**
+  String get boEmailNewTemplate;
+
+  /// No description provided for @boEmailTemplateSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Subject'**
+  String get boEmailTemplateSubject;
+
+  /// No description provided for @boEmailTemplateMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Message'**
+  String get boEmailTemplateMessage;
+
+  /// No description provided for @boEmailTemplateInsert.
+  ///
+  /// In en, this message translates to:
+  /// **'Insert'**
+  String get boEmailTemplateInsert;
+
+  /// No description provided for @boEmailTemplateInsertHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Goes in where the cursor is. Details a book doesn\'t have print nothing.'**
+  String get boEmailTemplateInsertHint;
+
+  /// No description provided for @boEmailVarBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Book'**
+  String get boEmailVarBook;
+
+  /// No description provided for @boEmailVarFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get boEmailVarFile;
+
+  /// No description provided for @boEmailVarOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get boEmailVarOther;
+
+  /// No description provided for @boEmailTemplatePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get boEmailTemplatePreview;
+
+  /// No description provided for @boEmailTemplatePreviewNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a book once to preview a template with it.'**
+  String get boEmailTemplatePreviewNone;
+
+  /// No description provided for @boEmailTemplateAttached.
+  ///
+  /// In en, this message translates to:
+  /// **'Attached: {name}'**
+  String boEmailTemplateAttached(String name);
+
+  /// No description provided for @boEmailTemplateBuiltIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Built in. Only an admin can change it.'**
+  String get boEmailTemplateBuiltIn;
+
+  /// No description provided for @boEmailTemplateKindleNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Kindle never shows a template. It always gets the subject \"convert\".'**
+  String get boEmailTemplateKindleNote;
+
+  /// No description provided for @boEmailTemplateDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete template'**
+  String get boEmailTemplateDelete;
+
+  /// No description provided for @boEmailTemplateDeleteBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices that use it go back to your default template.'**
+  String get boEmailTemplateDeleteBody;
+
+  /// No description provided for @boEmailTemplateRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a name and a subject'**
+  String get boEmailTemplateRequired;
+
+  /// No description provided for @boEmailHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing sent yet.'**
+  String get boEmailHistoryEmpty;
+
+  /// No description provided for @boEmailHistoryAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get boEmailHistoryAll;
+
+  /// No description provided for @boEmailHistoryEveryone.
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone'**
+  String get boEmailHistoryEveryone;
+
+  /// No description provided for @boEmailStatusSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get boEmailStatusSent;
+
+  /// No description provided for @boEmailStatusSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending'**
+  String get boEmailStatusSending;
+
+  /// No description provided for @boEmailStatusRetrying.
+  ///
+  /// In en, this message translates to:
+  /// **'Trying again ({attempt})'**
+  String boEmailStatusRetrying(int attempt);
+
+  /// No description provided for @boEmailStatusFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed'**
+  String get boEmailStatusFailed;
+
+  /// No description provided for @boEmailTo.
+  ///
+  /// In en, this message translates to:
+  /// **'To {name}'**
+  String boEmailTo(String name);
+
+  /// No description provided for @boEmailResend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send again'**
+  String get boEmailResend;
+
+  /// No description provided for @boEmailResent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending again'**
+  String get boEmailResent;
+
+  /// No description provided for @boEmailForget.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from history'**
+  String get boEmailForget;
+
+  /// No description provided for @boEmailLoadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get boEmailLoadMore;
+
+  /// No description provided for @boEmailUnknownBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted book'**
+  String get boEmailUnknownBook;
+
+  /// No description provided for @boEmailSendNoServer.
+  ///
+  /// In en, this message translates to:
+  /// **'No mail server is set up on this server yet.'**
+  String get boEmailSendNoServer;
+
+  /// No description provided for @boEmailSendAskAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask an admin to add one.'**
+  String get boEmailSendAskAdmin;
+
+  /// No description provided for @boEmailSendNoDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a device to send this book to.'**
+  String get boEmailSendNoDevices;
+
+  /// No description provided for @boEmailSendOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Options'**
+  String get boEmailSendOptions;
+
+  /// No description provided for @boEmailSendFormatEach.
+  ///
+  /// In en, this message translates to:
+  /// **'Each device\'s own'**
+  String get boEmailSendFormatEach;
+
+  /// No description provided for @boEmailSendServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Mail server'**
+  String get boEmailSendServer;
+
+  /// No description provided for @boEmailSendButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get boEmailSendButton;
+
+  /// No description provided for @boEmailSendGets.
+  ///
+  /// In en, this message translates to:
+  /// **'Gets {format} · {size}'**
+  String boEmailSendGets(String format, String size);
+
+  /// No description provided for @boEmailSendMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'No {format}, gets the {got}'**
+  String boEmailSendMissing(String format, String got);
+
+  /// No description provided for @boEmailSendKindleRejects.
+  ///
+  /// In en, this message translates to:
+  /// **'Kindle doesn\'t take {format} by email'**
+  String boEmailSendKindleRejects(String format);
+
+  /// No description provided for @boEmailSendOverKindle.
+  ///
+  /// In en, this message translates to:
+  /// **'{size}, over Kindle\'s 50 MB limit'**
+  String boEmailSendOverKindle(String size);
+
+  /// No description provided for @boEmailSendOverGmail.
+  ///
+  /// In en, this message translates to:
+  /// **'{size}, over Gmail\'s 25 MB limit'**
+  String boEmailSendOverGmail(String size);
+
+  /// No description provided for @boEmailSendTextOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Gets the text only EPUB, narration left out'**
+  String get boEmailSendTextOnly;
+
+  /// No description provided for @boEmailSendNarrated.
+  ///
+  /// In en, this message translates to:
+  /// **'Gets the narrated copy · {size}'**
+  String boEmailSendNarrated(String size);
+
+  /// No description provided for @boEmailSendHanding.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending through {server}'**
+  String boEmailSendHanding(String server);
+
+  /// No description provided for @boEmailSendAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent through {server}'**
+  String boEmailSendAccepted(String server);
+
+  /// No description provided for @boEmailSendFailedLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Didn\'t send: {error}'**
+  String boEmailSendFailedLine(String error);
+
+  /// No description provided for @boEmailSendStillGoing.
+  ///
+  /// In en, this message translates to:
+  /// **'Still sending. You\'ll get a notification when it\'s done.'**
+  String get boEmailSendStillGoing;
+
+  /// No description provided for @boEmailKindleOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'A Kindle can\'t take the narrated copy. Set it to text only.'**
+  String get boEmailKindleOriginal;
+
+  /// No description provided for @boEmailNoCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t make a copy without the narration.'**
+  String get boEmailNoCopy;
+
+  /// No description provided for @boForgotLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgot password?'**
+  String get boForgotLink;
+
+  /// No description provided for @boForgotTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset your password'**
+  String get boForgotTitle;
+
+  /// No description provided for @boForgotBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the email on your account and the server will send you a link to choose a new password.'**
+  String get boForgotBody;
+
+  /// No description provided for @boForgotSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send link'**
+  String get boForgotSend;
+
+  /// No description provided for @boForgotSent.
+  ///
+  /// In en, this message translates to:
+  /// **'If that email is on an account, a link is on its way. Open it to choose a new password, then sign in here.'**
+  String get boForgotSent;
+
+  /// No description provided for @boForgotNotSetUp.
+  ///
+  /// In en, this message translates to:
+  /// **'This server isn\'t set up to send email. Ask whoever runs it for a password link.'**
+  String get boForgotNotSetUp;
+
+  /// No description provided for @boForgotTooMany.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many tries. Wait a while and try again.'**
+  String get boForgotTooMany;
+
+  /// No description provided for @boActivityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading activity'**
+  String get boActivityTitle;
+
+  /// No description provided for @boActivityPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'Keeps their reading activity private'**
+  String get boActivityPrivate;
+
+  /// No description provided for @boActivitySharesSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Shares a summary. They can see when you view it.'**
+  String get boActivitySharesSummary;
+
+  /// No description provided for @boActivitySharesDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Shares details, including books. They can see when you view it.'**
+  String get boActivitySharesDetails;
+
+  /// No description provided for @boActivityNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This person can see that you viewed this.'**
+  String get boActivityNotice;
+
+  /// No description provided for @boActivityNowPrivate.
+  ///
+  /// In en, this message translates to:
+  /// **'This person isn\'t sharing their reading activity anymore.'**
+  String get boActivityNowPrivate;
+
+  /// No description provided for @boActivityLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load reading activity.'**
+  String get boActivityLoadFailed;
+
+  /// No description provided for @boActivityEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No reading in this period'**
+  String get boActivityEmpty;
+
+  /// No description provided for @boActivityReadingTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading time'**
+  String get boActivityReadingTime;
+
+  /// No description provided for @boActivitySessions.
+  ///
+  /// In en, this message translates to:
+  /// **'Sessions'**
+  String get boActivitySessions;
+
+  /// No description provided for @boActivityActiveDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Active days'**
+  String get boActivityActiveDays;
+
+  /// No description provided for @boActivityStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Books started'**
+  String get boActivityStarted;
+
+  /// No description provided for @boActivityFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Books finished'**
+  String get boActivityFinished;
+
+  /// No description provided for @boActivityTrend.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily reading'**
+  String get boActivityTrend;
+
+  /// No description provided for @boActivitySources.
+  ///
+  /// In en, this message translates to:
+  /// **'Read on'**
+  String get boActivitySources;
+
+  /// No description provided for @boActivityFormats.
+  ///
+  /// In en, this message translates to:
+  /// **'Formats'**
+  String get boActivityFormats;
+
+  /// No description provided for @boActivityGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'Genres'**
+  String get boActivityGenres;
+
+  /// No description provided for @boActivityTopBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Most read'**
+  String get boActivityTopBooks;
+
+  /// No description provided for @boActivityRecentBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently read'**
+  String get boActivityRecentBooks;
+
+  /// No description provided for @boActivityTopAuthors.
+  ///
+  /// In en, this message translates to:
+  /// **'Top authors'**
+  String get boActivityTopAuthors;
+
+  /// No description provided for @boActivityTopGenres.
+  ///
+  /// In en, this message translates to:
+  /// **'Top genres'**
+  String get boActivityTopGenres;
+
+  /// No description provided for @boActivityTopSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'Top series'**
+  String get boActivityTopSeries;
+
+  /// No description provided for @boActivityTopNarrators.
+  ///
+  /// In en, this message translates to:
+  /// **'Top narrators'**
+  String get boActivityTopNarrators;
+
+  /// No description provided for @boActivityUntitled.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled book'**
+  String get boActivityUntitled;
+
+  /// No description provided for @boActivitySourceWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Web reader'**
+  String get boActivitySourceWeb;
+
+  /// No description provided for @boActivitySourceIos.
+  ///
+  /// In en, this message translates to:
+  /// **'iOS app'**
+  String get boActivitySourceIos;
+
+  /// No description provided for @boActivitySourceWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Apple Watch'**
+  String get boActivitySourceWatch;
+
+  /// No description provided for @boActivitySourceAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Android app'**
+  String get boActivitySourceAndroid;
+
+  /// No description provided for @boActivitySourceManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get boActivitySourceManual;
+
+  /// No description provided for @boActivitySourceUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get boActivitySourceUnknown;
+
+  /// No description provided for @boActivityGenreSciFi.
+  ///
+  /// In en, this message translates to:
+  /// **'Science fiction'**
+  String get boActivityGenreSciFi;
+
+  /// No description provided for @boActivityGenreFantasy.
+  ///
+  /// In en, this message translates to:
+  /// **'Fantasy'**
+  String get boActivityGenreFantasy;
+
+  /// No description provided for @boActivityGenreMystery.
+  ///
+  /// In en, this message translates to:
+  /// **'Mystery and thriller'**
+  String get boActivityGenreMystery;
+
+  /// No description provided for @boActivityGenreRomance.
+  ///
+  /// In en, this message translates to:
+  /// **'Romance'**
+  String get boActivityGenreRomance;
+
+  /// No description provided for @boActivityGenreHorror.
+  ///
+  /// In en, this message translates to:
+  /// **'Horror'**
+  String get boActivityGenreHorror;
+
+  /// No description provided for @boActivityGenreHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'History and biography'**
+  String get boActivityGenreHistory;
+
+  /// No description provided for @boActivityGenreScience.
+  ///
+  /// In en, this message translates to:
+  /// **'Science and technology'**
+  String get boActivityGenreScience;
+
+  /// No description provided for @boActivityGenreBusiness.
+  ///
+  /// In en, this message translates to:
+  /// **'Business and economics'**
+  String get boActivityGenreBusiness;
+
+  /// No description provided for @boActivityGenreSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'Self-development'**
+  String get boActivityGenreSelf;
+
+  /// No description provided for @boActivityGenreSociety.
+  ///
+  /// In en, this message translates to:
+  /// **'Society and culture'**
+  String get boActivityGenreSociety;
+
+  /// No description provided for @boActivityGenreChildren.
+  ///
+  /// In en, this message translates to:
+  /// **'Children and young adult'**
+  String get boActivityGenreChildren;
+
+  /// No description provided for @boActivityGenreComics.
+  ///
+  /// In en, this message translates to:
+  /// **'Comics and graphic novels'**
+  String get boActivityGenreComics;
+
+  /// No description provided for @boActivityGenrePoetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Poetry'**
+  String get boActivityGenrePoetry;
+
+  /// No description provided for @boActivityGenreOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get boActivityGenreOther;
+
+  /// No description provided for @boActivityDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} days'**
+  String boActivityDays(int count);
+
+  /// No description provided for @boActivityMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String boActivityMinutes(int count);
+
+  /// No description provided for @boActivityHours.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} h'**
+  String boActivityHours(double count);
+
+  /// No description provided for @loginBoKeyOrLink.
+  ///
+  /// In en, this message translates to:
+  /// **'API key or magic link'**
+  String get loginBoKeyOrLink;
+
+  /// No description provided for @loginBoKeyOrLinkDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with an API key from BookOrbit, a magic link, or paste a password link to set your password.'**
+  String get loginBoKeyOrLinkDescription;
+
+  /// No description provided for @boPermLibraryMergeBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge and link books'**
+  String get boPermLibraryMergeBooks;
+
+  /// No description provided for @boPermLibraryGenerateReadAloud.
+  ///
+  /// In en, this message translates to:
+  /// **'Generate read-aloud books'**
+  String get boPermLibraryGenerateReadAloud;
+
+  /// No description provided for @boPermLibraryGenerateStoryGuide.
+  ///
+  /// In en, this message translates to:
+  /// **'Build story guides'**
+  String get boPermLibraryGenerateStoryGuide;
+
+  /// No description provided for @boPermDiscoverExternal.
+  ///
+  /// In en, this message translates to:
+  /// **'Discover books beyond the library'**
+  String get boPermDiscoverExternal;
+
+  /// No description provided for @boPermApiKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Create API keys'**
+  String get boPermApiKeys;
+
+  /// No description provided for @boAdminApiKeysSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow keys on this server and cap how long they last'**
+  String get boAdminApiKeysSubtitle;
+
+  /// No description provided for @boAccountApiKeysSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys that sign in without your password'**
+  String get boAccountApiKeysSubtitle;
+
+  /// No description provided for @boAccountKeySession.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in with an API key'**
+  String get boAccountKeySession;
+
+  /// No description provided for @boAccountKeySessionSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Changing your password or keys asks for a password sign-in first'**
+  String get boAccountKeySessionSubtitle;
+
+  /// No description provided for @boAccountKeyReadOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This key is read only, so nothing you do is saved to the server'**
+  String get boAccountKeyReadOnly;
+
+  /// No description provided for @boUserApiKeysSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue a key that signs this person in to Absorb, or revoke theirs'**
+  String get boUserApiKeysSubtitle;
+
+  /// No description provided for @boApiKeysTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'API keys'**
+  String get boApiKeysTitle;
+
+  /// No description provided for @boApiKeysForUser.
+  ///
+  /// In en, this message translates to:
+  /// **'API keys for {name}'**
+  String boApiKeysForUser(String name);
+
+  /// No description provided for @boApiKeysIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'A key signs in without your password, for a script or another Absorb. It can do no more than you can, and you can narrow it further.'**
+  String get boApiKeysIntro;
+
+  /// No description provided for @boApiKeysIntroAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'A key signs {name} in without their password. It can do no more than they can, and runs as them.'**
+  String boApiKeysIntroAdmin(String name);
+
+  /// No description provided for @boApiKeysDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'API keys are turned off on this server'**
+  String get boApiKeysDisabled;
+
+  /// No description provided for @boApiKeysNoPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account is not allowed to create API keys. An administrator can grant that, or issue one for you.'**
+  String get boApiKeysNoPermission;
+
+  /// No description provided for @boApiKeysLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'A person can have {count} active keys at most. Revoke one to make room.'**
+  String boApiKeysLimit(int count);
+
+  /// No description provided for @boApiKeysEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No API keys yet'**
+  String get boApiKeysEmpty;
+
+  /// No description provided for @boApiKeyCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'New key'**
+  String get boApiKeyCreate;
+
+  /// No description provided for @boApiKeyIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue a key'**
+  String get boApiKeyIssue;
+
+  /// No description provided for @boApiKeyIssueFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Issue a key for {name}'**
+  String boApiKeyIssueFor(String name);
+
+  /// No description provided for @boApiKeyCreateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The key is shown once, right after it is made.'**
+  String get boApiKeyCreateHint;
+
+  /// No description provided for @boApiKeyName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get boApiKeyName;
+
+  /// No description provided for @boApiKeyNameHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What is this key for?'**
+  String get boApiKeyNameHint;
+
+  /// No description provided for @boApiKeyAccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Access'**
+  String get boApiKeyAccess;
+
+  /// No description provided for @boApiKeyAccessRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get boApiKeyAccessRead;
+
+  /// No description provided for @boApiKeyAccessWrite.
+  ///
+  /// In en, this message translates to:
+  /// **'Read and write'**
+  String get boApiKeyAccessWrite;
+
+  /// No description provided for @boApiKeyAccessReadHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Can look things up but change nothing. Absorb cannot save progress with a read key.'**
+  String get boApiKeyAccessReadHint;
+
+  /// No description provided for @boApiKeyAccessWriteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What Absorb needs to save progress, bookmarks and settings.'**
+  String get boApiKeyAccessWriteHint;
+
+  /// No description provided for @boApiKeyExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires'**
+  String get boApiKeyExpires;
+
+  /// No description provided for @boApiKeyExpiryNever.
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get boApiKeyExpiryNever;
+
+  /// No description provided for @boApiKeyExpiryDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} days'**
+  String boApiKeyExpiryDays(int count);
+
+  /// No description provided for @boApiKeyExpiryCapped.
+  ///
+  /// In en, this message translates to:
+  /// **'This server caps keys at {count} days.'**
+  String boApiKeyExpiryCapped(int count);
+
+  /// No description provided for @boApiKeyAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrator access'**
+  String get boApiKeyAdmin;
+
+  /// No description provided for @boApiKeyAdminHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The key can do everything an administrator can. It cannot be limited to libraries.'**
+  String get boApiKeyAdminHint;
+
+  /// No description provided for @boApiKeyPermissions.
+  ///
+  /// In en, this message translates to:
+  /// **'Permissions'**
+  String get boApiKeyPermissions;
+
+  /// No description provided for @boApiKeyPermissionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick what the key may use. With none, it can still read the libraries and personal data.'**
+  String get boApiKeyPermissionsHint;
+
+  /// No description provided for @boApiKeyAdminHasAll.
+  ///
+  /// In en, this message translates to:
+  /// **'An administrator key has every permission.'**
+  String get boApiKeyAdminHasAll;
+
+  /// No description provided for @boApiKeyNoGrantable.
+  ///
+  /// In en, this message translates to:
+  /// **'The account has no permissions a key could carry.'**
+  String get boApiKeyNoGrantable;
+
+  /// No description provided for @boApiKeyLibraries.
+  ///
+  /// In en, this message translates to:
+  /// **'Libraries'**
+  String get boApiKeyLibraries;
+
+  /// No description provided for @boApiKeyAllLibraries.
+  ///
+  /// In en, this message translates to:
+  /// **'All libraries'**
+  String get boApiKeyAllLibraries;
+
+  /// No description provided for @boApiKeyRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get boApiKeyRename;
+
+  /// No description provided for @boApiKeyRegenerate.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate'**
+  String get boApiKeyRegenerate;
+
+  /// No description provided for @boApiKeyRegenerateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Regenerate this key?'**
+  String get boApiKeyRegenerateTitle;
+
+  /// No description provided for @boApiKeyRegenerateBody.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" gets a new secret and the old one stops working at once. Anything using the old one has to be updated.'**
+  String boApiKeyRegenerateBody(String name);
+
+  /// No description provided for @boApiKeyRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get boApiKeyRevoke;
+
+  /// No description provided for @boApiKeyRevokeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke this key?'**
+  String get boApiKeyRevokeTitle;
+
+  /// No description provided for @boApiKeyRevokeBody.
+  ///
+  /// In en, this message translates to:
+  /// **'\"{name}\" stops working at once. Anything signed in with it is signed out.'**
+  String boApiKeyRevokeBody(String name);
+
+  /// No description provided for @boApiKeyRevoked.
+  ///
+  /// In en, this message translates to:
+  /// **'Key revoked'**
+  String get boApiKeyRevoked;
+
+  /// No description provided for @boApiKeyRevokeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke all'**
+  String get boApiKeyRevokeAll;
+
+  /// No description provided for @boApiKeyRevokeAllTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke every key?'**
+  String get boApiKeyRevokeAllTitle;
+
+  /// No description provided for @boApiKeyRevokeAllBody.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} keys stop working at once. Anything signed in with them is signed out.'**
+  String boApiKeyRevokeAllBody(int count);
+
+  /// No description provided for @boApiKeyRevokedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} keys revoked'**
+  String boApiKeyRevokedCount(int count);
+
+  /// No description provided for @boApiKeyRevokedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked {date}'**
+  String boApiKeyRevokedOn(String date);
+
+  /// No description provided for @boApiKeyExpiredOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired {date}'**
+  String boApiKeyExpiredOn(String date);
+
+  /// No description provided for @boApiKeyExpiresSoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires soon, on {date}'**
+  String boApiKeyExpiresSoon(String date);
+
+  /// No description provided for @boApiKeyExpiresOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Expires {date}'**
+  String boApiKeyExpiresOn(String date);
+
+  /// No description provided for @boApiKeyNeverExpires.
+  ///
+  /// In en, this message translates to:
+  /// **'Never expires'**
+  String get boApiKeyNeverExpires;
+
+  /// No description provided for @boApiKeyNeverUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Never used'**
+  String get boApiKeyNeverUsed;
+
+  /// No description provided for @boApiKeyLastUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used {date}'**
+  String boApiKeyLastUsed(String date);
+
+  /// No description provided for @boApiKeyLastUsedFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Last used {date} from {ip}'**
+  String boApiKeyLastUsedFrom(String date, String ip);
+
+  /// No description provided for @boApiKeyLibrariesOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Only {names}'**
+  String boApiKeyLibrariesOnly(String names);
+
+  /// No description provided for @boApiKeyIssuedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Issued by {name}'**
+  String boApiKeyIssuedBy(String name);
+
+  /// No description provided for @boApiKeyAdminBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Admin'**
+  String get boApiKeyAdminBadge;
+
+  /// No description provided for @boApiKeyExpiringBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Expiring'**
+  String get boApiKeyExpiringBadge;
+
+  /// No description provided for @boApiKeyExpiredBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Expired'**
+  String get boApiKeyExpiredBadge;
+
+  /// No description provided for @boApiKeyRevokedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoked'**
+  String get boApiKeyRevokedBadge;
+
+  /// No description provided for @boApiKeyRevealHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy it now or send it to the other device. It is not shown again.'**
+  String get boApiKeyRevealHint;
+
+  /// No description provided for @boApiKeyCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy key'**
+  String get boApiKeyCopy;
+
+  /// No description provided for @boApiKeyCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Key copied'**
+  String get boApiKeyCopied;
+
+  /// No description provided for @boApiKeySignInElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in on another device'**
+  String get boApiKeySignInElsewhere;
+
+  /// No description provided for @boApiKeyRevealWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the only time the key is shown. If it is lost, regenerate it.'**
+  String get boApiKeyRevealWarning;
+
+  /// No description provided for @boApiKeyShareDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Open this link or scan the QR code on the other device to sign in to Absorb as {username} with this key.'**
+  String boApiKeyShareDescription(String username);
+
+  /// No description provided for @boApiKeyShareWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Anyone with this link can use the key \"{name}\" until it is revoked.'**
+  String boApiKeyShareWarning(String name);
+
+  /// No description provided for @boApiKeyErrorExpiryCap.
+  ///
+  /// In en, this message translates to:
+  /// **'That lifetime is longer than this server allows'**
+  String get boApiKeyErrorExpiryCap;
+
+  /// No description provided for @boApiKeyErrorOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'This account cannot hold keys right now: it is suspended or not allowed to create them'**
+  String get boApiKeyErrorOwner;
+
+  /// No description provided for @boApiKeyErrorAdminLibraries.
+  ///
+  /// In en, this message translates to:
+  /// **'An administrator key cannot be limited to libraries'**
+  String get boApiKeyErrorAdminLibraries;
+
+  /// No description provided for @boApiKeyErrorScope.
+  ///
+  /// In en, this message translates to:
+  /// **'The key asked for more than its owner has'**
+  String get boApiKeyErrorScope;
+
+  /// No description provided for @boApiKeyErrorKeySession.
+  ///
+  /// In en, this message translates to:
+  /// **'Keys cannot be managed from a session that signed in with a key'**
+  String get boApiKeyErrorKeySession;
+
+  /// No description provided for @boPasswordSessionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to continue'**
+  String get boPasswordSessionTitle;
+
+  /// No description provided for @boPasswordSessionBody.
+  ///
+  /// In en, this message translates to:
+  /// **'BookOrbit doesn\'t let an API key do this. Sign in once and Absorb keeps it for next time.'**
+  String get boPasswordSessionBody;
+
+  /// No description provided for @boPasswordSessionSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get boPasswordSessionSignIn;
+
+  /// No description provided for @boPasswordSessionWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with {provider}'**
+  String boPasswordSessionWith(String provider);
+
+  /// No description provided for @boPasswordSessionWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'That password didn\'t work'**
+  String get boPasswordSessionWrongPassword;
+
+  /// No description provided for @boPasswordSessionOtherAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'That\'s a different account'**
+  String get boPasswordSessionOtherAccount;
+
+  /// No description provided for @boPasswordSessionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t sign in'**
+  String get boPasswordSessionFailed;
+
+  /// No description provided for @boPasswordSessionNoMethods.
+  ///
+  /// In en, this message translates to:
+  /// **'This server has no password or single sign-on to sign in with'**
+  String get boPasswordSessionNoMethods;
+
+  /// No description provided for @boPasswordSessionUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Using your password sign-in'**
+  String get boPasswordSessionUsed;
+
+  /// No description provided for @boPasswordSessionUsedWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Using your {provider} sign-in'**
+  String boPasswordSessionUsedWith(String provider);
+
+  /// No description provided for @boPasswordSessionNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'This needs a password sign-in'**
+  String get boPasswordSessionNeeded;
+
+  /// No description provided for @coverNotSavedYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Save to use this cover'**
+  String get coverNotSavedYet;
+
+  /// No description provided for @boApiKeySettingsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'API key settings saved'**
+  String get boApiKeySettingsSaved;
+
+  /// No description provided for @boApiKeySettingsIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'These apply to every key on the server.'**
+  String get boApiKeySettingsIntro;
+
+  /// No description provided for @boApiKeySettingsEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow API keys'**
+  String get boApiKeySettingsEnabled;
+
+  /// No description provided for @boApiKeySettingsEnabledHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Off turns every key away without revoking any, and stops new ones being made'**
+  String get boApiKeySettingsEnabledHint;
+
+  /// No description provided for @boApiKeySettingsMaxLifetime.
+  ///
+  /// In en, this message translates to:
+  /// **'Longest lifetime'**
+  String get boApiKeySettingsMaxLifetime;
+
+  /// No description provided for @boApiKeySettingsMaxLifetimeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'New and regenerated keys cannot last longer than this. Existing keys keep their expiry.'**
+  String get boApiKeySettingsMaxLifetimeHint;
+
+  /// No description provided for @boApiKeySettingsNoLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit'**
+  String get boApiKeySettingsNoLimit;
+
+  /// No description provided for @boApiKeySettingsCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get boApiKeySettingsCustom;
+
+  /// No description provided for @boApiKeySettingsCustomDays.
+  ///
+  /// In en, this message translates to:
+  /// **'Days'**
+  String get boApiKeySettingsCustomDays;
+
+  /// No description provided for @boApiKeySettingsCustomRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Between 1 and {max} days'**
+  String boApiKeySettingsCustomRange(int max);
+
+  /// No description provided for @boUserKeyLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in link with an API key'**
+  String get boUserKeyLink;
+
+  /// No description provided for @boUserKeyLinkSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Makes a key with everything this person has and shows a QR code that signs them in to Absorb'**
+  String get boUserKeyLinkSubtitle;
+
+  /// No description provided for @boApiKeyLinkName.
+  ///
+  /// In en, this message translates to:
+  /// **'Absorb sign-in'**
+  String get boApiKeyLinkName;
+
+  /// No description provided for @boApiKeyLinkFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in link for {name}'**
+  String boApiKeyLinkFor(String name);
+
+  /// No description provided for @tvSignInTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in from your phone'**
+  String get tvSignInTitle;
+
+  /// No description provided for @tvSignInStep1.
+  ///
+  /// In en, this message translates to:
+  /// **'Point your phone\'s camera at this code'**
+  String get tvSignInStep1;
+
+  /// No description provided for @tvSignInStep2.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap Open in Absorb, then Sign in TV'**
+  String get tvSignInStep2;
+
+  /// No description provided for @tvSignInNeedsPhone.
+  ///
+  /// In en, this message translates to:
+  /// **'Absorb on your phone needs to be signed in, on the same Wi-Fi as this TV.'**
+  String get tvSignInNeedsPhone;
+
+  /// No description provided for @tvSignInHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in on the TV instead'**
+  String get tvSignInHere;
+
+  /// No description provided for @tvSignInNoNetwork.
+  ///
+  /// In en, this message translates to:
+  /// **'This TV isn\'t on a network. Connect it to Wi-Fi to sign in from your phone.'**
+  String get tvSignInNoNetwork;
+
+  /// No description provided for @tvSignInRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get tvSignInRetry;
+
+  /// No description provided for @tvHomeEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to continue yet. Find something in Library or Search, and it shows up here.'**
+  String get tvHomeEmpty;
+
+  /// No description provided for @signInTvTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in your TV'**
+  String get signInTvTitle;
+
+  /// No description provided for @signInTvKeyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The TV gets its own API key named Absorb TV. You can remove it later under API Keys.'**
+  String get signInTvKeyNote;
+
+  /// No description provided for @signInTvPasswordNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Type your password to sign the TV in. It goes straight to the TV and isn\'t kept on this phone.'**
+  String get signInTvPasswordNote;
+
+  /// No description provided for @signInTvSameKeyNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The TV signs in with the same key as this phone.'**
+  String get signInTvSameKeyNote;
+
+  /// No description provided for @signInTvButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in TV'**
+  String get signInTvButton;
+
+  /// No description provided for @signInTvDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your TV is signed in'**
+  String get signInTvDone;
+
+  /// No description provided for @signInTvNotSignedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in on this phone first, then scan the code on the TV again.'**
+  String get signInTvNotSignedIn;
+
+  /// No description provided for @signInTvRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The TV turned this down. Scan the code on the TV again.'**
+  String get signInTvRefused;
+
+  /// No description provided for @signInTvBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'The TV is already signing in'**
+  String get signInTvBusy;
+
+  /// No description provided for @signInTvNoAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'The TV didn\'t answer'**
+  String get signInTvNoAnswer;
+
+  /// No description provided for @signInTvUnreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t reach the TV. Check that this phone is on the same Wi-Fi.'**
+  String get signInTvUnreachable;
+
+  /// No description provided for @signInTvFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The TV couldn\'t sign in'**
+  String get signInTvFailed;
+
+  /// No description provided for @signInTvKeyFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t make a key for the TV'**
+  String get signInTvKeyFailed;
+
+  /// No description provided for @signInTvKeyName.
+  ///
+  /// In en, this message translates to:
+  /// **'Absorb TV'**
+  String get signInTvKeyName;
+
+  /// No description provided for @signInTvAs.
+  ///
+  /// In en, this message translates to:
+  /// **'{server} as {username}'**
+  String signInTvAs(String server, String username);
+
+  /// No description provided for @tvHome.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get tvHome;
+
+  /// No description provided for @tvLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get tvLibrary;
+
+  /// No description provided for @tvSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get tvSearch;
+
+  /// No description provided for @tvLibraries.
+  ///
+  /// In en, this message translates to:
+  /// **'Libraries'**
+  String get tvLibraries;
+
+  /// No description provided for @tvSortAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently added'**
+  String get tvSortAdded;
+
+  /// No description provided for @tvSortTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get tvSortTitle;
+
+  /// No description provided for @tvSortAuthor.
+  ///
+  /// In en, this message translates to:
+  /// **'Author'**
+  String get tvSortAuthor;
+
+  /// No description provided for @tvSortListened.
+  ///
+  /// In en, this message translates to:
+  /// **'Recently listened'**
+  String get tvSortListened;
+
+  /// No description provided for @tvNothingHere.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here'**
+  String get tvNothingHere;
+
+  /// No description provided for @tvSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search this library'**
+  String get tvSearchHint;
+
+  /// No description provided for @tvPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get tvPlay;
+
+  /// No description provided for @tvContinue.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue'**
+  String get tvContinue;
+
+  /// No description provided for @tvNoAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'No audio'**
+  String get tvNoAudio;
+
+  /// No description provided for @tvSignedInAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in'**
+  String get tvSignedInAs;
+
+  /// No description provided for @tvSignOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign out'**
+  String get tvSignOut;
+
+  /// No description provided for @tvBookCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 book} other{{count} books}}'**
+  String tvBookCount(int count);
+
+  /// No description provided for @tvNowPlayingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold OK to open'**
+  String get tvNowPlayingHint;
+
+  /// No description provided for @tvStartOver.
+  ///
+  /// In en, this message translates to:
+  /// **'Start over'**
+  String get tvStartOver;
+
+  /// No description provided for @tvFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished'**
+  String get tvFinished;
+
+  /// No description provided for @tvNarratedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Narrated by {name}'**
+  String tvNarratedBy(String name);
+
+  /// No description provided for @tvTimeLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} left'**
+  String tvTimeLeft(String time);
+
+  /// No description provided for @tvNightMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Night mode'**
+  String get tvNightMode;
+
+  /// No description provided for @tvAccounts.
+  ///
+  /// In en, this message translates to:
+  /// **'Accounts'**
+  String get tvAccounts;
+
+  /// No description provided for @tvLayoutHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold OK to pick a button up, move it with up and down, then press OK to put it down'**
+  String get tvLayoutHint;
+
+  /// No description provided for @tvRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Read'**
+  String get tvRead;
+
+  /// No description provided for @tvOpenInReader.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in reader'**
+  String get tvOpenInReader;
+
+  /// No description provided for @tvRefreshed.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date with the server'**
+  String get tvRefreshed;
+
+  /// No description provided for @tvStop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get tvStop;
+
+  /// No description provided for @tvSignOutQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign {name} out on this TV?'**
+  String tvSignOutQuestion(String name);
+
+  /// No description provided for @tvBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Books'**
+  String get tvBooks;
+
+  /// No description provided for @tvLists.
+  ///
+  /// In en, this message translates to:
+  /// **'Lists'**
+  String get tvLists;
+
+  /// No description provided for @tvMoreInSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'More in series'**
+  String get tvMoreInSeries;
+
+  /// No description provided for @tvPlayback.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback'**
+  String get tvPlayback;
+
+  /// No description provided for @tvSkipBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back {seconds}s'**
+  String tvSkipBack(int seconds);
+
+  /// No description provided for @tvSkipForward.
+  ///
+  /// In en, this message translates to:
+  /// **'Forward {seconds}s'**
+  String tvSkipForward(int seconds);
+
+  /// No description provided for @tvSleep.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep'**
+  String get tvSleep;
+
+  /// No description provided for @tvRewindOff.
+  ///
+  /// In en, this message translates to:
+  /// **'No rewind on resume'**
+  String get tvRewindOff;
+
+  /// No description provided for @tvAutoSleepOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto sleep timer on'**
+  String get tvAutoSleepOn;
+
+  /// No description provided for @tvAutoSleepOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto sleep timer off'**
+  String get tvAutoSleepOff;
+
+  /// No description provided for @tvAutoNightOff.
+  ///
+  /// In en, this message translates to:
+  /// **'No night mode with sleep timer'**
+  String get tvAutoNightOff;
+
+  /// No description provided for @tvAutoNightHint.
+  ///
+  /// In en, this message translates to:
+  /// **'With a sleep timer running, night mode comes on once the remote has been still this long.'**
+  String get tvAutoNightHint;
+
+  /// No description provided for @tvDefaultSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed {speed}x for new books'**
+  String tvDefaultSpeed(String speed);
+
+  /// No description provided for @tvRewindOnResume.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewind {seconds}s on resume'**
+  String tvRewindOnResume(int seconds);
+
+  /// No description provided for @tvSleepDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep timer {minutes} min'**
+  String tvSleepDefault(int minutes);
+
+  /// No description provided for @tvAutoSleepFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'From {time}'**
+  String tvAutoSleepFrom(String time);
+
+  /// No description provided for @tvAutoSleepUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Until {time}'**
+  String tvAutoSleepUntil(String time);
+
+  /// No description provided for @tvAutoNightAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Night mode after {minutes} min'**
+  String tvAutoNightAfter(int minutes);
+
+  /// No description provided for @tvLoginTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in on this TV'**
+  String get tvLoginTitle;
+
+  /// No description provided for @tvLoginServerHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Server address, like 192.168.1.10:13378'**
+  String get tvLoginServerHint;
+
+  /// No description provided for @tvLoginUsername.
+  ///
+  /// In en, this message translates to:
+  /// **'Username'**
+  String get tvLoginUsername;
+
+  /// No description provided for @tvLoginFillIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the server address and your username'**
+  String get tvLoginFillIn;
+
+  /// No description provided for @tvPodcastCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 podcast} other{{count} podcasts}}'**
+  String tvPodcastCount(int count);
+
+  /// No description provided for @tvPodcastDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Podcast Details'**
+  String get tvPodcastDetails;
+
+  /// No description provided for @settingsGroupSpeed.
+  ///
+  /// In en, this message translates to:
+  /// **'Speed'**
+  String get settingsGroupSpeed;
+
+  /// No description provided for @settingsGroupSkipping.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipping'**
+  String get settingsGroupSkipping;
+
+  /// No description provided for @settingsGroupRewind.
+  ///
+  /// In en, this message translates to:
+  /// **'Rewind on resume'**
+  String get settingsGroupRewind;
+
+  /// No description provided for @playbackSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{speed}x, skip back {back}s, forward {forward}s'**
+  String playbackSummary(String speed, int back, int forward);
+
+  /// No description provided for @settingsGroupApp.
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get settingsGroupApp;
+
+  /// No description provided for @settingsGroupLook.
+  ///
+  /// In en, this message translates to:
+  /// **'Look'**
+  String get settingsGroupLook;
+
+  /// No description provided for @settingsGroupColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Color'**
+  String get settingsGroupColor;
+
+  /// No description provided for @settingsGroupCoversAndText.
+  ///
+  /// In en, this message translates to:
+  /// **'Covers and text'**
+  String get settingsGroupCoversAndText;
+
+  /// No description provided for @settingsGroupGoals.
+  ///
+  /// In en, this message translates to:
+  /// **'Goals'**
+  String get settingsGroupGoals;
+
+  /// No description provided for @settingsGroupCharts.
+  ///
+  /// In en, this message translates to:
+  /// **'Charts'**
+  String get settingsGroupCharts;
+
+  /// No description provided for @settingsGroupPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Player'**
+  String get settingsGroupPlayer;
+
+  /// No description provided for @settingsGroupQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue'**
+  String get settingsGroupQueue;
+
+  /// No description provided for @settingsGroupLockScreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification and lock screen'**
+  String get settingsGroupLockScreen;
+
+  /// No description provided for @settingsGroupSorting.
+  ///
+  /// In en, this message translates to:
+  /// **'Sorting'**
+  String get settingsGroupSorting;
+
+  /// No description provided for @settingsGroupSleepTriggers.
+  ///
+  /// In en, this message translates to:
+  /// **'Shake and buttons'**
+  String get settingsGroupSleepTriggers;
+
+  /// No description provided for @settingsGroupSleepEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'When the timer ends'**
+  String get settingsGroupSleepEnd;
+
+  /// No description provided for @settingsGroupSleepSchedule.
+  ///
+  /// In en, this message translates to:
+  /// **'Schedule'**
+  String get settingsGroupSleepSchedule;
+
+  /// No description provided for @settingsGroupDownloading.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading'**
+  String get settingsGroupDownloading;
+
+  /// No description provided for @settingsGroupAutoDownloads.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic downloads'**
+  String get settingsGroupAutoDownloads;
+
+  /// No description provided for @settingsGroupStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get settingsGroupStorage;
+
+  /// No description provided for @settingsGroupBrowsing.
+  ///
+  /// In en, this message translates to:
+  /// **'Browsing'**
+  String get settingsGroupBrowsing;
+
+  /// No description provided for @settingsGroupBadges.
+  ///
+  /// In en, this message translates to:
+  /// **'Badges and buttons'**
+  String get settingsGroupBadges;
+
+  /// No description provided for @settingsGroupLibraries.
+  ///
+  /// In en, this message translates to:
+  /// **'Libraries'**
+  String get settingsGroupLibraries;
+
+  /// No description provided for @settingsGroupHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Help'**
+  String get settingsGroupHelp;
+
+  /// No description provided for @settingsGroupContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Get in touch'**
+  String get settingsGroupContact;
+
+  /// No description provided for @settingsGroupLogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Logs'**
+  String get settingsGroupLogs;
+
+  /// No description provided for @settingsGroupConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection'**
+  String get settingsGroupConnection;
+
+  /// No description provided for @settingsGroupTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get settingsGroupTools;
+
+  /// No description provided for @trueCoverColorsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'True cover colors'**
+  String get trueCoverColorsLabel;
+
+  /// No description provided for @trueCoverColorsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep each book\'s color close to its cover instead of softening it'**
+  String get trueCoverColorsSubtitle;
+
+  /// No description provided for @sectionGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get sectionGeneral;
+
+  /// No description provided for @settingsGroupGlow.
+  ///
+  /// In en, this message translates to:
+  /// **'Glow'**
+  String get settingsGroupGlow;
+
+  /// No description provided for @settingsGroupStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Backgrounds'**
+  String get settingsGroupStyle;
+
+  /// No description provided for @settingsGroupPlayerCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Player card'**
+  String get settingsGroupPlayerCard;
+
+  /// No description provided for @settingsClassicWording.
+  ///
+  /// In en, this message translates to:
+  /// **'Classic wording'**
+  String get settingsClassicWording;
+
+  /// No description provided for @settingsClassicWordingOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Using \"Play\", \"Now Playing\", \"Finished\"'**
+  String get settingsClassicWordingOnSubtitle;
+
+  /// No description provided for @settingsClassicWordingOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Using \"Absorb\", \"Absorbing\", \"Fully Absorbed\"'**
+  String get settingsClassicWordingOffSubtitle;
+
+  /// No description provided for @settingsLockRotation.
+  ///
+  /// In en, this message translates to:
+  /// **'Lock rotation'**
+  String get settingsLockRotation;
+
+  /// No description provided for @settingsLockRotationOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen stays in portrait'**
+  String get settingsLockRotationOnSubtitle;
+
+  /// No description provided for @settingsLockRotationOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Screen can rotate with the device'**
+  String get settingsLockRotationOffSubtitle;
+
+  /// No description provided for @settingsDuckInterruptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Duck brief interruptions'**
+  String get settingsDuckInterruptions;
+
+  /// No description provided for @settingsDuckInterruptionsOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications and prompts lower the volume instead of pausing'**
+  String get settingsDuckInterruptionsOnSubtitle;
+
+  /// No description provided for @settingsDuckInterruptionsOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications and prompts pause playback'**
+  String get settingsDuckInterruptionsOffSubtitle;
+
+  /// No description provided for @settingsAutoDownloadSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-download series'**
+  String get settingsAutoDownloadSeries;
+
+  /// No description provided for @settingsAutoDownloadSeriesOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting a book in a series keeps the next books downloaded'**
+  String get settingsAutoDownloadSeriesOnSubtitle;
+
+  /// No description provided for @settingsAutoDownloadSeriesOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on series downloads yourself from the series menu'**
+  String get settingsAutoDownloadSeriesOffSubtitle;
+
+  /// No description provided for @settingsAutoDownloadShows.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-download podcasts'**
+  String get settingsAutoDownloadShows;
+
+  /// No description provided for @settingsAutoDownloadShowsOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting an episode keeps that podcast\'s next episodes downloaded'**
+  String get settingsAutoDownloadShowsOnSubtitle;
+
+  /// No description provided for @settingsAutoDownloadShowsOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on downloads yourself from each podcast\'s episode list'**
+  String get settingsAutoDownloadShowsOffSubtitle;
+
+  /// No description provided for @backgroundLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get backgroundLabel;
+
+  /// No description provided for @expressiveShapesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Expressive shapes'**
+  String get expressiveShapesLabel;
+
+  /// No description provided for @expressiveShapesOnSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rounder shapes that squish when pressed'**
+  String get expressiveShapesOnSubtitle;
+
+  /// No description provided for @expressiveShapesOffSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Standard buttons and shapes'**
+  String get expressiveShapesOffSubtitle;
+
+  /// No description provided for @backgroundPlain.
+  ///
+  /// In en, this message translates to:
+  /// **'Plain'**
+  String get backgroundPlain;
+
+  /// No description provided for @glowStrengthLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Glow strength'**
+  String get glowStrengthLabel;
+
+  /// No description provided for @appColorLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'App color'**
+  String get appColorLabel;
+
+  /// No description provided for @appColorSoftCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Soft cover'**
+  String get appColorSoftCover;
+
+  /// No description provided for @appColorTrueCover.
+  ///
+  /// In en, this message translates to:
+  /// **'True cover'**
+  String get appColorTrueCover;
+
+  /// No description provided for @appColorMine.
+  ///
+  /// In en, this message translates to:
+  /// **'My color'**
+  String get appColorMine;
+
+  /// No description provided for @appColorSoftCoverDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows the cover of the playing book, toned down'**
+  String get appColorSoftCoverDescription;
+
+  /// No description provided for @appColorTrueCoverDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows the cover of the playing book, close to its real color'**
+  String get appColorTrueCoverDescription;
+
+  /// No description provided for @appColorMineDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'One color you pick, whatever is playing'**
+  String get appColorMineDescription;
+
+  /// No description provided for @appColorCover.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover'**
+  String get appColorCover;
+
+  /// No description provided for @appColorCoverDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Follows the cover of the playing book. Tonal strength sets how much of its color shows'**
+  String get appColorCoverDescription;
+
+  /// No description provided for @bookDockJoinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New book or one you have?'**
+  String get bookDockJoinTitle;
+
+  /// No description provided for @bookDockJoinHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding to a book you have puts this file in that book\'s folder as another format.'**
+  String get bookDockJoinHint;
+
+  /// No description provided for @bookDockJoinNewBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Add as a new book'**
+  String get bookDockJoinNewBook;
+
+  /// No description provided for @bookDockJoinSameIsbn.
+  ///
+  /// In en, this message translates to:
+  /// **'Same ISBN'**
+  String get bookDockJoinSameIsbn;
+
+  /// No description provided for @bookDockJoinSameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Same title and author'**
+  String get bookDockJoinSameTitle;
+
+  /// No description provided for @bookDockJoinLooksSame.
+  ///
+  /// In en, this message translates to:
+  /// **'Looks like the same book'**
+  String get bookDockJoinLooksSame;
+
+  /// No description provided for @bookDockJoinSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search {library}'**
+  String bookDockJoinSearch(String library);
+
+  /// No description provided for @bookDockJoinSearchFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t search this library'**
+  String get bookDockJoinSearchFailed;
+
+  /// No description provided for @bookDockJoinNoMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'No books match'**
+  String get bookDockJoinNoMatch;
+
+  /// No description provided for @bookDockJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'Added to {title} as another format'**
+  String bookDockJoined(String title);
+
+  /// No description provided for @breqHoldForReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Hold for review'**
+  String get breqHoldForReview;
+
+  /// No description provided for @breqHoldForReviewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for you to check it instead of going straight to the library'**
+  String get breqHoldForReviewHint;
+
+  /// No description provided for @breqGrabbedHeld.
+  ///
+  /// In en, this message translates to:
+  /// **'Download started. It will wait for your check'**
+  String get breqGrabbedHeld;
+
+  /// No description provided for @boSettingsSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings saved'**
+  String get boSettingsSaved;
+
+  /// No description provided for @boDestinationNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get boDestinationNone;
+
+  /// No description provided for @boDestinationPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a library'**
+  String get boDestinationPick;
+
+  /// No description provided for @boReqSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Request settings'**
+  String get boReqSettingsTitle;
+
+  /// No description provided for @boReqSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading, checking and where requests go'**
+  String get boReqSettingsSubtitle;
+
+  /// No description provided for @boReqAutoSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading without asking'**
+  String get boReqAutoSection;
+
+  /// No description provided for @boReqAutoGrab.
+  ///
+  /// In en, this message translates to:
+  /// **'Download without asking'**
+  String get boReqAutoGrab;
+
+  /// No description provided for @boReqAutoGrabHint.
+  ///
+  /// In en, this message translates to:
+  /// **'An approved request goes to the best release BookOrbit finds, with nobody picking it'**
+  String get boReqAutoGrabHint;
+
+  /// No description provided for @boReqAutoGrabScore.
+  ///
+  /// In en, this message translates to:
+  /// **'Lowest score to download: {score}'**
+  String boReqAutoGrabScore(int score);
+
+  /// No description provided for @boReqAutoRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Try the next release when one fails'**
+  String get boReqAutoRetry;
+
+  /// No description provided for @boReqAttempts.
+  ///
+  /// In en, this message translates to:
+  /// **'Tries for each request: {count}'**
+  String boReqAttempts(int count);
+
+  /// No description provided for @boReqSearchSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking again'**
+  String get boReqSearchSection;
+
+  /// No description provided for @boReqAutoSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep looking when nothing is found'**
+  String get boReqAutoSearch;
+
+  /// No description provided for @boReqAutoSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only does anything with Download without asking turned on'**
+  String get boReqAutoSearchHint;
+
+  /// No description provided for @boReqSearchInterval.
+  ///
+  /// In en, this message translates to:
+  /// **'Look again every {hours, plural, =1{hour} other{{hours} hours}}'**
+  String boReqSearchInterval(int hours);
+
+  /// No description provided for @boReqSearchMaxAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop looking after {days, plural, =1{1 day} other{{days} days}}'**
+  String boReqSearchMaxAge(int days);
+
+  /// No description provided for @boReqVerifySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking a download'**
+  String get boReqVerifySection;
+
+  /// No description provided for @boReqVerify.
+  ///
+  /// In en, this message translates to:
+  /// **'Check downloads against the request'**
+  String get boReqVerify;
+
+  /// No description provided for @boReqVerifyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A poor match waits in Book Dock instead of going to the library'**
+  String get boReqVerifyHint;
+
+  /// No description provided for @boReqVerifyThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Match needed to add it: {percent}%'**
+  String boReqVerifyThreshold(int percent);
+
+  /// No description provided for @boReqFormatsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'A download with several formats'**
+  String get boReqFormatsSection;
+
+  /// No description provided for @boReqFormatsAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep every format'**
+  String get boReqFormatsAll;
+
+  /// No description provided for @boReqFormatsPreferred.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep only the preferred format'**
+  String get boReqFormatsPreferred;
+
+  /// No description provided for @boReqDestSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Where requests go'**
+  String get boReqDestSection;
+
+  /// No description provided for @boReqDestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Used when nobody picks a library for a request'**
+  String get boReqDestHint;
+
+  /// No description provided for @boReqDestEbooks.
+  ///
+  /// In en, this message translates to:
+  /// **'E-books'**
+  String get boReqDestEbooks;
+
+  /// No description provided for @boReqDestAudiobooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Audiobooks'**
+  String get boReqDestAudiobooks;
+
+  /// No description provided for @boReqProfilesNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Release profiles are set on the BookOrbit web page.'**
+  String get boReqProfilesNote;
+
+  /// No description provided for @boDockSettingsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Book Dock settings'**
+  String get boDockSettingsTitle;
+
+  /// No description provided for @boDockSettingsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What happens to a file when it lands in Book Dock'**
+  String get boDockSettingsSubtitle;
+
+  /// No description provided for @boDockPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause Book Dock'**
+  String get boDockPaused;
+
+  /// No description provided for @boDockPausedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Stops taking in and adding files until you turn this off'**
+  String get boDockPausedHint;
+
+  /// No description provided for @boDockFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder on the server'**
+  String get boDockFolder;
+
+  /// No description provided for @boDockLookUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Look up details online'**
+  String get boDockLookUp;
+
+  /// No description provided for @boDockLookUpHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Searches for a file\'s details when it arrives'**
+  String get boDockLookUpHint;
+
+  /// No description provided for @boDockAutoSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Adding to a library without asking'**
+  String get boDockAutoSection;
+
+  /// No description provided for @boDockAutoFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Add good matches without asking'**
+  String get boDockAutoFile;
+
+  /// No description provided for @boDockAutoFileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Off, every file waits in Book Dock until you add it'**
+  String get boDockAutoFileHint;
+
+  /// No description provided for @boDockAutoThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Match needed: {percent}%'**
+  String boDockAutoThreshold(int percent);
+
+  /// No description provided for @boDockAutoLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library for files with no destination'**
+  String get boDockAutoLibrary;
+
+  /// No description provided for @boDockAutoLibraryNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None, they wait for you'**
+  String get boDockAutoLibraryNone;
+
+  /// No description provided for @boDockModeSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Details to use'**
+  String get boDockModeSection;
+
+  /// No description provided for @boDockModeSafe.
+  ///
+  /// In en, this message translates to:
+  /// **'Found details first, the file\'s own for the rest'**
+  String get boDockModeSafe;
+
+  /// No description provided for @boDockModeFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Only details found online'**
+  String get boDockModeFound;
+
+  /// No description provided for @boDockModeFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Only the file\'s own details'**
+  String get boDockModeFile;
+
+  /// No description provided for @boDockModeFileHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds every ready file, whatever its match'**
+  String get boDockModeFileHint;
+
+  /// No description provided for @boDockUnsortedSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Files with no library'**
+  String get boDockUnsortedSection;
+
+  /// No description provided for @boDockAutoJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to a matching book'**
+  String get boDockAutoJoin;
+
+  /// No description provided for @boDockAutoJoinHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only when they share an ISBN, ASIN or provider id. Title and author alone never count.'**
+  String get boDockAutoJoinHint;
+
+  /// No description provided for @boDockKeepOriginal.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep the original file'**
+  String get boDockKeepOriginal;
+
+  /// No description provided for @boDockKeepOriginalHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leaves the file in Book Dock\'s folder, for a download client that is still sharing it'**
+  String get boDockKeepOriginalHint;
+
+  /// No description provided for @upcomingReleasesBulkRescanDates.
+  ///
+  /// In en, this message translates to:
+  /// **'Rescan dates'**
+  String get upcomingReleasesBulkRescanDates;
+
+  /// No description provided for @upcomingReleasesBulkDatesChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 date checked} other{{count} dates checked}}'**
+  String upcomingReleasesBulkDatesChecked(int count);
+
+  /// No description provided for @upcomingReleasesBulkDatesFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} failed'**
+  String upcomingReleasesBulkDatesFailed(int count);
+
+  /// No description provided for @audibleSeriesBulkAddUpcoming.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to upcoming'**
+  String get audibleSeriesBulkAddUpcoming;
+
+  /// No description provided for @audibleSeriesBulkAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 added to upcoming releases} other{{count} added to upcoming releases}}'**
+  String audibleSeriesBulkAdded(int count);
+
+  /// No description provided for @settingsPodcastListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Count podcast listening'**
+  String get settingsPodcastListening;
+
+  /// No description provided for @settingsPodcastListeningDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Add your podcast time to your stats'**
+  String get settingsPodcastListeningDesc;
+
+  /// No description provided for @podcastListeningIntroTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Count podcast listening?'**
+  String get podcastListeningIntroTitle;
+
+  /// No description provided for @podcastListeningIntroBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your podcast listening will be kept on the Absorb companion and added to your stats in Absorb next to your books: total time, days, recent sessions and each episode\'s history.\n\nBookOrbit\'s own website won\'t show it, because BookOrbit only keeps listening for books in its library. Only listening from now on is counted.'**
+  String get podcastListeningIntroBody;
+
+  /// No description provided for @podcastListeningIntroConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get podcastListeningIntroConfirm;
+
+  /// No description provided for @podcastListeningChangeFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t change that, try again in a moment'**
+  String get podcastListeningChangeFailed;
+
+  /// No description provided for @deleteFinishedElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'Also when finished elsewhere'**
+  String get deleteFinishedElsewhere;
+
+  /// No description provided for @deleteFinishedElsewhereSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete a download when it was finished on the web or another device'**
+  String get deleteFinishedElsewhereSubtitle;
+
+  /// No description provided for @lpDeletedFinishedElsewhere.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Deleted 1 download finished elsewhere} other{Deleted {count} downloads finished elsewhere}}'**
+  String lpDeletedFinishedElsewhere(int count);
+
+  /// No description provided for @homeScreenWidgets.
+  ///
+  /// In en, this message translates to:
+  /// **'Home screen widgets'**
+  String get homeScreenWidgets;
+
+  /// No description provided for @homeScreenWidgetsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what each widget shows'**
+  String get homeScreenWidgetsSubtitle;
+
+  /// No description provided for @homeScreenWidgetsNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No Continue or Stats widget on your home screen yet. Long-press an empty spot on the home screen, tap Widgets and find Absorb.'**
+  String get homeScreenWidgetsNone;
+
+  /// No description provided for @widgetSettingsContinueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue widget'**
+  String get widgetSettingsContinueTitle;
+
+  /// No description provided for @widgetSettingsStatsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Stats widget'**
+  String get widgetSettingsStatsTitle;
+
+  /// No description provided for @widgetSettingsBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Book'**
+  String get widgetSettingsBook;
+
+  /// No description provided for @widgetSettingsMostRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Most recent'**
+  String get widgetSettingsMostRecent;
+
+  /// No description provided for @widgetSettingsMostRecentSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The book you played last'**
+  String get widgetSettingsMostRecentSubtitle;
+
+  /// No description provided for @widgetSettingsBookNote.
+  ///
+  /// In en, this message translates to:
+  /// **'A picked book stays in front while you are still on it.'**
+  String get widgetSettingsBookNote;
+
+  /// No description provided for @widgetSettingsNoBooks.
+  ///
+  /// In en, this message translates to:
+  /// **'Books you are listening to show up here.'**
+  String get widgetSettingsNoBooks;
+
+  /// No description provided for @widgetSettingsShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get widgetSettingsShow;
+
+  /// No description provided for @widgetSettingsChapterLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Time left in chapter'**
+  String get widgetSettingsChapterLeft;
+
+  /// No description provided for @widgetSettingsLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout'**
+  String get widgetSettingsLayout;
+
+  /// No description provided for @widgetLayoutAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get widgetLayoutAuto;
+
+  /// No description provided for @widgetLayoutAutoSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Picks one for the widget\'s size'**
+  String get widgetLayoutAutoSubtitle;
+
+  /// No description provided for @widgetLayoutSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'One book'**
+  String get widgetLayoutSingle;
+
+  /// No description provided for @widgetLayoutFeatured.
+  ///
+  /// In en, this message translates to:
+  /// **'One book and a list'**
+  String get widgetLayoutFeatured;
+
+  /// No description provided for @widgetLayoutList.
+  ///
+  /// In en, this message translates to:
+  /// **'List'**
+  String get widgetLayoutList;
+
+  /// No description provided for @widgetLayoutRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Row'**
+  String get widgetLayoutRow;
+
+  /// No description provided for @widgetContinueListening.
+  ///
+  /// In en, this message translates to:
+  /// **'Continue listening'**
+  String get widgetContinueListening;
+
+  /// No description provided for @widgetSettingsPlayButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Play button'**
+  String get widgetSettingsPlayButton;
+
+  /// No description provided for @widgetSettingsTopLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Top left'**
+  String get widgetSettingsTopLeft;
+
+  /// No description provided for @widgetSettingsTopRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Top right'**
+  String get widgetSettingsTopRight;
+
+  /// No description provided for @widgetSettingsBottomLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom left'**
+  String get widgetSettingsBottomLeft;
+
+  /// No description provided for @widgetSettingsBottomRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom right'**
+  String get widgetSettingsBottomRight;
+
+  /// No description provided for @widgetSettingsSmallShows.
+  ///
+  /// In en, this message translates to:
+  /// **'Small size shows'**
+  String get widgetSettingsSmallShows;
+
+  /// No description provided for @widgetSettingsSmallNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Larger sizes show your week and your goals.'**
+  String get widgetSettingsSmallNote;
+
+  /// No description provided for @widgetSettingsGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This widget is no longer on your home screen'**
+  String get widgetSettingsGone;
+
+  /// No description provided for @widgetColorsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Colors'**
+  String get widgetColorsLabel;
+
+  /// No description provided for @widgetColorsBlack.
+  ///
+  /// In en, this message translates to:
+  /// **'Black'**
+  String get widgetColorsBlack;
+
+  /// No description provided for @widgetColorsSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System colors'**
+  String get widgetColorsSystem;
+
+  /// No description provided for @widgetColorsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'For the Now playing, Adjustable cover and Stats widgets. The Player card widget follows your player card, and Continue uses the book\'s cover.'**
+  String get widgetColorsNote;
 
   /// No description provided for @sleepSpotButton.
   ///
@@ -19565,6 +30265,7 @@ class _AppLocalizationsDelegate
     'it',
     'ja',
     'no',
+    'pl',
     'pt',
     'ro',
     'ru',
@@ -19594,6 +30295,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
       return AppLocalizationsJa();
     case 'no':
       return AppLocalizationsNo();
+    case 'pl':
+      return AppLocalizationsPl();
     case 'pt':
       return AppLocalizationsPt();
     case 'ro':

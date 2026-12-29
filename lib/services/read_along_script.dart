@@ -9,20 +9,29 @@
 /// sentence moves on, so the page ends up exactly as it started.
 library;
 
+import 'ink_script.dart';
+
 /// Six-digit hex for an ARGB value, for CSS.
 String cssHex(int argb) =>
     '#${(argb & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
 
 /// Installs `window.__absorbRA` in the reader page. Safe to run more than
-/// once; a second run just refreshes the color.
+/// once; a second run just refreshes the color. [style] is the highlight
+/// style: 'classic' or 'ink'.
 String readAlongBootstrap(int argb,
-    {bool eink = false, int fgArgb = 0xFF000000, int bgArgb = 0xFFFFFFFF}) {
+    {bool eink = false,
+    String style = 'classic',
+    int fgArgb = 0xFF000000,
+    int bgArgb = 0xFFFFFFFF}) {
   final hex = cssHex(argb);
   final r = (argb >> 16) & 0xFF, g = (argb >> 8) & 0xFF, b = argb & 0xFF;
-  return '(function() {'
+  return '${inkBootstrap(bgArgb)}'
+      '(function() {'
       'var RA = window.__absorbRA = window.__absorbRA || {};'
       "RA.color = '$hex'; RA.rgb = '$r, $g, $b';"
       "RA.eink = ${eink ? 'true' : 'false'};"
+      "RA.look = '${style == 'ink' ? 'ink' : 'classic'}';"
+      "RA.ink = RA.look === 'ink';"
       "RA.fg = '${cssHex(fgArgb)}'; RA.bg = '${cssHex(bgArgb)}';"
       '$_body'
       '})();';
@@ -54,6 +63,8 @@ const String _body = r'''
         '.absorb-ra-w, .absorb-ra-s { text-decoration: underline;' +
         ' text-decoration-thickness: 2px; text-underline-offset: 3px; }';
     }
+    // Disappearing Ink colors nothing: the page is shown through a mask.
+    if (RA.inking()) return '';
     return '' +
       '.absorb-ra-w { color: transparent !important;' +
       ' background-image: linear-gradient(' + c + ', ' + c + '),' +
@@ -69,6 +80,68 @@ const String _body = r'''
       ' transition: color 180ms ease; }' +
       '.absorb-ra-w.absorb-ra-in, .absorb-ra-s.absorb-ra-in {' +
       ' color: inherit !important; }';
+  };
+
+  // Whether Disappearing Ink is the look and the page can show it: it needs
+  // pages and the auto scroll blind. Otherwise the words are
+  // colored the classic way.
+  RA.inking = function() {
+    try { return RA.ink && !RA.eink && !!window.__absorbInk && __absorbInk.start(); }
+    catch (e) { return false; }
+  };
+
+  // The spot the writing has reached: the end of the last of [spans].
+  RA.endRect = function(spans) {
+    for (var i = spans.length - 1; i >= 0; i--) {
+      var r = __absorbInk.tail(spans[i]);
+      if (r) return r;
+    }
+    return null;
+  };
+
+  // Disappearing Ink by sentence: the voice is [p] of the way through the
+  // lit sentence, and the one after it starts to show.
+  RA.inkAhead = function(st, p) {
+    try {
+      __absorbInk.voice(p);
+      var rs = st.nextRange ? st.nextRange.getClientRects() : null, spot = null;
+      for (var i = 0; rs && i < rs.length; i++) {
+        if (rs[i].width > 0) { spot = rs[i]; break; }
+      }
+      __absorbInk.coming(st.doc, spot);
+    } catch (e) {}
+  };
+
+  // The last letter of the sentence after the one ending at [sEnd] in [raw],
+  // or null at the end of the section.
+  RA.nextEnd = function(doc, raw, sEnd) {
+    try {
+      var f0 = sEnd;
+      while (f0 < raw.length && /\s/.test(raw[f0])) f0++;
+      if (f0 >= raw.length) return null;
+      var end = Math.min(raw.length, f0 + 600);
+      for (var f = f0; f < raw.length && f - f0 < 600; f++) {
+        if (RA.isTerm(raw, f)) {
+          var j = f + 1;
+          while (j < raw.length && '"\'”’)]'.indexOf(raw[j]) !== -1) j++;
+          end = j;
+          break;
+        }
+        if (raw[f] === '\n') { end = f; break; }
+      }
+      while (end > f0 && /\s/.test(raw[end - 1])) end--;
+      return end > f0 ? RA.range(doc, RA.nodeMap(doc), end - 1, end) : null;
+    } catch (e) { return null; }
+  };
+
+  RA.setStyle = function(style) {
+    if (RA.look === style) return;
+    RA.clear();
+    RA.look = style;
+    RA.ink = style === 'ink';
+    if (!RA.ink) { try { if (window.__absorbInk) __absorbInk.stop(); } catch (e) {} }
+    var cs = RA.docs();
+    for (var i = 0; i < cs.length; i++) RA.style(cs[i].document);
   };
 
   RA.style = function(doc) {
@@ -310,10 +383,79 @@ const String _body = r'''
         out.dir = vis.dir;
         out.seen = true;
         out.x = vis.x; out.w = vis.w;
-        if (!vis.v) out.cfi = RA.cfiFor(st.contents, group[0], group[group.length - 1]);
+        // Written as far as this word. On the next page it is still in
+        // view, on the blind, so there is no turn to ask for.
+        if (RA.inking()) {
+          var ir = RA.endRect(group);
+          if (ir && __absorbInk.see(st.doc, ir, false, true) >= 0) { out.visible = true; out.dir = 0; }
+        }
+        if (!out.visible) out.cfi = RA.cfiFor(st.contents, group[0], group[group.length - 1]);
       }
     } catch (e) {}
     return JSON.stringify(out);
+  };
+
+  // Where the voice is inside the sentence, painting nothing: following by
+  // sentence lights the whole sentence, but the page still has to turn when
+  // the words being heard have run onto the next one.
+  RA.heard = function(i) {
+    if (!RA.cur) return JSON.stringify({ held: false });
+    var out = { held: true, visible: true, dir: 0 };
+    try {
+      var st = RA.cur;
+      var ranges = st.wordRanges;
+      if (!ranges || !ranges.length || i < 0) return JSON.stringify(out);
+      var flat = [];
+      for (var a = 0; a < st.spans.length; a++) {
+        for (var b = 0; b < st.spans[a].length; b++) flat.push(st.spans[a][b]);
+      }
+      if (!flat.length || !flat[0].isConnected) return JSON.stringify({ held: false });
+      var k = Math.min(i + (st.wordFirst || 0), ranges.length - 1);
+      var r = RA.rangeInSpans(st.doc, flat, ranges[k][0] - st.sStart, ranges[k][1] - st.sStart);
+      if (!r) return JSON.stringify(out);
+      var hr = r.getBoundingClientRect();
+      var vis = RA.visibleRect(st.doc, hr);
+      out.visible = vis.v;
+      out.dir = vis.dir;
+      out.seen = true;
+      out.x = vis.x; out.w = vis.w;
+      if (RA.inking()) {
+        // The sentence stays written to its end; this keeps it placed after
+        // a page turn, and a voice on the next page is on the blind.
+        var er = RA.endRect(flat);
+        if (er && __absorbInk.see(st.doc, er) >= 0) RA.inkAhead(st, (k + 1) / ranges.length);
+        if (!vis.v && __absorbInk.see(st.doc, hr, true) >= 0) { out.visible = true; out.dir = 0; }
+      }
+      if (!out.visible) out.cfi = RA.cfiFor(st.contents, flat[0], flat[flat.length - 1]);
+    } catch (e) {}
+    return JSON.stringify(out);
+  };
+
+  // A range over [a, b) of the text inside [spans], counted from the first
+  // character of the first span.
+  RA.rangeInSpans = function(doc, spans, a, b) {
+    var nodes = [];
+    for (var i = 0; i < spans.length; i++) {
+      var tw = doc.createTreeWalker(spans[i], NodeFilter.SHOW_TEXT, null, false), n;
+      while (n = tw.nextNode()) nodes.push(n);
+    }
+    if (!nodes.length) return null;
+    var at = 0, sp = null, ep = null;
+    for (var j = 0; j < nodes.length; j++) {
+      var len = nodes[j].textContent.length;
+      if (!sp && a < at + len) sp = { node: nodes[j], offset: Math.max(0, a - at) };
+      if (b <= at + len) { ep = { node: nodes[j], offset: Math.max(0, b - at) }; break; }
+      at += len;
+    }
+    if (!sp) return null;
+    if (!ep) {
+      var last = nodes[nodes.length - 1];
+      ep = { node: last, offset: last.textContent.length };
+    }
+    var r = doc.createRange();
+    r.setStart(sp.node, sp.offset);
+    r.setEnd(ep.node, ep.offset);
+    return r;
   };
 
   RA.clearDoc = function(doc) {
@@ -325,6 +467,8 @@ const String _body = r'''
     var cs = RA.docs();
     for (var i = 0; i < cs.length; i++) RA.clearDoc(cs[i].document);
     RA.cur = null;
+    // Nothing is being read here now, so nothing is hidden.
+    try { if (window.__absorbInk) __absorbInk.none(); } catch (e) {}
   };
 
   RA.start = function() {
@@ -349,6 +493,7 @@ const String _body = r'''
 
   RA.stop = function() {
     RA.clear();
+    try { if (window.__absorbInk) __absorbInk.stop(); } catch (e) {}
     var cs = RA.docs();
     for (var i = 0; i < cs.length; i++) {
       try {
@@ -406,6 +551,7 @@ const String _body = r'''
     var out = { found: false };
     try {
       var cs = RA.docs();
+      var ink = RA.inking();
       for (var i = 0; i < cs.length; i++) {
         var c = cs[i], doc = c.document;
         var map = RA.nodeMap(doc);
@@ -470,8 +616,12 @@ const String _body = r'''
         // End at the FIRST sentence terminator after the needle's start, so
         // the span is always exactly one sentence - even when an older cached
         // line covers several.
+        // Disappearing Ink by sentence writes everything in the line at
+        // once, so there the span runs to the end of the sentence the line
+        // finishes in: a second sentence would otherwise only show once the
+        // next line was found, after it had been heard.
         var sEnd = reEnd;
-        for (var f = rs; f < raw.length && f - rs < 400; f++) {
+        for (var f = (ink && !wordMode) ? Math.max(rs, reEnd - 1) : rs; f < raw.length && f - rs < 400; f++) {
           if (RA.isTerm(raw, f)) {
             var j2 = f + 1;
             while (j2 < raw.length && '"\'”’)]'.indexOf(raw[j2]) !== -1) j2++;
@@ -502,24 +652,29 @@ const String _body = r'''
         // leaves the last sentence lit. Unwrapping merges text nodes, so the
         // map is rebuilt before wrapping; the raw text and every offset in
         // it are unchanged.
+        var byWord = !!(wordMode && words.length);
         if (RA.cur) {
           RA.clearDoc(RA.cur.doc);
           RA.cur = null;
           map = RA.nodeMap(doc);
         }
         RA.style(doc);
-        var spans = [];
+        var spans = [], wordRanges = null, wordFirst = 0;
         if (wordMode && words.length) {
           for (var wk = words.length - 1; wk >= 0; wk--) {
             spans[wk] = RA.wrap(doc, map, words[wk][0], words[wk][1], 'absorb-ra-w');
           }
         } else {
+          // The words are kept so the voice can still be placed in the lit sentence.
+          wordRanges = words;
+          wordFirst = first;
           spans = [RA.wrap(doc, map, sStart, sEnd, 'absorb-ra-s')];
           words = [[sStart, sEnd]];
           first = 0;
         }
         RA.cur = { doc: doc, contents: c, sStart: sStart, sEnd: sEnd, words: words,
-                   first: first, spans: spans, painted: -2 };
+                   first: first, spans: spans, painted: -2,
+                   wordRanges: wordRanges, wordFirst: wordFirst };
         // Where the sentence sits is judged from the spans themselves, now
         // that they are in the page.
         try {
@@ -532,7 +687,20 @@ const String _body = r'''
             out.visible = vis.v;
             out.dir = vis.dir;
             out.seen = true;
-            out.cfi = vis.v ? '' : RA.cfiFor(c, flat[0], flat[flat.length - 1]);
+            if (ink) {
+              // By word the writing starts at the line's first word, by
+              // sentence the whole of it is written at once.
+              var ir = byWord ? RA.endRect(spans[Math.min(first, spans.length - 1)]) : RA.endRect(flat);
+              if (ir && __absorbInk.see(doc, ir, false, byWord) >= 0) {
+                out.visible = true;
+                out.dir = 0;
+                if (!byWord && wordRanges) {
+                  RA.cur.nextRange = RA.nextEnd(doc, raw, sEnd);
+                  RA.inkAhead(RA.cur, wordFirst / Math.max(1, wordRanges.length));
+                }
+              }
+            }
+            out.cfi = out.visible ? '' : RA.cfiFor(c, flat[0], flat[flat.length - 1]);
           }
         } catch (e1) {}
         var start = (wordMode && count) ? 0 : -1;

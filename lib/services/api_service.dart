@@ -5,22 +5,44 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'achievements.dart';
 import 'auth_tokens.dart';
 import 'book_dock.dart';
 import 'book_requests.dart';
+import 'bookorbit_admin.dart';
+import 'bookorbit_api_keys.dart';
+import 'bookorbit_email.dart';
 import 'bookorbit_match.dart';
 import 'bookorbit_mapper.dart';
+import 'companion_service.dart';
 import 'media_overlay.dart';
+import 'narration_service.dart';
 import 'narrated_books.dart';
+import 'narration_stream.dart';
 import 'bookorbit_media_proxy_stub.dart'
     if (dart.library.io) 'bookorbit_media_proxy.dart';
 import 'player_settings.dart';
+import 'bookorbit_chapters.dart';
+import 'read_along_jobs.dart';
+import 'read_along_time.dart';
+import 'reader_font_service.dart';
+import 'scoped_prefs.dart';
+import 'server_notifications.dart';
 import 'server_backend.dart';
 import 'socket_service.dart';
+import 'user_account_service.dart';
 import '../models/auth_session.dart';
+import '../utils/app_platform.dart';
+import 'android_auto_service.dart';
 import '../utils/server_url.dart';
+import '../utils/percent_escapes.dart';
+import 'year_review.dart';
 
 part 'bookorbit_api_service.dart';
+part 'bookorbit_podcast_api.dart';
+part 'bookorbit_admin_api.dart';
+part 'bookorbit_api_key_api.dart';
+part 'bookorbit_email_api.dart';
 
 /// Outcome of a local-session upsert. [serverTooOld] flags a 404/501 (the
 /// server predates /api/session/local) so the caller can fall back to the
@@ -126,6 +148,8 @@ enum _RefreshOutcome {
   refreshed,
   rejected,
   transientFailure,
+  // Not tried: the app is frozen in the background and the answer could be lost.
+  held,
 }
 
 enum PasswordChangeStatus {
@@ -140,6 +164,60 @@ class PasswordChangeResult {
   final String? message;
 
   const PasswordChangeResult(this.status, {this.message});
+}
+
+enum YearBookGoalStatus { ok, unsupported, invalid, offline, timeout, refused, serverError }
+
+/// The account's books-a-year goal as the server holds it.
+class YearBookGoalResult {
+  /// The range BookOrbit's own goal editor accepts.
+  static const min = 1;
+  static const max = 999;
+
+  static bool isValid(int books) => books >= min && books <= max;
+
+  static final _saved = StreamController<int?>.broadcast();
+
+  /// The goal each time a change is saved on the server, null when cleared,
+  /// so stats already on screen follow without fetching again.
+  static Stream<int?> get saved => _saved.stream;
+
+  final YearBookGoalStatus status;
+
+  /// The goal the server holds after the call, null when none is set.
+  /// Only meaningful when [ok].
+  final int? books;
+
+  /// The server's own reason for turning a change down, when it gave one.
+  final String? message;
+
+  const YearBookGoalResult(this.status, {this.books, this.message});
+
+  bool get ok => status == YearBookGoalStatus.ok;
+}
+
+/// How the server files titles and series names: [library] skips a leading
+/// article, [original] takes them as written.
+enum TitleOrderMode { library, original }
+
+enum TitleOrderStatus { ok, unsupported, offline, timeout, refused, serverError }
+
+/// The account's title order as the server holds it.
+class TitleOrderResult {
+  static final _saved = StreamController<TitleOrderMode>.broadcast();
+
+  /// The order each time a change is saved, so lists sorted by title reload.
+  static Stream<TitleOrderMode> get saved => _saved.stream;
+
+  final TitleOrderStatus status;
+
+  /// Only meaningful when [ok].
+  final TitleOrderMode? mode;
+  final String? message;
+
+  const TitleOrderResult(this.status, {this.mode, this.message});
+
+  bool get ok => status == TitleOrderStatus.ok;
 }
 
 class ApiService {
@@ -270,6 +348,13 @@ class ApiService {
 
   final Duration _refreshRetryDelay;
 
+  /// Set once the app has finished starting. Until then a stalled token
+  /// renewal would hold the splash screen, so it gives up after 15s; after,
+  /// a slow server gets longer, since a reply thrown away can cost the whole
+  /// session (BookOrbit ends it when a used renewal token comes back more
+  /// than 30s later).
+  static bool appReady = false;
+
   // Each ApiService instance already deduplicates its own refreshes. This lock
   // also serializes token rotation across the short-lived instances created by
   // providers, widgets, and the background browse service.
@@ -326,10 +411,12 @@ class ApiService {
     Future<AuthTokens?> Function()? loadPersistedTokens,
     VoidCallback? onAuthExpired,
     ServerBackend? backend,
+    String? mainServerUrl,
   }) {
     if ((backend ?? ServerBackend.active).isBookOrbit) {
       return BookOrbitApiService(
         baseUrl: baseUrl,
+        mainServerUrl: mainServerUrl,
         token: token,
         refreshToken: refreshToken,
         isLegacyToken: isLegacyToken,
@@ -396,6 +483,29 @@ class ApiService {
   /// Removes a server ebook bookmark. True when it's gone (or never existed).
   Future<bool> deleteEbookBookmark(String itemId, String bookmarkId) async => false;
 
+  /// Whether the server keeps ebook highlights too, so they sync both ways.
+  bool get keepsEbookHighlights => false;
+
+  /// The server's highlights in a book, as {id, cfi, fileId, text, color,
+  /// note, chapter, at}, or null when it keeps none or can't be reached.
+  /// With [fileId], a server that can also places highlights made in other
+  /// copies of the book (a Kobo's or KOReader's) on that file.
+  Future<List<Map<String, dynamic>>?> ebookHighlights(String itemId, {String? fileId}) async => null;
+
+  /// Saves a highlight in the book file [fileId] on the server. Returns its
+  /// server id, or null when the server keeps none or the save failed.
+  Future<String?> addEbookHighlight(String itemId, String fileId,
+          {required String cfi, required String text, required String color, String? note, String? chapter}) async =>
+      null;
+
+  /// Sets a server highlight's color and note. True when saved, or when the
+  /// highlight is already gone there.
+  Future<bool> updateEbookHighlight(String itemId, String highlightId, {required String color, String? note}) async =>
+      false;
+
+  /// Removes a server highlight. True when it's gone (or never existed).
+  Future<bool> deleteEbookHighlight(String itemId, String highlightId) async => false;
+
   /// The cover slots a book uses on BookOrbit ('audio', 'ebook'). Empty on
   /// Audiobookshelf, which has one cover per item.
   Future<List<String>> coverSlots(String itemId) async => const [];
@@ -413,6 +523,18 @@ class ApiService {
   /// A private note on a book, or null to remove it. Only BookOrbit has this.
   Future<bool> setPersonalNote(String itemId, String? note) async => false;
 
+  /// Whether the server keeps your own stars for [itemId].
+  bool keepsPersonalRating(String itemId) => false;
+
+  /// Your own stars for a book, kept by the server itself, with the book's
+  /// title and author. Null when it could not be read or the server keeps
+  /// none (only BookOrbit does, in half stars).
+  Future<({double? stars, String title, String author})?> personalRating(String itemId) async => null;
+
+  /// Gives a book your own stars on the server, or takes them away with
+  /// null. False when the server would not save it.
+  Future<bool> setPersonalRating(String itemId, double? stars) async => false;
+
   /// The metadata providers the server has turned on, as {key, label}, when
   /// it can say. Null means the app's own list applies.
   Future<List<Map<String, String>>?> bookMatchProviders() async => null;
@@ -423,6 +545,20 @@ class ApiService {
 
   /// Headers for a download of [url] built by [buildDownloadFileUrl].
   Map<String, String> downloadHeadersFor(String url) => mediaHeaders;
+
+  /// Sign-in headers for a download the server turned away because the ones
+  /// it started with ran out.
+  Future<Map<String, String>> renewedMediaHeaders() async {
+    await _ensureFreshAccessToken();
+    return mediaHeaders;
+  }
+
+  /// The access token, renewed first when it is about to run out, for a
+  /// connection that signs in with the token itself.
+  Future<String> freshAccessToken() async {
+    await _ensureFreshAccessToken();
+    return _accessToken;
+  }
 
   /// Where a narrated EPUB downloads whole from, and the headers it needs,
   /// for the download that takes its audio out on the phone.
@@ -446,16 +582,25 @@ class ApiService {
   /// id for accounts allowed to use it. Its items are dock files, not books:
   /// they can be edited, filed into a real library or removed, not played.
   static const bookDockLibraryId = 'book-dock';
+
+  /// The podcasts an Absorb companion keeps for a BookOrbit server.
+  static const companionPodcastLibraryId = 'companion-podcasts';
   static bool isBookDockItem(String itemId) => itemId.startsWith('dock-');
 
   /// The library folders a dock file can be filed into; empty when this
   /// account may not add books to a library.
   Future<List<BookDockDestination>> bookDockDestinations() async => const [];
 
-  /// File dock item [itemId] into [destination].
+  /// File dock item [itemId] into [destination], as a new book or, with
+  /// [joinBookId], as another format of a book already there.
   Future<BookDockFileResult> fileBookDockItem(
-          String itemId, BookDockDestination destination) async =>
+          String itemId, BookDockDestination destination, {int? joinBookId}) async =>
       const BookDockFileResult(success: false);
+
+  /// Whether dock item [itemId] could join a book in [destination].
+  Future<BookDockJoinOptions> bookDockJoinOptions(
+          String itemId, BookDockDestination destination) async =>
+      const BookDockJoinOptions();
 
   /// Remove a dock item and its file from the server.
   Future<bool> removeBookDockItem(String itemId) async => false;
@@ -482,6 +627,54 @@ class ApiService {
   /// What the account may do with BookOrbit book requests. Nothing on
   /// Audiobookshelf.
   Future<BookRequestAccess> bookRequestAccess() async => BookRequestAccess.none;
+
+  /// Whether the account has a notification list on the server. Only
+  /// BookOrbit keeps one.
+  Future<bool> hasServerNotifications() async => false;
+
+  /// A page of the account's notifications, newest first.
+  Future<({List<ServerNotification> items, int total})?> serverNotifications({int limit = 20, int offset = 0}) async =>
+      null;
+
+  Future<int?> unreadNotificationCount() async => null;
+  Future<bool> markNotificationRead(int id) async => false;
+  Future<bool> markAllNotificationsRead() async => false;
+  Future<bool> dismissNotification(int id) async => false;
+  Future<bool> clearNotifications() async => false;
+
+  /// The level each notification category is set to, by category.
+  Future<Map<String, String>?> notificationLevels() async => null;
+  Future<bool> setNotificationLevels(Map<String, String> levels) async => false;
+
+  /// Whether the account keeps achievements, null where there are none.
+  /// BookOrbit's own account switch, so it reads the same everywhere.
+  Future<bool?> achievementsEnabled() async => null;
+  Future<bool> setAchievementsEnabled(bool enabled) async => false;
+
+  /// The account's books-a-year goal. Only BookOrbit keeps one.
+  Future<YearBookGoalResult> yearBookGoal() async => const YearBookGoalResult(YearBookGoalStatus.unsupported);
+
+  /// Sets the books-a-year goal, or clears it when [books] is null.
+  Future<YearBookGoalResult> setYearBookGoal(int? books) async =>
+      const YearBookGoalResult(YearBookGoalStatus.unsupported);
+
+  /// Whether the server keeps a title order for the account. Only BookOrbit does.
+  Future<bool> titleOrderOffered() async => false;
+  Future<TitleOrderResult> titleOrder() async => const TitleOrderResult(TitleOrderStatus.unsupported);
+  Future<TitleOrderResult> setTitleOrder(TitleOrderMode mode) async =>
+      const TitleOrderResult(TitleOrderStatus.unsupported);
+
+  /// The account's achievements. Only BookOrbit has them.
+  Future<AchievementCatalogue?> achievements({bool fresh = false}) async => null;
+  Future<List<AchievementHint>> achievementHints() async => const [];
+
+  /// The reader fonts the server hands out: the ones shared with everyone,
+  /// less any the account hid, then the account's own. Null where the server
+  /// has none to offer or they could not be listed. Only BookOrbit has them.
+  Future<List<ReaderFontFile>?> readerFontFiles() async => null;
+
+  /// One of those files, null when it could not be fetched.
+  Future<Uint8List?> readerFontFile(ReaderFontFile file) async => null;
 
   /// One page of the account's own requests, or everyone's with [all].
   Future<({List<BookRequest> items, int total})?> bookRequests({
@@ -531,9 +724,22 @@ class ApiService {
   Future<({String? status, String? error})> inspectBookRequestRelease(int id, int indexerId, String guid) async =>
       (status: null, error: null);
 
-  /// Sends the picked release to the download client.
-  Future<({BookRequest? request, String? error})> grabBookRequestRelease(int id, int indexerId, String guid) async =>
+  /// Sends the picked release to the download client. With [holdForReview]
+  /// the download waits for a check once it lands, however well it matches.
+  Future<({BookRequest? request, String? error})> grabBookRequestRelease(int id, int indexerId, String guid,
+          {bool holdForReview = false}) async =>
       (request: null, error: null);
+
+  /// Whether this server can hold a picked release for a check.
+  Future<bool> canHoldBookRequestForReview() async => false;
+
+  /// Library books that [query] finds, for closing a request with one the
+  /// library already has.
+  Future<List<Map<String, dynamic>>> bookRequestLibraryMatches(String query) async => const [];
+
+  /// Closes a request with a book the library already has.
+  Future<({bool ok, BookRequest? request, String? error})> closeBookRequestWithBook(int id, String bookId) async =>
+      (ok: false, request: null, error: null);
 
   /// Why a downloaded request is waiting for a manual check.
   Future<({BookRequestReview? review, String? error})> bookRequestReview(int id) async =>
@@ -701,14 +907,15 @@ class ApiService {
   static bool _apiKeyCheckRunning = false;
 
   void _checkRevokedApiKey() {
-    if (isBookOrbit || _apiKeyCheckRunning) return;
+    if (_apiKeyCheckRunning) return;
     final last = _apiKeyCheckedAt;
     if (last != null && DateTime.now().difference(last) < const Duration(minutes: 1)) return;
     _apiKeyCheckedAt = DateTime.now();
     _apiKeyCheckRunning = true;
     () async {
       try {
-        final r = await _get(Uri.parse('$_cleanBaseUrl/api/me'), headers: _headers)
+        final me = isBookOrbit ? '/api/v1/auth/me' : '/api/me';
+        final r = await _get(Uri.parse('$_cleanBaseUrl$me'), headers: _headers)
             .timeout(const Duration(seconds: 15));
         if (r.statusCode == 401) {
           debugPrint('[API] The server no longer accepts this API key');
@@ -719,6 +926,14 @@ class ApiService {
         _apiKeyCheckRunning = false;
       }
     }();
+  }
+
+  /// Gets a new access token now, whatever this phone makes of the old one's
+  /// age: the server said it has run out. True once a new one is in hand.
+  Future<bool> refreshAccessTokenNow() async {
+    final outcome = await _refreshAccessToken();
+    if (outcome == _RefreshOutcome.rejected) onAuthExpired?.call();
+    return outcome == _RefreshOutcome.refreshed;
   }
 
   /// Attempt to refresh the access token using the refresh token. A rejected
@@ -736,12 +951,21 @@ class ApiService {
       return _refreshCompleter!.future;
     }
 
+    if (holdRefreshForNow?.call() == true) {
+      debugPrint('[API] Token refresh held until the app is back: backgrounded with nothing playing');
+      return _RefreshOutcome.held;
+    }
+
     debugPrint(
       '[API] Token refresh start: access=${tokenFp(_accessToken)} '
       'refresh=${tokenFp(_refreshToken)}',
     );
     _refreshCompleter = Completer<_RefreshOutcome>();
     final mutationLock = await _acquireTokenMutationLock();
+    Object? backgroundWork;
+    try {
+      backgroundWork = await beginBackgroundWork?.call();
+    } catch (_) {}
     try {
       if (await _adoptPersistedTokens()) {
         _refreshCompleter!.complete(_RefreshOutcome.refreshed);
@@ -751,13 +975,18 @@ class ApiService {
       for (var attempt = 0; attempt < 2; attempt++) {
         final refreshTokenSent = _refreshToken;
         if (refreshTokenSent == null) break;
+        var timedOut = false;
 
         try {
           // Timeout is load-bearing: this is awaited from tryRestoreSession via
           // the 401-retry path, and a stalled response here would otherwise hold
-          // the splash screen forever.
-          final response = await _sendRefresh(refreshTokenSent)
-              .timeout(const Duration(seconds: 15));
+          // the splash screen forever. Once the app is open, the first try
+          // stops at 25s so the second still goes out inside BookOrbit's 30s,
+          // where it hands back the same new pair if the first one landed.
+          final timeout = !appReady
+              ? const Duration(seconds: 15)
+              : Duration(seconds: attempt == 0 ? 25 : 30);
+          final response = await _sendRefresh(refreshTokenSent).timeout(timeout);
 
           if (response.statusCode == 200) {
             final data = jsonDecode(response.body) as Map<String, dynamic>;
@@ -795,11 +1024,13 @@ class ApiService {
 
           debugPrint('[API] Token refresh failed: ${response.statusCode}');
         } catch (e) {
+          timedOut = e is TimeoutException;
           debugPrint('[API] Token refresh error: $e');
         }
 
         if (attempt == 0) {
-          await Future<void>.delayed(_refreshRetryDelay);
+          // After a timeout the clock on that 30s is already running: no wait.
+          if (!(timedOut && appReady)) await Future<void>.delayed(_refreshRetryDelay);
           if (await _adoptPersistedTokens()) {
             _refreshCompleter!.complete(_RefreshOutcome.refreshed);
             return _RefreshOutcome.refreshed;
@@ -812,6 +1043,7 @@ class ApiService {
     } finally {
       _refreshCompleter = null;
       _releaseTokenMutationLock(mutationLock);
+      if (backgroundWork != null) endBackgroundWork?.call(backgroundWork);
     }
   }
 
@@ -881,6 +1113,8 @@ class ApiService {
       case _RefreshOutcome.rejected:
         _preflightCooldownUntil = null;
         onAuthExpired?.call();
+      case _RefreshOutcome.held:
+        break;
       case _RefreshOutcome.transientFailure:
         _preflightCooldownUntil = DateTime.now().add(_preflightCooldown);
         debugPrint(
@@ -1037,9 +1271,8 @@ class ApiService {
     Map<String, String> customHeaders = const {},
     ServerBackend backend = ServerBackend.audiobookshelf,
   }) async {
-    if (backend.isBookOrbit) return (null, 0);
     final base = serverUrl.endsWith('/') ? serverUrl : '$serverUrl/';
-    final url = '${base}api/me';
+    final url = backend.isBookOrbit ? '${base}api/v1/auth/me' : '${base}api/me';
 
     try {
       final response = await http.get(
@@ -1048,7 +1281,8 @@ class ApiService {
       ).timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
-        return (jsonDecode(response.body) as Map<String, dynamic>, 200);
+        final me = jsonDecode(response.body) as Map<String, dynamic>;
+        return (backend.isBookOrbit ? BookOrbitMapper.user(me) : me, 200);
       }
       return (null, response.statusCode);
     } catch (_) {
@@ -1068,6 +1302,21 @@ class ApiService {
       final response = await http.get(Uri.parse(url), headers: customHeaders.isNotEmpty ? customHeaders : null)
           .timeout(const Duration(seconds: 10));
       return response.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Whether [serverUrl] answers the way only Audiobookshelf does. Stricter
+  /// than [pingServer]: another server's web app can answer any path with
+  /// its own page and a 200.
+  static Future<bool> looksLikeAudiobookshelf(String serverUrl) async {
+    final url = serverUrl.endsWith('/') ? '${serverUrl}ping' : '$serverUrl/ping';
+    try {
+      final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200) return false;
+      final data = jsonDecode(response.body);
+      return data is Map && data['success'] == true;
     } catch (_) {
       return false;
     }
@@ -1217,6 +1466,15 @@ class ApiService {
     return serverVersionAtLeast(_serverVersions[origin], 2, 22);
   }
 
+  /// Whether this is an Audiobookshelf server with the batch episode delete
+  /// route (added in v2.39.0). False while the version is unknown.
+  bool get hasBatchEpisodeDelete {
+    if (isBookOrbit) return false;
+    final origin = _originOf(_cleanBaseUrl);
+    if (origin == null) return false;
+    return serverVersionAtLeast(_serverVersions[origin], 2, 39);
+  }
+
   /// Get all libraries.
   Future<List<dynamic>> getLibraries() async {
     try {
@@ -1346,6 +1604,15 @@ class ApiService {
     final data = await getLibraryItems(libraryId, filter: 'issues', limit: 1);
     return data?['total'] as int? ?? 0;
   }
+
+  /// An episode's own picture, when the server keeps one apart from its
+  /// show's cover.
+  String? episodeCoverUrl(String showId, String episodeId) => null;
+
+  /// The episode's own picture when it has one, else its show's cover.
+  String coverForEpisode(String showId, String? episodeId, {int? width = 400}) =>
+      (episodeId == null || episodeId.isEmpty ? null : episodeCoverUrl(showId, episodeId)) ??
+      getCoverUrl(showId, width: width);
 
   /// Build a cover image URL for a library item.
   /// [coverSlot] picks BookOrbit's 'audio' (square) or 'ebook' (portrait)
@@ -1615,6 +1882,14 @@ class ApiService {
     } catch (_) {}
     return null;
   }
+
+  /// One day's sessions, for a server that lists them by day. Null means
+  /// page through [getListeningSessions] instead.
+  Future<List<Map<String, dynamic>>?> getListeningSessionsForDay(DateTime day) async => null;
+
+  /// Sets the time zone the server splits this account's days in, for a
+  /// server that keeps one. False when it couldn't.
+  Future<bool> setAccountTimeZone(String zone) async => false;
 
   Future<List<Map<String, dynamic>>?> getItemListeningSessions(
     String libraryItemId, {
@@ -2104,10 +2379,26 @@ class ApiService {
   /// Expose clean base URL for audio player to build URLs
   String get cleanBaseUrl => _cleanBaseUrl;
 
+  /// The name sessions carry on the server. The TV and desktop apps say so,
+  /// the way the watch sends "Absorb Wear", so session lists can show which
+  /// one played.
+  static String get clientName {
+    if (AppPlatform.isTv) return 'Absorb TV';
+    if (AppPlatform.isWeb) return 'Absorb Web';
+    if (AppPlatform.isWindows) return 'Absorb Windows';
+    if (AppPlatform.isMacOS) return 'Absorb Mac';
+    if (AppPlatform.isLinux) return 'Absorb Linux';
+    return 'Absorb';
+  }
+
+  /// The player sessions are marked with on the server. Only a label there:
+  /// a browser says what Audiobookshelf's own web player says.
+  static String get mediaPlayerName => AppPlatform.isWeb ? 'html5' : 'exo-player';
+
   /// The device descriptor ABS attaches to playback sessions. Shared by the
   /// /play session calls and the client-owned local-session calls.
   Map<String, dynamic> get _deviceInfo => {
-        'clientName': 'Absorb',
+        'clientName': clientName,
         'clientVersion': appVersion,
         'deviceId': deviceId,
         'deviceName': '${deviceManufacturer.isNotEmpty ? "$deviceManufacturer " : ""}$deviceModel'.trim(),
@@ -2139,9 +2430,7 @@ class ApiService {
         'deviceInfo': _deviceInfo,
         'forceDirectPlay': !forceTranscode,
         'forceTranscode': forceTranscode,
-        // Match what the native ABS Android app sends so the server treats us
-        // as a known ExoPlayer client and picks direct-play correctly.
-        'mediaPlayer': 'exo-player',
+        'mediaPlayer': mediaPlayerName,
         'supportedMimeTypes': [
           'audio/flac',
           'audio/mpeg',
@@ -2274,8 +2563,24 @@ class ApiService {
       ) ==
       200;
 
-  /// The sync's status code, or null when the request itself failed. A 404
-  /// means the server no longer has the session; anything else is transient.
+  /// How many seconds of listening an open session has counted, or null when
+  /// the server can't say.
+  Future<int?> openSessionListening(String sessionId) async {
+    try {
+      final response = await _authGet(
+        Uri.parse('$_cleanBaseUrl/api/session/$sessionId'),
+        timeout: const Duration(seconds: 5));
+      if (response.statusCode != 200) return null;
+      final session = jsonDecode(response.body) as Map<String, dynamic>;
+      return (session['timeListening'] as num?)?.round();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The sync's status code, null when the server couldn't be reached, or 0
+  /// when it may have been but gave no answer in time. A 404 means the server
+  /// no longer has the session; anything else is transient.
   Future<int?> syncPlaybackSessionStatus(
     String sessionId, {
     required double currentTime,
@@ -2295,6 +2600,8 @@ class ApiService {
         }),
         timeout: const Duration(seconds: 10));
       return response.statusCode;
+    } on TimeoutException {
+      return 0;
     } catch (_) {
       return null;
     }
@@ -2310,6 +2617,12 @@ class ApiService {
     } catch (_) {}
   }
 
+  /// A reverse proxy answers 404 for every route while the server behind it
+  /// restarts, so only the server's own "Cannot POST" page counts.
+  static bool _lacksRoute(http.Response resp) =>
+      resp.statusCode == 501 ||
+      (resp.statusCode == 404 && resp.body.contains('Cannot POST'));
+
   /// Upsert a client-owned local playback session (downloaded/offline plays).
   /// POST /api/session/local — preserves our playMethod (LOCAL) and the
   /// client-supplied date/timestamps, unlike /play which forces Direct Play.
@@ -2324,8 +2637,8 @@ class ApiService {
       final body = {
         ...session,
         'deviceInfo': reading ? _readingDeviceInfo : _deviceInfo,
-        'mediaPlayer': reading ? readingMediaPlayer : 'exo-player',
-        'playMethod': 3, // LOCAL
+        'mediaPlayer': reading ? readingMediaPlayer : mediaPlayerName,
+        'playMethod': session['playMethod'] ?? 3, // LOCAL unless streamed
       };
       final resp = await _authPost(
         Uri.parse('$_cleanBaseUrl/api/session/local'),
@@ -2333,7 +2646,7 @@ class ApiService {
         timeout: const Duration(seconds: 10));
       return LocalSessionResult(
         ok: resp.statusCode == 200,
-        serverTooOld: resp.statusCode == 404 || resp.statusCode == 501,
+        serverTooOld: _lacksRoute(resp),
       );
     } catch (_) {
       return const LocalSessionResult(ok: false, serverTooOld: false);
@@ -2359,7 +2672,7 @@ class ApiService {
     try {
       final body = {
         'sessions': sessions
-            .map((s) => {...s, 'mediaPlayer': 'exo-player', 'playMethod': 3})
+            .map((s) => {...s, 'mediaPlayer': mediaPlayerName, 'playMethod': s['playMethod'] ?? 3})
             .toList(),
         'deviceInfo': _deviceInfo,
       };
@@ -2369,7 +2682,7 @@ class ApiService {
         timeout: const Duration(seconds: 20));
       return LocalSessionResult(
         ok: resp.statusCode == 200 && readingOk,
-        serverTooOld: resp.statusCode == 404 || resp.statusCode == 501,
+        serverTooOld: _lacksRoute(resp),
       );
     } catch (_) {
       return const LocalSessionResult(ok: false, serverTooOld: false);
@@ -2388,7 +2701,9 @@ class ApiService {
     final out = Map<String, dynamic>.from(session)..remove('keepProgress');
     final id = session['libraryItemId'];
     final narration = id is String ? NarratedBooks.duration(id) : null;
-    if (isBookOrbit || id is! String || (!reading && narration == null)) return out;
+    if (isBookOrbit) return out;
+    out.removeWhere((k, _) => const {'readSeconds', 'readAdvance', 'readStartedAt'}.contains(k));
+    if (id is! String || (!reading && narration == null)) return out;
     var row = await getItemProgress(id);
     if (row == null && reading) debugPrint('[Session] $id: no progress row yet - reading time waits');
     if (row == null && narration != null) {
@@ -2490,9 +2805,45 @@ class ApiService {
     }
   }
 
+  /// Logs a listen that happened away from the app, to catch up a book's
+  /// listening time. It ends at the book's saved spot so the book keeps its
+  /// place.
+  Future<bool> addListeningSession({
+    required String itemId,
+    required DateTime startedAt,
+    required int seconds,
+  }) async {
+    final item = await getLibraryItem(itemId);
+    final media = item?['media'] as Map<String, dynamic>?;
+    final meta = media?['metadata'] as Map<String, dynamic>?;
+    final progress = item?['userMediaProgress'] as Map<String, dynamic>?;
+    final at = (progress?['currentTime'] as num?)?.toDouble() ?? 0;
+    final ended = startedAt.add(Duration(seconds: seconds));
+    String two(int v) => v.toString().padLeft(2, '0');
+    const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    final result = await syncLocalSession({
+      'id': BookOrbitApiService._uuid(),
+      'libraryItemId': itemId,
+      'episodeId': null,
+      'mediaType': 'book',
+      'displayTitle': meta?['title'],
+      'displayAuthor': meta?['authorName'],
+      'duration': (media?['duration'] as num?)?.toDouble() ?? 0,
+      'startTime': math.max(0.0, at - seconds),
+      'currentTime': at,
+      'timeListening': seconds,
+      'startedAt': startedAt.millisecondsSinceEpoch,
+      'updatedAt': ended.millisecondsSinceEpoch,
+      'date': '${startedAt.year}-${two(startedAt.month)}-${two(startedAt.day)}',
+      'dayOfWeek': weekdays[startedAt.weekday - 1],
+    });
+    return result.ok;
+  }
+
   /// Delete a listening session. Needs the user's delete permission on the
-  /// server (403 otherwise). Returns true on success.
-  Future<bool> deleteListeningSession(String sessionId) async {
+  /// server (403 otherwise). Returns true on success. [itemId] is the book
+  /// the session belongs to, which BookOrbit needs.
+  Future<bool> deleteListeningSession(String sessionId, {String? itemId}) async {
     try {
       final resp = await _authDelete(
         Uri.parse('$_cleanBaseUrl/api/sessions/$sessionId'),
@@ -2516,10 +2867,38 @@ class ApiService {
         Uri.parse('$_cleanBaseUrl/api/me/progress/$progressPath'),
         timeout: const Duration(seconds: 10));
       if (resp.statusCode == 200) {
-        return jsonDecode(resp.body) as Map<String, dynamic>;
+        return await _withPageReadElsewhere(itemId, jsonDecode(resp.body) as Map<String, dynamic>);
       }
     } catch (_) {}
     return null;
+  }
+
+  /// The narration time of the page a narrated book was read to on another
+  /// device, when that page is the newer place. Set by the app at start.
+  static Future<double?> Function(String itemId, Map<String, dynamic> progress)? pageReadElsewhere;
+
+  /// iOS freezes a backgrounded app that isn't playing within seconds, often
+  /// with a refresh already sent. The server then retires the old refresh
+  /// token while the new pair never arrives, and after its ten minute grace
+  /// the next refresh signs the user out (GH #501). These are set by the app
+  /// on iOS: one asks for time to finish a refresh, the other says when a
+  /// refresh should wait for the app to come back instead.
+  static Future<Object?> Function()? beginBackgroundWork;
+  static void Function(Object? token)? endBackgroundWork;
+  static bool Function()? holdRefreshForNow;
+
+  /// Audiobookshelf sees only the ebook in a narrated EPUB, so reading it in
+  /// its web reader moves the page and leaves the audio behind. A newer page
+  /// ahead of the audio is where listening picks up.
+  Future<Map<String, dynamic>> _withPageReadElsewhere(String itemId, Map<String, dynamic> progress) async {
+    final place = pageReadElsewhere;
+    if (place == null || isBookOrbit || !NarratedBooks.contains(itemId)) return progress;
+    try {
+      final at = await place(itemId, progress);
+      return at == null ? progress : {...progress, 'currentTime': at};
+    } catch (_) {
+      return progress;
+    }
   }
 
   /// The server's place in an item's ebook, for opening the reader there:
@@ -2630,6 +3009,18 @@ class ApiService {
     }
   }
 
+  /// Start a finished book over as a re-read, on a server that keeps a
+  /// re-reading status of its own. False when it has none or did not take it.
+  Future<bool> startReread(String itemId) async => false;
+
+  /// Whether a read can be merged with the one before it, on a server that
+  /// keeps a book's reads apart.
+  Future<bool> canMergeReads() async => false;
+
+  /// Makes a read and the one before it a single read. False when the server
+  /// has no such thing or did not take it.
+  Future<bool> mergeReadWithPrevious(String itemId, int attemptId, int previousAttemptId) async => false;
+
   /// Update media progress directly (for offline sync).
   /// PATCH /api/me/progress/:id
   /// [isFinished] null = leave the finished flag out of the body. The server
@@ -2685,12 +3076,18 @@ class ApiService {
   /// answer. A 404 means the server has no such book, so retrying is pointless.
   int? lastEbookProgressStatus;
 
+  /// True when the last [updateEbookProgress] was refused for good: no such
+  /// book (404), or this account can't open it (403 with the server's own
+  /// no-access text, so a 403 from a proxy in front still gets retried).
+  bool lastEbookProgressRefused = false;
+
   Future<bool> updateEbookProgress(
     String itemId, {
     required String ebookLocation,
     required double ebookProgress,
   }) async {
     lastEbookProgressStatus = null;
+    lastEbookProgressRefused = false;
     try {
       final body = jsonEncode({
         'ebookLocation': ebookLocation,
@@ -2712,6 +3109,8 @@ class ApiService {
       ).timeout(const Duration(seconds: 10));
       debugPrint('[API] updateEbookProgress response: ${resp.statusCode} ${resp.body}');
       lastEbookProgressStatus = resp.statusCode;
+      lastEbookProgressRefused = resp.statusCode == 404 ||
+          (resp.statusCode == 403 && resp.body.contains('does not have access'));
       return resp.statusCode >= 200 && resp.statusCode < 300;
     } catch (e) {
       debugPrint('[API] updateEbookProgress error: $e');
@@ -2775,6 +3174,8 @@ class ApiService {
         body: jsonEncode({
           'currentTime': 0,
           'progress': 0,
+          'ebookLocation': null,
+          'ebookProgress': 0,
           'isFinished': false,
           'hideFromContinueListening': true,
           'lastUpdate': DateTime.now().millisecondsSinceEpoch,
@@ -2832,7 +3233,7 @@ class ApiService {
           'deviceInfo': _deviceInfo,
           'forceDirectPlay': !forceTranscode,
           'forceTranscode': forceTranscode,
-          'mediaPlayer': 'exo-player',
+          'mediaPlayer': mediaPlayerName,
           'supportedMimeTypes': [
             'audio/flac',
             'audio/mpeg',
@@ -3032,13 +3433,31 @@ class ApiService {
 
   /// Create a bookmark on the server.
   /// POST /api/me/item/:id/bookmark  body: { time, title }
+  /// The HTTP status of the last [createBookmark], null when it never got
+  /// an answer. A 404 means the server has no place for this book's
+  /// bookmarks at all, which is not worth retrying.
+  int? lastBookmarkCreateStatus;
+
+  /// Where the server put the last bookmark [createBookmark] made, when it
+  /// said: a narrated EPUB on BookOrbit keeps it at the start of the
+  /// sentence being read, not the exact second.
+  double? lastBookmarkCreatedTime;
+
   Future<bool> createBookmark(String itemId, {required double time, required String title}) async {
+    lastBookmarkCreateStatus = null;
+    lastBookmarkCreatedTime = null;
     try {
       final r = await _authPost(
         Uri.parse('$_cleanBaseUrl/api/me/item/$itemId/bookmark'),
         body: jsonEncode({'time': time, 'title': title}),
       );
-      return r.statusCode == 200;
+      lastBookmarkCreateStatus = r.statusCode;
+      if (r.statusCode == 200) {
+        try {
+          lastBookmarkCreatedTime = ((jsonDecode(r.body) as Map)['time'] as num?)?.toDouble();
+        } catch (_) {}
+        return true;
+      }
     } catch (e) { debugPrint('createBookmark error: $e'); }
     return false;
   }
@@ -3390,6 +3809,8 @@ class ApiService {
   }
 
   static Future<Map<String, dynamic>?> _audibleCatalogRating(String asin) async {
+    // Audible's API sends no CORS headers, so a browser always blocks it.
+    if (kIsWeb) return null;
     try {
       final response = await http.get(
         Uri.parse(
@@ -3550,6 +3971,7 @@ class ApiService {
   /// Get all book ASINs in an Audible series using the catalog relationships endpoint.
   /// Returns a list of { asin, sequence, sort } maps.
   static Future<List<Map<String, dynamic>>> getAudibleSeriesBooks(String seriesAsin, {String? region}) async {
+    if (kIsWeb) return [];
     try {
       final tld = region != null ? _audibleTldFor(region) : _audibleTld;
       final url = 'https://api.audible$tld/1.0/catalog/products/$seriesAsin'
@@ -3586,6 +4008,7 @@ class ApiService {
   /// Fetch details for a single book from the Audible catalog API.
   /// Returns title, authors, narrators, release_date, runtime, rating, cover, etc.
   static Future<Map<String, dynamic>?> getAudibleBookDetails(String asin, {String? region}) async {
+    if (kIsWeb) return null;
     try {
       final tld = region != null ? _audibleTldFor(region) : _audibleTld;
       final url = 'https://api.audible$tld/1.0/catalog/products/$asin'
@@ -4160,6 +4583,114 @@ class ApiService {
     return null;
   }
 
+  /// What a shareable review of [span] is built from. Null where the server
+  /// can't supply it or the fetch failed.
+  Future<YearReviewSource?> yearReviewSource(ReviewSpan span) async {
+    try {
+      // Sessions come newest first, so paging stops at the first one from
+      // before the span. Two days of slack cover a server in another time
+      // zone.
+      const slack = Duration(days: 2);
+      final from = span.from.subtract(slack).millisecondsSinceEpoch;
+      final to = span.to.add(slack).millisecondsSinceEpoch;
+      final perPage = span.period == ReviewPeriod.year ? 500 : 100;
+      final sessions = <Map<String, dynamic>>[];
+      var complete = true;
+      for (var page = 0;; page++) {
+        Map<String, dynamic>? body;
+        try {
+          final r = await _authGet(
+              Uri.parse('$_cleanBaseUrl/api/me/listening-sessions?itemsPerPage=$perPage&page=$page'),
+              timeout: const Duration(seconds: 45));
+          if (r.statusCode == 200) {
+            body = jsonDecode(r.body) as Map<String, dynamic>;
+          } else {
+            debugPrint('[API] Review: sessions page $page gave ${r.statusCode}');
+          }
+        } catch (e) {
+          debugPrint('[API] Review: sessions page $page failed: $e');
+        }
+        if (body == null) {
+          if (page == 0) return null;
+          complete = false;
+          break;
+        }
+        final list = (body['sessions'] as List<dynamic>?) ?? const [];
+        var reachedOlder = false;
+        for (final s in list) {
+          if (s is! Map) continue;
+          if (((s['updatedAt'] as num?)?.toInt() ?? 0) < from) {
+            reachedOlder = true;
+            break;
+          }
+          if (((s['startedAt'] as num?)?.toInt() ?? 0) > to) continue;
+          sessions.add(Map<String, dynamic>.from(s));
+        }
+        final pages = (body['numPages'] as num?)?.toInt() ?? 0;
+        if (reachedOlder || list.isEmpty || page + 1 >= pages) break;
+      }
+
+      final progress = ((await getMe())?['mediaProgress'] as List<dynamic>?)
+          ?.whereType<Map>()
+          .map((p) => Map<String, dynamic>.from(p))
+          .toList();
+      int? finishedCount;
+      if (progress == null) {
+        final year = span.wholeYear;
+        if (year != null) finishedCount = ((await getMyYearStats(year))?['numBooksFinished'] as num?)?.toInt();
+        if (finishedCount == null && sessions.isEmpty) return null;
+      }
+      var source = audiobookshelfYearSource(
+        span: span,
+        sessions: sessions,
+        progress: progress,
+        finishedCount: finishedCount,
+        complete: complete,
+      );
+
+      // A book marked finished without being played in the year has no
+      // session to name it.
+      final unnamed = [
+        for (final r in source.reads)
+          if (r.title.isEmpty && r.bookId != null) r.bookId!,
+      ].take(40).toList();
+      if (unnamed.isEmpty) return source;
+      final items = <String, ({String title, List<String> authors})>{};
+      for (var i = 0; i < unnamed.length; i += 8) {
+        await Future.wait(unnamed.skip(i).take(8).map((id) async {
+          try {
+            final meta = ((await getLibraryItem(id))?['media'] as Map?)?['metadata'] as Map?;
+            final title = meta?['title'];
+            if (title is! String || title.trim().isEmpty) return;
+            final single = meta?['authorName'];
+            items[id] = (
+              title: title.trim(),
+              authors: [
+                for (final a in (meta?['authors'] as List<dynamic>? ?? const []))
+                  if (a is Map && a['name'] is String) a['name'] as String,
+                if (meta?['authors'] is! List && single is String && single.trim().isNotEmpty) single.trim(),
+              ],
+            );
+          } catch (e) {
+            debugPrint('[API] Review: naming $id failed: $e');
+          }
+        }));
+      }
+      if (items.isEmpty) return source;
+      return audiobookshelfYearSource(
+        span: span,
+        sessions: sessions,
+        progress: progress,
+        items: items,
+        finishedCount: finishedCount,
+        complete: complete,
+      );
+    } catch (e) {
+      debugPrint('[API] Review failed: $e');
+      return null;
+    }
+  }
+
   /// GET /api/me/stats/year/:year — the signed-in user's year-in-review stats.
   Future<Map<String, dynamic>?> getMyYearStats(int year) async {
     try {
@@ -4632,10 +5163,12 @@ class ApiService {
   /// GET /api/search/chapters?asin=&region=
   /// Returns the raw result map on 200 (chapters + runtime + brand-intro/outro
   /// durations, or {error, stringKey} when the lookup fails), else null.
-  Future<Map<String, dynamic>?> searchChapters(String asin, String region) async {
+  /// [itemId] lets BookOrbit look the chapters up itself; Audiobookshelf
+  /// ignores it.
+  Future<Map<String, dynamic>?> searchChapters(String asin, String region, {String? itemId}) async {
     try {
       final uri = Uri.parse('$_cleanBaseUrl/api/search/chapters')
-          .replace(queryParameters: {'asin': asin, 'region': region});
+          .replace(queryParameters: {'asin': asin, 'region': region, 'id': ?itemId});
       final r = await _authGet(uri, timeout: const Duration(seconds: 20));
       if (r.statusCode == 200) {
         final data = jsonDecode(r.body);
@@ -4715,6 +5248,34 @@ class ApiService {
     return 0;
   }
 
+  /// Delete several episodes of one podcast in a single request. Only call
+  /// when [hasBatchEpisodeDelete]. [status] follows [deletePodcastEpisode];
+  /// 404 means none of the episodes were found (or the route is missing).
+  /// [removed] is the server's count on a 200, else 0.
+  Future<({int status, int removed})> deletePodcastEpisodes(
+    String podcastId,
+    List<String> episodeIds, {
+    bool hard = false,
+  }) async {
+    if (isBookOrbit || episodeIds.isEmpty) return (status: 0, removed: 0);
+    try {
+      final r = await _authPost(
+        Uri.parse('$_cleanBaseUrl/api/podcasts/episodes/batch/delete?hard=${hard ? 1 : 0}'),
+        body: jsonEncode({
+          'episodes': [
+            for (final id in episodeIds.toSet()) {'libraryItemId': podcastId, 'episodeId': id},
+          ],
+        }),
+        timeout: const Duration(seconds: 60),
+      );
+      if (r.statusCode != 200) return (status: r.statusCode, removed: 0);
+      final data = jsonDecode(r.body);
+      final removed = data is Map ? (data['removed'] as num?)?.toInt() ?? 0 : 0;
+      return (status: 200, removed: removed);
+    } catch (e) { debugPrint('deletePodcastEpisodes error: $e'); }
+    return (status: 0, removed: 0);
+  }
+
   /// Delete a library item (e.g. remove a podcast show). See [deletePodcastEpisode] for status semantics.
   ///
   /// [hard] true deletes the item's folder from the server's disk as well;
@@ -4726,6 +5287,19 @@ class ApiService {
       );
       return r.statusCode;
     } catch (e) { debugPrint('deleteLibraryItem error: $e'); }
+    return 0;
+  }
+
+  /// Delete one of an item's files from the server's disk: an audio track,
+  /// the ebook or any other file in its folder. See [deletePodcastEpisode]
+  /// for status semantics.
+  Future<int> deleteLibraryFile(String itemId, String fileId) async {
+    try {
+      final r = await _authDelete(
+        Uri.parse('$_cleanBaseUrl/api/items/$itemId/file/${Uri.encodeComponent(fileId)}'),
+      );
+      return r.statusCode;
+    } catch (e) { debugPrint('deleteLibraryFile error: $e'); }
     return 0;
   }
 

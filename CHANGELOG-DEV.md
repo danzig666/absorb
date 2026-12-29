@@ -2,7 +2,18 @@
      bullet points. Add a bullet with every change you'd notice in the app;
      the Test APK workflow uses this file as the release notes. -->
 
-Based on upstream Absorb 1.12.1 (build 301).
+Based on upstream Absorb 1.16.5 Beta 1 (build 323).
+
+## 30 December 2026
+
+- Brought in everything from upstream Absorb 1.12.1 to 1.16.5 Beta 1, 492 changes, including:
+- A paused book no longer starts by itself when headphones connect or disconnect
+- No extra rewind after jumping somewhere while paused
+- Playback History is a timeline for each day
+- New player looks and card layouts
+- Live transcript loads only the part of the book it needs
+- Sleep detection with the Absorb app for Wear OS watches (not Amazfit)
+- **Transcribe whole book** is now the **Transcribe** tile in the book details
 
 ## 29 December 2026
 

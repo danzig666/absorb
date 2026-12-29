@@ -1,0 +1,47 @@
+# The build stage always runs on the machine doing the build, so one build
+# can make images for both x86 and ARM servers.
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS build
+
+ARG FLUTTER_VERSION=3.47.0
+
+ENV PATH="/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:${PATH}" \
+    PUB_CACHE=/tmp/pub-cache
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+        ca-certificates \
+        curl \
+        git \
+        unzip \
+        xz-utils \
+    && rm -rf /var/lib/apt/lists/* \
+    && curl --fail --location --silent --show-error \
+        "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz" \
+        | tar --extract --xz --directory /opt \
+    && git config --global --add safe.directory /opt/flutter \
+    && flutter config --enable-web \
+    && flutter precache --web
+
+WORKDIR /src
+COPY . .
+
+RUN flutter pub get \
+    && flutter build web \
+        --release \
+        --base-href /absorb/ \
+        --no-web-resources-cdn \
+        --wasm
+
+# Just the built files, for the zip on each release:
+#   docker buildx build -f Dockerfile.web --target files --output type=local,dest=out .
+FROM scratch AS files
+
+COPY --from=build /src/build/web /
+
+FROM nginx:1.28-alpine
+
+COPY --chmod=755 deploy/nginx/18-absorb-server.envsh /docker-entrypoint.d/18-absorb-server.envsh
+COPY deploy/nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY --from=build /src/build/web /usr/share/nginx/html/absorb
+
+EXPOSE 80

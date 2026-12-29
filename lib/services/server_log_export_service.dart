@@ -13,8 +13,12 @@ class ServerLogExportService {
     required String fileName,
     required String content,
     Rect? sharePositionOrigin,
+    String subject = 'Audiobookshelf server logs',
   }) async {
-    if (kIsWeb) {
+    if (kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.macOS ||
+        defaultTargetPlatform == TargetPlatform.linux) {
       await downloadTextFile(fileName: fileName, content: content);
       return;
     }
@@ -26,7 +30,7 @@ class ServerLogExportService {
     );
     await Share.shareXFiles(
       [file],
-      subject: 'Audiobookshelf server logs',
+      subject: subject,
       sharePositionOrigin: sharePositionOrigin,
     );
   }

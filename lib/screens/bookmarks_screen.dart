@@ -1,7 +1,10 @@
 import 'dart:async';
+import '../widgets/expressive.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -16,14 +19,19 @@ import '../widgets/bookmark_detail_dialog.dart';
 import '../widgets/card_buttons.dart';
 import '../services/download_service.dart';
 import '../services/ebook_annotation_service.dart';
-import '../services/ebook_cache.dart';
+import '../services/highlight_sync.dart';
+import '../services/narration_service.dart';
+import '../services/saved_words.dart';
 import '../utils/episode_key.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/adaptive_modal.dart';
+import '../widgets/desktop_page_body.dart';
 import '../widgets/ebook_router.dart';
 import '../widgets/quote_share_sheet.dart';
+import '../widgets/saved_words_tab.dart';
 import '../widgets/overlay_toast.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/local_path.dart';
 
 class BookmarksScreen extends StatefulWidget {
   const BookmarksScreen({super.key});
@@ -36,6 +44,8 @@ class _BookmarksScreenState extends State<BookmarksScreen>
   bool _loading = true;
   Map<String, List<Bookmark>> _allBookmarks = {};
   Map<String, List<EbookAnnotation>> _highlights = {};
+  List<SavedWord> _words = [];
+  bool get _showTabs => _highlights.isNotEmpty || _words.isNotEmpty;
   late final TabController _tabs;
   int _tabIndex = 0;
   bool _selecting = false;
@@ -51,6 +61,7 @@ class _BookmarksScreenState extends State<BookmarksScreen>
   // speed-adjusted-time setting at that book's own speed.
   final Map<String, double> _bookSpeeds = {};
   double _defaultSpeed = 1.0;
+  final Map<String, double> _librarySpeeds = {};
   final TextEditingController _searchCtl = TextEditingController();
   String _query = '';
   // Books opened on the bookmarks tab; all start folded. Kept while the screen is open.
@@ -63,7 +74,7 @@ class _BookmarksScreenState extends State<BookmarksScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 2, vsync: this);
+    _tabs = TabController(length: 3, vsync: this);
     _tabs.addListener(() {
       if (!mounted || _tabs.index == _tabIndex) return;
       setState(() => _tabIndex = _tabs.index);
@@ -72,6 +83,8 @@ class _BookmarksScreenState extends State<BookmarksScreen>
     });
     _loadSort();
     _loadHighlights();
+    _loadWords();
+    SavedWords.changes.addListener(_loadWords);
     PlayerSettings.getSpeedAdjustedTime().then((v) {
       if (mounted && v != _speedAdjustedTime) setState(() => _speedAdjustedTime = v);
     });
@@ -79,6 +92,7 @@ class _BookmarksScreenState extends State<BookmarksScreen>
 
   @override
   void dispose() {
+    SavedWords.changes.removeListener(_loadWords);
     _tabs.dispose();
     _searchCtl.dispose();
     super.dispose();
@@ -126,14 +140,34 @@ class _BookmarksScreenState extends State<BookmarksScreen>
     return out;
   }
 
+  /// A server that keeps highlights too (BookOrbit) hears about deletes
+  /// straight away; offline they wait for the next sync.
+  void _sendHighlightChanges(String itemId) {
+    final api = context.read<AuthProvider>().apiService;
+    if (api != null && api.keepsEbookHighlights) {
+      unawaited(HighlightSync.instance.push(api, itemId, null));
+    }
+  }
+
   Future<void> _loadHighlights() async {
     final highlights = await EbookAnnotationService().getAllHighlights();
     if (!mounted) return;
-    // The tab bar disappears with the last highlight, so don't strand the view
-    // on a tab that no longer has a header.
-    if (highlights.isEmpty && _tabs.index != 0) _tabs.index = 0;
     setState(() => _highlights = highlights);
+    _leaveEmptyTabs();
     await _fetchMissingTitles(highlights.keys.toList());
+  }
+
+  Future<void> _loadWords() async {
+    final words = await SavedWords.all();
+    if (!mounted) return;
+    setState(() => _words = words);
+    _leaveEmptyTabs();
+  }
+
+  /// The tab bar disappears with the last highlight and word, so don't strand
+  /// the view on a tab that no longer has a header.
+  void _leaveEmptyTabs() {
+    if (!_showTabs && _tabs.index != 0) _tabs.index = 0;
   }
 
   /// Fills the title cache for books we only know by ID, so highlight cards
@@ -168,6 +202,14 @@ class _BookmarksScreenState extends State<BookmarksScreen>
 
   Future<void> _loadBookSpeeds() async {
     _defaultSpeed = await PlayerSettings.getDefaultSpeed();
+    if (mounted) {
+      for (final library in context.read<LibraryProvider>().libraries) {
+        final id = library['id'] as String?;
+        if (id == null) continue;
+        final override = await PlayerSettings.getSpeedOverride(id);
+        if (override != null) _librarySpeeds[id] = override;
+      }
+    }
     var changed = false;
     for (final key in _allBookmarks.keys) {
       final itemId = splitEpisodeKey(key).itemId;
@@ -185,10 +227,14 @@ class _BookmarksScreenState extends State<BookmarksScreen>
     if (!_speedAdjustedTime) return 1.0;
     // Speed is saved per book, and a podcast's per-show, so an episode key has
     // to come apart before either lookup.
-    final itemId = splitEpisodeKey(key).itemId;
+    final parts = splitEpisodeKey(key);
+    final itemId = parts.itemId;
     final player = AudioPlayerService();
     if (player.currentItemId == itemId) return player.speed;
-    return _bookSpeeds[itemId] ?? _defaultSpeed;
+    final libraryId = context
+        .read<LibraryProvider>()
+        .libraryIdOf(itemId, episodeId: parts.episodeId);
+    return _bookSpeeds[itemId] ?? _librarySpeeds[libraryId] ?? _defaultSpeed;
   }
 
   Future<void> _loadSort() async {
@@ -248,13 +294,16 @@ class _BookmarksScreenState extends State<BookmarksScreen>
       }
     }
     // Sync each item with pre-loaded server data. Podcast episodes are keyed
-    // 'showId-episodeId' and never leave the device, so they have nothing to
-    // merge and an empty server list must not be read as "deleted".
+    // 'showId-episodeId' and on Audiobookshelf never leave the device, so they
+    // have nothing to merge and an empty server list must not be read as
+    // "deleted". On BookOrbit the companion keeps them.
     for (final itemId in itemIds) {
       if (!mounted) break;
-      if (isEpisodeKey(itemId)) continue;
+      if (isEpisodeKey(itemId) && !api.isBookOrbit) continue;
+      // An episode asks the companion itself: a list that failed to load
+      // would otherwise read as its bookmarks deleted everywhere.
       await BookmarkService().syncBookmarks(itemId, api,
-        preloadedServerBookmarks: serverByItem[itemId] ?? []);
+        preloadedServerBookmarks: isEpisodeKey(itemId) ? null : serverByItem[itemId] ?? []);
     }
     // Fetch titles for items not in any local cache
     bool titleCacheDirty = false;
@@ -412,6 +461,7 @@ class _BookmarksScreenState extends State<BookmarksScreen>
         await EbookAnnotationService()
             .delete(itemId: entry.key, annotationId: id);
       }
+      _sendHighlightChanges(entry.key);
     }
 
     _exitSelection();
@@ -518,7 +568,7 @@ class _BookmarksScreenState extends State<BookmarksScreen>
     final ids = splitEpisodeKey(key);
     final itemId = ids.itemId;
     final episodeId = ids.episodeId;
-    final result = await showModalBottomSheet<BookmarkDetailResult>(
+    final result = await showAdaptiveActionMenu<BookmarkDetailResult>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
@@ -526,6 +576,8 @@ class _BookmarksScreenState extends State<BookmarksScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
+      desktopWidth: 560,
+      desktopScrollWrap: false,
       builder: (ctx) => BookmarkDetailSheet(
         itemId: itemId,
         episodeId: episodeId,
@@ -638,35 +690,8 @@ class _BookmarksScreenState extends State<BookmarksScreen>
   /// Opens the book at the highlight. A downloaded ebook opens from the reader
   /// cache, so this still works offline.
   Future<void> _openHighlight(String itemId, EbookAnnotation highlight) async {
-    final l = AppLocalizations.of(context)!;
-    final api = context.read<AuthProvider>().apiService;
-    var title = _resolveTitle(itemId);
-    var ebookFile = await cachedEbookFileFor(itemId);
-    if (ebookFile == null && api != null) {
-      final item = await api.getLibraryItem(itemId);
-      ebookFile = resolveEbookFile(item);
-      if (title == null) {
-        final media = item?['media'] as Map<String, dynamic>? ?? {};
-        final metadata = media['metadata'] as Map<String, dynamic>? ?? {};
-        title = metadata['title'] as String?;
-      }
-    }
-    if (!mounted) return;
-    if (ebookFile == null) {
-      showOverlayToast(
-        context,
-        api == null ? l.bookmarksNotConnected : l.noEbookFileFound,
-        icon: Icons.menu_book_outlined,
-      );
-      return;
-    }
-    await openEbookReader(
-      context,
-      itemId: itemId,
-      title: title ?? '',
-      ebookFile: ebookFile,
-      openAtCfi: highlight.cfi,
-    );
+    await openHighlightInReader(context,
+        itemId: itemId, cfi: highlight.cfi, title: _resolveTitle(itemId));
     // Highlights added or removed while reading show up on the way back.
     if (mounted) await _loadHighlights();
   }
@@ -675,6 +700,9 @@ class _BookmarksScreenState extends State<BookmarksScreen>
     final l = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    // A book whose EPUB reads itself aloud can play from the highlight.
+    final narrated = await NarrationService.instance.knownNarrated(itemId) == true;
+    if (!mounted) return;
     final action = await showAdaptiveActionMenu<String>(
       context: context,
       showDragHandle: true,
@@ -693,6 +721,12 @@ class _BookmarksScreenState extends State<BookmarksScreen>
                 overflow: TextOverflow.ellipsis,
                 style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
               ),
+            ),
+          if (narrated)
+            ListTile(
+              leading: Icon(Icons.play_arrow_rounded, color: cs.onSurfaceVariant),
+              title: Text(l.narrationPlayFromHere),
+              onTap: () => Navigator.pop(ctx, 'play'),
             ),
           ListTile(
             leading: Icon(Icons.ios_share_rounded, color: cs.onSurfaceVariant),
@@ -718,7 +752,12 @@ class _BookmarksScreenState extends State<BookmarksScreen>
       ),
     );
     if (action == null || !mounted) return;
-    if (action == 'share') {
+    if (action == 'play') {
+      await openHighlightInReader(context,
+          itemId: itemId, cfi: highlight.cfi, title: _resolveTitle(itemId),
+          playNarration: true);
+      if (mounted) await _loadHighlights();
+    } else if (action == 'share') {
       await _shareHighlight(itemId, highlight);
     } else if (action == 'open') {
       await _openHighlight(itemId, highlight);
@@ -728,6 +767,7 @@ class _BookmarksScreenState extends State<BookmarksScreen>
     } else if (action == 'delete') {
       await EbookAnnotationService()
           .delete(itemId: itemId, annotationId: highlight.id);
+      _sendHighlightChanges(itemId);
       await _loadHighlights();
       if (mounted) {
         showOverlayToast(context, l.highlightDeleted,
@@ -872,8 +912,9 @@ class _BookmarksScreenState extends State<BookmarksScreen>
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : Column(
+            ? const Center(child: AdaptiveSpinner())
+            : DesktopPageBody(
+                child: Column(
                 children: [
                   // Header
                   Padding(
@@ -941,7 +982,7 @@ class _BookmarksScreenState extends State<BookmarksScreen>
                   ),
                   const SizedBox(height: 12),
 
-                  if (_allBookmarks.isNotEmpty || _highlights.isNotEmpty)
+                  if (_allBookmarks.isNotEmpty || _showTabs)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                       child: TextField(
@@ -972,30 +1013,32 @@ class _BookmarksScreenState extends State<BookmarksScreen>
                       ),
                     ),
 
-                  // Audiobook bookmarks and ebook highlights, tabbed only once
-                  // there's at least one highlight to show.
-                  if (_highlights.isNotEmpty)
+                  // Audiobook bookmarks, ebook highlights and saved words, tabbed
+                  // only once there's a highlight or a word to show.
+                  if (_showTabs)
                     TabBar(
                       controller: _tabs,
                       tabs: [
                         Tab(text: l.bookmarksTabBookmarks),
                         Tab(text: l.bookmarksTabHighlights),
+                        Tab(text: l.bookmarksTabWords),
                       ],
                       labelColor: cs.primary,
                       unselectedLabelColor: cs.onSurfaceVariant,
                       indicatorColor: cs.primary,
                       dividerColor: Colors.transparent,
                     ),
-                  if (_highlights.isNotEmpty) const SizedBox(height: 8),
+                  if (_showTabs) const SizedBox(height: 8),
 
                   Expanded(
-                    child: _highlights.isEmpty
+                    child: !_showTabs
                         ? _buildBookmarksTab(cs, tt, l)
                         : TabBarView(
                             controller: _tabs,
                             children: [
                               _buildBookmarksTab(cs, tt, l),
                               _buildHighlightsTab(cs, tt, l),
+                              SavedWordsTab(words: _words, query: _query),
                             ],
                           ),
                   ),
@@ -1036,6 +1079,7 @@ class _BookmarksScreenState extends State<BookmarksScreen>
                       ),
                     ),
                 ],
+              ),
               ),
       ),
     );
@@ -1211,7 +1255,7 @@ class _BookCover extends StatelessWidget {
   Widget _image() {
     if (coverUrl == null || coverUrl!.isEmpty) return _placeholder();
 
-    if (coverUrl!.startsWith('/')) {
+    if (isLocalFilePath(coverUrl!)) {
       final file = File(coverUrl!);
       if (file.existsSync()) {
         return Image.file(file, fit: BoxFit.cover,
@@ -1220,7 +1264,7 @@ class _BookCover extends StatelessWidget {
       return _placeholder();
     }
 
-    return CachedNetworkImage(
+    return CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
       imageUrl: coverUrl!,
       fit: BoxFit.cover,
       httpHeaders: mediaHeaders,

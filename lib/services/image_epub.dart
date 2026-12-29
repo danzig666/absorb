@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:archive/archive_io.dart';
 import 'package:flutter/foundation.dart' show compute, debugPrint;
 
+import '../utils/percent_escapes.dart';
+import '../utils/app_platform.dart';
+
 /// EPUBs whose pages are pictures (scanned or comic-style books) carry no
 /// text for the EPUB reader to lay out or index, so they read better in the
 /// comic reader. This finds their page images in reading order.
@@ -42,7 +45,7 @@ String _dir(String path) {
 
 /// [href] relative to [base]'s folder, as a path inside the zip.
 String _resolve(String base, String href) {
-  final clean = Uri.decodeFull(href.split('#').first.split('?').first);
+  final clean = undoPathEscapes(href.split('#').first.split('?').first);
   final parts = <String>[];
   for (final p in '${_dir(base)}$clean'.split('/')) {
     if (p.isEmpty || p == '.') continue;
@@ -218,14 +221,14 @@ List<String> extractImageEpubPages(List<String> args) {
     for (var i = 0; i < pages.length; i++) {
       final name = pages[i].entry;
       final ext = name.substring(name.lastIndexOf('.') + 1).toLowerCase();
-      final path = '$dest${Platform.pathSeparator}${i.toString().padLeft(5, '0')}.$ext';
+      final path = '$dest${AppPlatform.pathSeparator}${i.toString().padLeft(5, '0')}.$ext';
       final out = OutputFileStream(path);
       archive.findFile(name)!.writeContent(out);
       out.closeSync();
       paths.add(path);
     }
-    File('$dest${Platform.pathSeparator}.cfis').writeAsStringSync(pages.map((p) => p.cfi).join('\n'));
-    File('$dest${Platform.pathSeparator}.done').writeAsStringSync('${paths.length}');
+    File('$dest${AppPlatform.pathSeparator}.cfis').writeAsStringSync(pages.map((p) => p.cfi).join('\n'));
+    File('$dest${AppPlatform.pathSeparator}.done').writeAsStringSync('${paths.length}');
     return paths;
   } finally {
     input.closeSync();

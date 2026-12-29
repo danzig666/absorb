@@ -3,26 +3,48 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show Brightness, Color, ColorScheme;
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../l10n/app_localizations.dart';
+import '../main.dart' show rootNavigatorKey;
+import '../providers/auth_provider.dart';
+import '../providers/library_provider.dart';
+import '../screens/app_shell.dart';
+import '../screens/widget_settings_screen.dart';
 
 import 'audio_player_service.dart';
 import 'api_service.dart';
 import 'bookorbit_media_proxy.dart';
 import 'server_backend.dart';
 import 'download_service.dart';
+import 'metadata_override_service.dart';
+import 'native_tab_bar.dart';
 import 'progress_sync_service.dart';
 import 'scoped_prefs.dart';
 import 'user_account_service.dart';
 import 'wear_player_service.dart';
+import 'widget_look_service.dart';
+import 'sleep_timer_service.dart';
+import 'android_auto_service.dart';
+import 'app_icon_service.dart';
+import '../utils/app_platform.dart';
+import '../utils/stats_streak.dart';
+import '../utils/widget_books.dart';
+import '../utils/widget_options.dart';
+import '../utils/widget_week_stats.dart';
 
 const String _androidWidgetName = 'NowPlayingWidget';
 const String _androidWidgetCompactName = 'NowPlayingWidgetCompact';
 const String _androidWidgetTinyName = 'NowPlayingWidgetTiny';
 const String _androidWidgetStatsName = 'StatsWidget';
+const String _androidWidgetCardName = 'CardPlayerWidget';
+const String _androidWidgetContinueName = 'ContinueWidget';
 // The widgets' Kotlin package. It stays put when the dev flavor changes the
 // application id, and home_widget would otherwise look the classes up under
 // the new id and find nothing.
@@ -30,8 +52,46 @@ const String _androidWidgetPackage = 'com.barnabas.absorb';
 const String _iOSWidgetName = 'NowPlayingWidget';
 const String _iOSArtWidgetName = 'NowPlayingArtWidget';
 const String _iOSStatsWidgetName = 'StatsWidget';
+const String _iOSContinueWidgetName = 'ContinueWidget';
 const String _appGroupId = 'group.com.barnabas.absorb';
 const Duration _statsThrottle = Duration(minutes: 15);
+
+/// The item play starts when nothing is loaded, as the app and the car show it.
+class LastPlayed {
+  final ApiService api;
+  final String itemId;
+  final String? episodeId;
+  final String title;
+  final String author;
+  final String coverUrl;
+  final double duration;
+  final List<dynamic> chapters;
+  final String? libraryId;
+
+  /// The server's progress record, when it answered.
+  final Map<String, dynamic>? serverProgress;
+  final bool downloaded;
+
+  /// The show is still there but no longer lists this episode.
+  final bool removed;
+
+  const LastPlayed({
+    required this.api,
+    required this.itemId,
+    required this.episodeId,
+    required this.title,
+    required this.author,
+    required this.coverUrl,
+    required this.duration,
+    required this.chapters,
+    required this.libraryId,
+    this.serverProgress,
+    this.downloaded = false,
+    this.removed = false,
+  });
+
+  String get key => episodeId != null ? '$itemId-$episodeId' : itemId;
+}
 
 class HomeWidgetService {
   static final HomeWidgetService _instance = HomeWidgetService._();
@@ -49,7 +109,65 @@ class HomeWidgetService {
   bool _initialized = false;
   bool _updating = false;
   bool _refreshingStats = false;
+
+  // The playing card's button colors as last handed to the Android widget,
+  // and the book they belong to.
+  String? _controlColorsFor;
+  String _controlColors = '';
+  Timer? _controlColorsSave;
+
+  static String? _playingKey(AudioPlayerService player) {
+    final id = player.currentItemId;
+    return id == null ? null : '$id|${player.currentEpisodeId ?? ''}';
+  }
+
+  /// The colors the playing card draws its play and skip buttons in, so the
+  /// home screen widget's buttons can match. Fine to call from a build.
+  void reportControlColors({
+    required Color playFill,
+    required Color playInk,
+    required Color skipFill,
+    required Color skipInk,
+  }) {
+    if (!AppPlatform.isAndroid) return;
+    final item = _playingKey(AudioPlayerService());
+    if (item == null) return;
+    final colors = [playFill, playInk, skipFill, skipInk]
+        .map((c) => c.toARGB32().toRadixString(16).padLeft(8, '0'))
+        .join(',');
+    if (_controlColorsFor == item && _controlColors == colors) return;
+    _controlColorsFor = item;
+    _controlColors = colors;
+    // A theme change runs through many in-between colors; wait for the last.
+    _controlColorsSave?.cancel();
+    _controlColorsSave = Timer(const Duration(milliseconds: 400), () => unawaited(_saveControlColors()));
+  }
+
+  Future<void> _saveControlColors() async {
+    try {
+      await HomeWidget.saveWidgetData<String>('widget_control_colors', _controlColors);
+      await HomeWidget.saveWidgetData<String>('widget_control_colors_item', _controlColorsFor ?? '');
+      await _updateAllWidgets();
+    } catch (e) {
+      debugPrint('[WidgetDebug] control colors save failed: $e');
+    }
+  }
+
+  /// What the widget still holds from the last run, so the same book keeps
+  /// its colors and another book's get dropped.
+  Future<void> _loadControlColors() async {
+    try {
+      final colors = await HomeWidget.getWidgetData<String>('widget_control_colors', defaultValue: '');
+      final item = await HomeWidget.getWidgetData<String>('widget_control_colors_item', defaultValue: '');
+      if (_controlColorsFor != null || _controlColors.isNotEmpty) return;
+      _controlColors = colors ?? '';
+      _controlColorsFor = item == null || item.isEmpty ? null : item;
+    } catch (e) {
+      debugPrint('[WidgetDebug] control colors load failed: $e');
+    }
+  }
   StreamSubscription? _clickSub;
+  StreamSubscription<int?>? _serverGoalSub;
   String? _groupContainerPath;
 
   static const _widgetChannel = MethodChannel('com.absorb.widget');
@@ -57,23 +175,34 @@ class HomeWidgetService {
   // Last authoritative values from the server, plus local additions since
   // then. Lets us tick the widget forward on every playback sync without a
   // network round-trip; refreshStats overwrites the base and resets the
-  // accumulators so drift is corrected on every successful server fetch.
-  int _todayBase = 0;
-  int _weekBase = 0;
-  int _localAddedToday = 0;
-  int _localAddedWeek = 0;
-  // Date the bases were captured on. Ticking local seconds onto a base from a
-  // previous day (or, since the week is Sun-Sat, a previous week) shows a total
-  // that should have reset.
-  String? _statsBaseDay;
+  // accumulator so drift is corrected on every successful server fetch.
+  // The base knows the day it was taken on: ticking onto one from a previous
+  // day shows a total that should have reset.
+  WidgetWeekStats? _statsBase;
+  int _localAdded = 0;
+  // Listening goal targets in minutes, 0 when off, and the yearly book goal.
+  Map<String, int> _goalTargets = const {};
+  int _localYearGoal = 0;
+  int _serverYearGoal = 0;
+  String? _savedGoals;
+  int? _savedYearGoal;
+
+  String? _widgetText;
+  String? _widgetColors;
+  Timer? _booksWait;
+  String? _booksSig;
+  LibraryProvider? _booksSource;
+  // Each Continue widget book's cover as last saved, and what it was saved from.
+  final Map<String, ({String from, String path})> _bookCovers = {};
 
   /// Call after AudioPlayerService is initialized to start pushing state.
   Future<void> init() async {
     if (_initialized) return;
     _initialized = true;
+    if (AppPlatform.isAndroid) await _loadControlColors();
 
     // Set up App Group for iOS widget data sharing.
-    if (Platform.isIOS) {
+    if (AppPlatform.isIOS) {
       await HomeWidget.setAppGroupId(_appGroupId);
       _appGroupSet = true;
       debugPrint('[WidgetDebug] setAppGroupId=$_appGroupId');
@@ -134,9 +263,19 @@ class HomeWidgetService {
 
     final player = AudioPlayerService();
     player.addListener(_onPlayerChanged);
+    SleepTimerService().addListener(_onSleepChanged);
+    // A cover shape change shows another picture on BookOrbit.
+    PlayerSettings.settingsChanged.addListener(_onPlayerChanged);
+    PlayerSettings.settingsChanged.addListener(_onStatsSettingsChanged);
+    PlayerSettings.settingsChanged.addListener(_onWidgetColorsChanged);
+    _serverGoalSub?.cancel();
+    _serverGoalSub = YearBookGoalResult.saved.listen(_onServerYearGoalSaved);
+    // The iPhone widgets take the glass look along with the app.
+    NativeTabBar.active.addListener(_scheduleUpdate);
 
     // Listen for widget click actions (e.g. play/pause button)
     _clickSub = HomeWidget.widgetClicked.listen(_onWidgetClicked);
+    WearPlayerService.instance.listen();
 
     // Check if the app was cold-started from a widget tap
     final launchUri = await HomeWidget.initiallyLaunchedFromHomeWidget();
@@ -146,7 +285,9 @@ class HomeWidgetService {
     }
 
     // Push current state in case a widget already exists.
+    unawaited(_saveWidgetColors());
     _scheduleUpdate();
+    WidgetLookService.instance.start();
     // Fetch stats in the background so the StatsWidget renders fresh on launch.
     refreshStats();
 
@@ -163,7 +304,7 @@ class HomeWidgetService {
     // pid-scoped: a widget intent can launch a second, headless copy of the
     // app whose Flutter also heartbeats, and on a shared key that made every
     // process think its own Flutter was alive (#285).
-    if (Platform.isIOS) {
+    if (AppPlatform.isIOS) {
       _writeOwnerHeartbeat();
       _heartbeatTimer?.cancel();
       _heartbeatTimer = Timer.periodic(
@@ -195,6 +336,32 @@ class HomeWidgetService {
       ? stashedPosition
       : null;
 
+  static const _markerScopeKey = 'widget_item_scope';
+
+  /// The book or episode played last, or null when there is none or another
+  /// account played it. The record is kept for the whole phone, and on a
+  /// different BookOrbit server the same number is a different book.
+  static ({String itemId, String? episodeId})? lastPlayedMarker(SharedPreferences prefs) {
+    final itemId = prefs.getString('widget_item_id');
+    if (itemId == null || itemId.isEmpty) return null;
+    final accounts = UserAccountService();
+    final playedOn = prefs.getString(_markerScopeKey) ?? '';
+    final current = accounts.activeScopeKey;
+    if (current.isNotEmpty && playedOn != current) {
+      final bookOrbitId = int.tryParse(itemId) != null;
+      if (bookOrbitId != ServerBackend.active.isBookOrbit) return null;
+      if (playedOn.isNotEmpty) {
+        final me = accounts.accounts.where((a) => a.scopeKey == current).firstOrNull;
+        final samePerson = me != null && playedOn.endsWith('_${me.username}');
+        // One Audiobookshelf server is often saved under two addresses. An
+        // address no account has any more was this one's before it changed.
+        final moved = !accounts.accounts.any((a) => a.scopeKey == playedOn);
+        if (!samePerson || (bookOrbitId && !moved)) return null;
+      }
+    }
+    return (itemId: itemId, episodeId: prefs.getString('widget_episode_id'));
+  }
+
   /// Whether the local progress record for the last-played item says it is
   /// done: flagged finished, or saved within a second of the end, which is
   /// the same cut-off the play path uses to start a book over.
@@ -206,13 +373,29 @@ class HomeWidgetService {
     return duration > 0 && currentTime >= duration - 1.0;
   }
 
+  /// Whether the server holds the last-played item as finished. The phone
+  /// only knows a book is done when it finished here, so one finished on
+  /// another device or marked finished on the server still read as something
+  /// to resume. Offline, slow or no record reads as not finished and leaves
+  /// the local answer standing.
+  static Future<bool> finishedOnServer(
+    Future<Map<String, dynamic>?> Function() fetch, {
+    Duration wait = const Duration(seconds: 3),
+  }) async {
+    try {
+      return lastPlayedIsFinished(await fetch().timeout(wait));
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// The stash readers/writers below can run before [init] (the boot-time
   /// engine adopt fires right after the player service starts), and the
   /// HomeWidget plugin throws on iOS until it has been told the app group.
   /// Idempotent, so calling it again from [init] is fine.
   bool _appGroupSet = false;
   Future<void> _ensureAppGroupId() async {
-    if (_appGroupSet || !Platform.isIOS) return;
+    if (_appGroupSet || !AppPlatform.isIOS) return;
     await HomeWidget.setAppGroupId(_appGroupId);
     _appGroupSet = true;
   }
@@ -283,6 +466,13 @@ class HomeWidgetService {
     _pendingUpdate?.cancel();
     _clickSub?.cancel();
     AudioPlayerService().removeListener(_onPlayerChanged);
+    SleepTimerService().removeListener(_onSleepChanged);
+    PlayerSettings.settingsChanged.removeListener(_onStatsSettingsChanged);
+    PlayerSettings.settingsChanged.removeListener(_onWidgetColorsChanged);
+    _serverGoalSub?.cancel();
+    _serverGoalSub = null;
+    _booksWait?.cancel();
+    _booksSource?.removeListener(_scheduleBooksWrite);
   }
 
   void _onWidgetClicked(Uri? uri) {
@@ -308,11 +498,88 @@ class HomeWidgetService {
           final episodeId = (rawEpisode == null || rawEpisode.isEmpty)
               ? null
               : rawEpisode;
+          final position = double.tryParse(uri.queryParameters['position'] ?? '');
           if (itemId != null && itemId.isNotEmpty) {
-            _handlePlayItem(itemId, episodeId);
+            _handlePlayItem(
+              itemId,
+              episodeId,
+              position: position != null && position.isFinite && position > 0 ? position : null,
+            );
           }
           break;
+        case '/next_chapter':
+        case '/prev_chapter':
+        case '/bookmark':
+        case '/stop':
+        case '/sleep':
+        case '/seek':
+        case '/speed':
+          // The watch asked while the app was down, so it was started with
+          // the request in its launch URI.
+          WearCommands.handle(
+            uri.path.substring(1),
+            Map<String, dynamic>.from(uri.queryParameters),
+          );
+          break;
+        case '/stats':
+          _handleOpenStats();
+          break;
+        case '/open_item':
+          final itemId = uri.queryParameters['itemId'];
+          final rawEpisode = uri.queryParameters['episodeId'];
+          if (itemId != null && itemId.isNotEmpty) {
+            _handleOpenItem(itemId, rawEpisode == null || rawEpisode.isEmpty ? null : rawEpisode);
+          }
+          break;
+        case '/configure':
+          final id = int.tryParse(uri.queryParameters['id'] ?? '');
+          final kind = WidgetKind.fromId(uri.queryParameters['kind']);
+          if (id != null && id > 0 && kind != null) unawaited(_handleConfigure(id, kind));
+          break;
       }
+    }
+  }
+
+  Future<void> _handleOpenStats() async {
+    for (int i = 0; i < 20; i++) {
+      if (AppShell.openStatsGlobal()) return;
+      await Future.delayed(const Duration(milliseconds: 250));
+    }
+    debugPrint('[StatsWidget] open stats: app shell never became ready');
+  }
+
+  Future<void> _handleOpenItem(String itemId, String? episodeId) async {
+    for (int i = 0; i < 20; i++) {
+      if (AppShell.openItemGlobal(itemId, episodeId: episodeId)) return;
+      await Future.delayed(const Duration(milliseconds: 250));
+    }
+    debugPrint('[HomeWidget] open item: app shell never became ready');
+  }
+
+  Future<void> _handleConfigure(int appWidgetId, WidgetKind kind) async {
+    for (int i = 0; i < 20; i++) {
+      final nav = rootNavigatorKey.currentState;
+      if (AppShell.isReady && nav != null) {
+        // An options page left open from last time gives way to this one.
+        nav.popUntil((route) => route.settings.name != WidgetSettingsScreen.routeName);
+        unawaited(nav.push(WidgetSettingsScreen.route(appWidgetId, kind)));
+        return;
+      }
+      await Future.delayed(const Duration(milliseconds: 250));
+    }
+    debugPrint('[HomeWidget] configure: app shell never became ready');
+  }
+
+  /// Draws one kind of Android widget again, for changed options.
+  Future<void> redrawAndroidWidget(WidgetKind kind) async {
+    if (!AppPlatform.isAndroid) return;
+    try {
+      await HomeWidget.updateWidget(
+        name: kind.className,
+        qualifiedAndroidName: '$_androidWidgetPackage.${kind.className}',
+      );
+    } catch (e) {
+      debugPrint('[WidgetDebug] ${kind.className} redraw failed: $e');
     }
   }
 
@@ -323,6 +590,33 @@ class HomeWidgetService {
   /// a media button press hits the service before the UI has bootstrapped
   /// the current item).
   Future<void> resumeLastPlayedIfAvailable() => _handlePlayPause();
+
+  /// When [itemId]'s cover last changed, as best this phone knows: the
+  /// newest of the server's last change to the book, the saved cover file,
+  /// and a refresh this run. The watch uses it to stop showing a cover it
+  /// kept from before.
+  int _coverVersion(String itemId) {
+    var version = AndroidAutoService.coverTsFor(itemId) ?? 0;
+    final context = rootNavigatorKey.currentContext;
+    if (context != null) {
+      try {
+        final updated = Provider.of<LibraryProvider>(context, listen: false).itemUpdatedAt(itemId);
+        if (updated != null && updated > version) version = updated;
+      } catch (_) {}
+    }
+    final path = DownloadService().getInfo(itemId).localCoverPath;
+    if (path != null && path.isNotEmpty) {
+      try {
+        final saved = File(path).lastModifiedSync().millisecondsSinceEpoch;
+        if (saved > version) version = saved;
+      } catch (_) {}
+    }
+    return version;
+  }
+
+  /// The watch picked a book to play on this phone.
+  Future<void> playItemFromWatch(String itemId, String? episodeId, {double? position}) =>
+      _handlePlayItem(itemId, episodeId, position: position);
 
   void _handleSkipBack() {
     final player = AudioPlayerService();
@@ -341,10 +635,12 @@ class HomeWidgetService {
   /// Start playback of a specific item. Used by the watch's Continue
   /// Listening tap → WearPlayerCommandListenerService → /play_item URI.
   /// Always plays (no toggle path) — the watch already chose which book
-  /// it wants and the user expects an immediate switch.
-  Future<void> _handlePlayItem(String itemId, String? episodeId) async {
+  /// it wants and the user expects an immediate switch. A [position] is
+  /// where the watch was in it, so the phone carries on from there instead
+  /// of from its own or the server's older spot.
+  Future<void> _handlePlayItem(String itemId, String? episodeId, {double? position}) async {
     debugPrint(
-      '[HomeWidget] _handlePlayItem itemId=$itemId episodeId=$episodeId',
+      '[HomeWidget] _handlePlayItem itemId=$itemId episodeId=$episodeId position=$position',
     );
     final player = AudioPlayerService();
 
@@ -420,6 +716,8 @@ class HomeWidgetService {
           coverUrl: coverUrl,
           totalDuration: epDuration,
           chapters: const [],
+          startTime: position ?? 0,
+          forceStartTime: position != null,
           episodeId: episodeId,
           episodeTitle: epTitle,
           libraryId: fullItem['libraryId'] as String?,
@@ -433,6 +731,8 @@ class HomeWidgetService {
           coverUrl: coverUrl,
           totalDuration: duration,
           chapters: chapters,
+          startTime: position ?? 0,
+          forceStartTime: position != null,
           libraryId: fullItem['libraryId'] as String?,
         );
       }
@@ -465,11 +765,39 @@ class HomeWidgetService {
     }
 
     // No active session — cold resume (app stays open for initial setup)
+    final cancels = player.coldStartCancels;
+    try {
+      final last = await findLastPlayed();
+      if (last == null) return;
+      if (player.coldStartCancels != cancels) {
+        debugPrint('[HomeWidget] play_pause: called off while getting ready');
+        return;
+      }
+      await player.playItem(
+        api: last.api,
+        itemId: last.itemId,
+        title: last.title,
+        author: last.author,
+        coverUrl: last.coverUrl,
+        totalDuration: last.duration,
+        chapters: last.chapters,
+        episodeId: last.episodeId,
+        episodeTitle: last.episodeId != null ? last.title : null,
+        libraryId: last.libraryId,
+      );
+    } catch (e) {
+      debugPrint('[HomeWidget] Resume playback failed: $e');
+    }
+  }
+
+  /// What play starts when nothing is loaded, or null when there is nothing
+  /// to resume or it can't be reached. [offline] looks at downloads only.
+  Future<LastPlayed?> findLastPlayed({bool offline = false}) async {
     final prefs = await SharedPreferences.getInstance();
-    final itemId = prefs.getString('widget_item_id');
-    debugPrint('[HomeWidget] play_pause: cold resume, itemId=$itemId');
-    if (itemId == null) return;
-    final episodeId = prefs.getString('widget_episode_id');
+    final marker = lastPlayedMarker(prefs);
+    debugPrint('[HomeWidget] play_pause: cold resume, itemId=${marker?.itemId}');
+    if (marker == null) return null;
+    final (:itemId, :episodeId) = marker;
 
     // The last-played marker still names an item after it finishes with
     // nothing queued behind it. A headset or car play press then restarted
@@ -484,84 +812,77 @@ class HomeWidgetService {
         '[HomeWidget] play_pause: last played $progressKey is finished - '
         'nothing to resume',
       );
-      return;
+      return null;
     }
 
     final api = _apiFromPrefs(prefs);
     debugPrint(
       '[HomeWidget] play_pause: api=${api != null}',
     );
-    if (api == null) return;
+    if (api == null) return null;
 
-    try {
-      // A downloaded item needs nothing from the server to start: the download
-      // record already carries title/author/duration/chapters, so play it now
-      // instead of holding a headphone / widget press behind getLibraryItem
-      // (15s timeout, and no playback at all if it failed - GH #321).
-      if (await _resumeFromDownloadRecord(player, api, itemId, episodeId)) {
-        return;
-      }
+    // A car that sends play as it connects then started a book finished
+    // elsewhere from the top, and the first sync un-finished it.
+    Map<String, dynamic>? serverProgress;
+    if (!offline &&
+        await finishedOnServer(
+          () async => serverProgress = await api.getItemProgress(progressKey),
+        )) {
       debugPrint(
-        '[HomeWidget] play_pause: fetching item $itemId (episode=$episodeId)',
+        '[HomeWidget] play_pause: last played $progressKey is finished on '
+        'the server - nothing to resume',
       );
-      final fullItem = await api.getLibraryItem(itemId);
-      if (fullItem == null) {
-        debugPrint('[HomeWidget] play_pause: getLibraryItem returned null');
-        return;
-      }
-
-      final media = fullItem['media'] as Map<String, dynamic>? ?? {};
-      final metadata = media['metadata'] as Map<String, dynamic>? ?? {};
-      final title = metadata['title'] as String? ?? '';
-      final author = metadata['authorName'] as String? ?? '';
-      final coverUrl = api.getCoverUrl(itemId);
-      final duration = (media['duration'] is num)
-          ? (media['duration'] as num).toDouble()
-          : 0.0;
-      final chapters = (media['chapters'] as List<dynamic>?) ?? [];
-
-      if (episodeId != null) {
-        final episodes = (media['episodes'] as List<dynamic>?) ?? [];
-        final episode = episodes.cast<Map<String, dynamic>>().firstWhere(
-          (e) => e['id'] == episodeId,
-          orElse: () => <String, dynamic>{},
-        );
-        final epTitle = episode['title'] as String? ?? title;
-        final epDuration =
-            (episode['duration'] as num?)?.toDouble() ?? duration;
-
-        await player.playItem(
-          api: api,
-          itemId: itemId,
-          title: epTitle,
-          author: title,
-          coverUrl: coverUrl,
-          totalDuration: epDuration,
-          chapters: [],
-          episodeId: episodeId,
-          episodeTitle: epTitle,
-          libraryId: fullItem['libraryId'] as String?,
-        );
-      } else {
-        await player.playItem(
-          api: api,
-          itemId: itemId,
-          title: title,
-          author: author,
-          coverUrl: coverUrl,
-          totalDuration: duration,
-          chapters: chapters,
-          libraryId: fullItem['libraryId'] as String?,
-        );
-      }
-    } catch (e) {
-      debugPrint('[HomeWidget] Resume playback failed: $e');
+      return null;
     }
+
+    // A downloaded item needs nothing from the server to start: the download
+    // record already carries title/author/duration/chapters, so play it now
+    // instead of holding a headphone / widget press behind getLibraryItem
+    // (15s timeout, and no playback at all if it failed - GH #321).
+    final downloaded =
+        _lastFromDownloadRecord(api, itemId, episodeId, serverProgress);
+    if (downloaded != null || offline) return downloaded;
+
+    debugPrint(
+      '[HomeWidget] play_pause: fetching item $itemId (episode=$episodeId)',
+    );
+    final fullItem = await api.getLibraryItem(itemId);
+    if (fullItem == null) {
+      debugPrint('[HomeWidget] play_pause: getLibraryItem returned null');
+      return null;
+    }
+
+    final media = fullItem['media'] as Map<String, dynamic>? ?? {};
+    final metadata = media['metadata'] as Map<String, dynamic>? ?? {};
+    final title = metadata['title'] as String? ?? '';
+    final duration = (media['duration'] is num)
+        ? (media['duration'] as num).toDouble()
+        : 0.0;
+    Map<String, dynamic>? episode;
+    if (episodeId != null) {
+      for (final e in (media['episodes'] as List<dynamic>?) ?? const []) {
+        if (e is Map<String, dynamic> && e['id'] == episodeId) episode = e;
+      }
+    }
+    return LastPlayed(
+      api: api,
+      itemId: itemId,
+      episodeId: episodeId,
+      title: episode?['title'] as String? ?? title,
+      author: episodeId != null
+          ? title
+          : metadata['authorName'] as String? ?? '',
+      coverUrl: api.coverForEpisode(itemId, episodeId),
+      duration: (episode?['duration'] as num?)?.toDouble() ?? duration,
+      chapters: episodeId != null
+          ? const []
+          : (media['chapters'] as List<dynamic>?) ?? [],
+      libraryId: fullItem['libraryId'] as String?,
+      serverProgress: serverProgress,
+      removed: episodeId != null && episode == null,
+    );
   }
 
-  /// Cold-resume a downloaded item straight from its download record. Returns
-  /// false when the item isn't downloaded (or the record is unusable) so the
-  /// caller falls back to fetching it from the server.
   /// A saved session rebuilt from prefs, for paths that run before (or
   /// without) the providers - the widget cold resume and the launch-time
   /// load-paused. Null when no server credentials are saved.
@@ -599,18 +920,17 @@ class HomeWidgetService {
     );
   }
 
-  Future<bool> _resumeFromDownloadRecord(
-    AudioPlayerService player,
+  LastPlayed? _lastFromDownloadRecord(
     ApiService api,
     String itemId,
-    String? episodeId, {
-    bool loadOnly = false,
-  }) async {
+    String? episodeId,
+    Map<String, dynamic>? serverProgress,
+  ) {
     final downloads = DownloadService();
     final dlKey = episodeId != null ? '$itemId-$episodeId' : itemId;
-    if (!downloads.isDownloaded(dlKey)) return false;
+    if (!downloads.isDownloaded(dlKey)) return null;
     final info = downloads.getInfo(dlKey);
-    if (info.localPaths.isEmpty) return false;
+    if (info.localPaths.isEmpty) return null;
     double duration = 0;
     List<dynamic> chapters = const [];
     final sessionJson = info.sessionData;
@@ -627,20 +947,19 @@ class HomeWidgetService {
     );
     // Episode downloads store the episode as title and the show as author,
     // which is exactly what playItem wants for a podcast episode.
-    await player.playItem(
+    return LastPlayed(
       api: api,
       itemId: itemId,
+      episodeId: episodeId,
       title: title,
       author: info.author ?? '',
-      coverUrl: api.getCoverUrl(itemId),
-      totalDuration: duration,
+      coverUrl: api.coverForEpisode(itemId, episodeId),
+      duration: duration,
       chapters: episodeId != null ? const [] : chapters,
-      episodeId: episodeId,
-      episodeTitle: episodeId != null ? title : null,
       libraryId: info.libraryId,
-      loadOnly: loadOnly,
+      serverProgress: serverProgress,
+      downloaded: true,
     );
-    return true;
   }
 
   void _onPlayerChanged() {
@@ -655,6 +974,27 @@ class HomeWidgetService {
     }
     _scheduleUpdate();
   }
+
+  // The timer ticks every second and the watch counts down by itself, so
+  // only a timer set, added to, cancelled or down another minute goes out.
+  String? _sleepSig;
+
+  void _onSleepChanged() {
+    final sleep = SleepTimerService();
+    final sig = switch (sleep.mode) {
+      SleepTimerMode.time => 'time:${sleep.timeRemaining.inMinutes}',
+      SleepTimerMode.chapters => 'chapters:${sleep.chaptersRemaining}',
+      SleepTimerMode.episodes => 'episodes',
+      SleepTimerMode.off => null,
+    };
+    if (sig == _sleepSig) return;
+    _sleepSig = sig;
+    _onPlayerChanged();
+  }
+
+  /// Sends the watch the current state again, for a change it should see
+  /// right away even with nothing playing, such as a new app icon.
+  void republishToWatch() => _scheduleUpdate();
 
   /// Schedule an update on the next microtask so we never do async work
   /// inside the synchronous ChangeNotifier callback.
@@ -682,6 +1022,7 @@ class HomeWidgetService {
     );
 
     await HomeWidget.saveWidgetData<bool>('widget_has_book', hasBook);
+    await HomeWidget.saveWidgetData<bool>('widget_glass', NativeTabBar.active.value);
 
     // Push user's skip durations so the widget shows them on the buttons.
     final skipBack = await PlayerSettings.getEffectiveBackSkip(
@@ -754,10 +1095,16 @@ class HomeWidgetService {
         'widget_chapter_mode',
         player.notifChapterMode,
       );
+      final episodeId = player.currentEpisodeId;
+      await HomeWidget.saveWidgetData<String>(
+        'widget_np_item',
+        episodeId == null ? player.currentItemId! : '${player.currentItemId}|$episodeId',
+      );
 
       // Persist item/episode ID so the widget can resume after app kill
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('widget_item_id', player.currentItemId!);
+      await prefs.setString(_markerScopeKey, UserAccountService().activeScopeKey);
       if (player.currentEpisodeId != null) {
         await prefs.setString('widget_episode_id', player.currentEpisodeId!);
       } else {
@@ -785,8 +1132,54 @@ class HomeWidgetService {
       _stopProgressTimer();
     }
 
+    if (AppPlatform.isAndroid) {
+      // Colors handed over for another book are the wrong cover's.
+      final playing = _playingKey(player);
+      if (hasBook && playing != null && _controlColorsFor != playing && _controlColors.isNotEmpty) {
+        _controlColorsSave?.cancel();
+        _controlColors = '';
+        _controlColorsFor = null;
+        await HomeWidget.saveWidgetData<String>('widget_control_colors', '');
+        await HomeWidget.saveWidgetData<String>('widget_control_colors_item', '');
+      }
+      await HomeWidget.saveWidgetData<String>('widget_motion', (await PlayerSettings.getMotionLevel()).name);
+      await HomeWidget.saveWidgetData<bool>('widget_speed_adjusted', await PlayerSettings.getSpeedAdjustedTime());
+      await _saveWidgetText();
+      // A new book, or the spreading soak a step further.
+      if (hasBook) WidgetLookService.instance.refresh();
+      _scheduleBooksWrite();
+    } else if (AppPlatform.isIOS) {
+      await _saveWidgetText();
+      _scheduleBooksWrite();
+    }
+
     await _updateAllWidgets();
-    _pushToWear(player, hasBook, skipBack, skipForward);
+    final rewind = await AutoRewindSettings.load();
+    final skipBarrier = await PlayerSettings.getSkipChapterBarrier();
+    final speedAdjusted = await PlayerSettings.getSpeedAdjustedTime();
+    final sleepAddMinutes = await PlayerSettings.getShakeAddMinutes();
+    final speedPresets = await PlayerSettings.getSpeedPresets();
+    // The app's colour, picked or taken from the playing cover, so the
+    // watch can wear it too.
+    final manualColor = await PlayerSettings.getColorSource() == 'manual';
+    final themeColor = manualColor
+        ? await PlayerSettings.getManualSeedColor()
+        : (await PlayerSettings.getCoverSeedColor() ?? 0xFF7C6FBF);
+    final tonal = (
+      on: await PlayerSettings.getTonalBackground() &&
+          !await PlayerSettings.getFlatBackground() &&
+          !await PlayerSettings.getEinkMode(),
+      strength: await PlayerSettings.getTonalStrength(),
+      soft: !manualColor && !await PlayerSettings.getTrueCoverColors(),
+    );
+    final deleteFinished = await PlayerSettings.getRollingDownloadDeleteFinished();
+    final windDown = (
+      fadeOut: await PlayerSettings.getSleepFadeOut(),
+      fadeSec: await PlayerSettings.getSleepFadeDuration(),
+      chime: await PlayerSettings.getSleepChime(),
+      chimeVolume: await PlayerSettings.getSleepChimeVolume(),
+    );
+    _pushToWear(player, hasBook, skipBack, skipForward, rewind, skipBarrier, speedAdjusted, sleepAddMinutes, speedPresets, themeColor, tonal, deleteFinished, windDown);
   }
 
   /// Mirror the same snapshot we just wrote to the home widget to the
@@ -797,21 +1190,83 @@ class HomeWidgetService {
     bool hasBook,
     int skipBack,
     int skipForward,
+    AutoRewindSettings rewind,
+    bool skipChapterBarrier,
+    bool speedAdjustedTime,
+    int sleepAddMinutes,
+    List<double> speedPresets,
+    int themeColor,
+    ({bool on, double strength, bool soft}) tonal,
+    bool deleteFinished,
+    ({bool fadeOut, int fadeSec, bool chime, double chimeVolume}) windDown,
   ) {
-    if (!Platform.isAndroid) return;
+    if (!AppPlatform.isAndroid) return;
     final chapterTitle = player.currentChapter?['title'] as String?;
+    final chapters = hasBook ? player.chapters : const <dynamic>[];
+    var chapterIndex = -1;
+    if (hasBook && chapters.isNotEmpty) {
+      final posS = player.position.inMilliseconds / 1000.0;
+      for (var i = chapters.length - 1; i >= 0; i--) {
+        final start = ((chapters[i] as Map)['start'] as num?)?.toDouble() ?? 0;
+        if (posS >= start) {
+          chapterIndex = i;
+          break;
+        }
+      }
+    }
+    final sleep = SleepTimerService();
+    final sleepMode = switch (sleep.mode) {
+      SleepTimerMode.time => 'time',
+      SleepTimerMode.chapters => 'chapters',
+      SleepTimerMode.episodes => 'episodes',
+      SleepTimerMode.off => null,
+    };
+    WearPlayerService.instance.publishChapters(hasBook ? player.currentItemId : null, chapters);
+    WearPlayerService.instance.publishBookmarks(
+        hasBook && player.currentEpisodeId == null ? player.currentItemId : null);
     WearPlayerService.instance.publish(
       hasBook: hasBook,
       itemId: hasBook ? player.currentItemId : null,
       title: hasBook ? player.currentTitle : null,
       author: hasBook ? player.currentAuthor : null,
       chapter: hasBook ? chapterTitle : null,
+      episodeId: hasBook ? player.currentEpisodeId : null,
       isPlaying: player.isPlaying,
       positionMs: player.position.inMilliseconds,
       durationMs: (player.totalDuration * 1000).round(),
       speed: player.speed.toDouble(),
       skipBackSec: skipBack,
       skipForwardSec: skipForward,
+      chapterStartMs: hasBook ? (player.currentChapterStart * 1000).round() : 0,
+      chapterEndMs: hasBook ? (player.currentChapterEnd * 1000).round() : 0,
+      autoRewindEnabled: rewind.enabled,
+      autoRewindMinSec: rewind.minRewind,
+      autoRewindMaxSec: rewind.maxRewind,
+      autoRewindDelaySec: rewind.activationDelay,
+      autoRewindChapterBarrier: rewind.chapterBarrier,
+      autoRewindSessionStart: rewind.sessionStartRewind,
+      skipChapterBarrier: skipChapterBarrier,
+      speedAdjustedTime: speedAdjustedTime,
+      chapterIndex: chapterIndex,
+      chapterCount: chapters.length,
+      sleepMode: sleepMode,
+      sleepAddMinutes: sleepAddMinutes,
+      speedPresets: speedPresets,
+      sleepEndsAtMs: sleep.mode == SleepTimerMode.time
+          ? DateTime.now().millisecondsSinceEpoch + sleep.timeRemaining.inMilliseconds
+          : 0,
+      sleepChaptersLeft: sleep.mode == SleepTimerMode.chapters ? sleep.chaptersRemaining : 0,
+      themeColor: themeColor,
+      tonal: tonal.on,
+      tonalStrength: tonal.strength,
+      tonalSoft: tonal.soft,
+      coverVersion: hasBook && player.currentItemId != null ? _coverVersion(player.currentItemId!) : 0,
+      appIcon: AppIconService.supported ? AppIconService.current.value : null,
+      deleteFinished: deleteFinished,
+      sleepFadeOut: windDown.fadeOut,
+      sleepFadeSec: windDown.fadeSec,
+      sleepChime: windDown.chime,
+      sleepChimeVolume: windDown.chimeVolume,
     );
   }
 
@@ -948,48 +1403,139 @@ class HomeWidgetService {
   }
 
   Future<void> _updateAllWidgets() async {
-    if (Platform.isAndroid) {
+    if (AppPlatform.isAndroid) {
       for (final name in [
         _androidWidgetName,
         _androidWidgetCompactName,
         _androidWidgetTinyName,
         _androidWidgetStatsName,
+        _androidWidgetCardName,
+        _androidWidgetContinueName,
       ]) {
         await HomeWidget.updateWidget(
           name: name,
           qualifiedAndroidName: '$_androidWidgetPackage.$name',
         );
       }
-    } else if (Platform.isIOS) {
+    } else if (AppPlatform.isIOS) {
       await HomeWidget.updateWidget(iOSName: _iOSWidgetName);
       await HomeWidget.updateWidget(iOSName: _iOSArtWidgetName);
       await HomeWidget.updateWidget(iOSName: _iOSStatsWidgetName);
+      await HomeWidget.updateWidget(iOSName: _iOSContinueWidgetName);
+    }
+  }
+
+  /// Draws the widgets that wear the card's look again, for a new look.
+  Future<void> updateLookWidgets() async {
+    if (!AppPlatform.isAndroid) return;
+    for (final name in [_androidWidgetCardName, _androidWidgetContinueName]) {
+      try {
+        await HomeWidget.updateWidget(name: name, qualifiedAndroidName: '$_androidWidgetPackage.$name');
+      } catch (e) {
+        debugPrint('[WidgetDebug] $name update failed: $e');
+      }
+    }
+  }
+
+  void _onWidgetColorsChanged() => unawaited(_saveWidgetColors());
+
+  /// Hands the black widgets' colors setting to Android and draws every
+  /// widget again when it changed.
+  Future<void> _saveWidgetColors() async {
+    if (!AppPlatform.isAndroid) return;
+    try {
+      final value = await PlayerSettings.getWidgetColors();
+      if (value == _widgetColors) return;
+      final saved = await HomeWidget.getWidgetData<Object>('widget_colors');
+      if (widgetColorsValue(saved is String ? saved : null) != value) {
+        await HomeWidget.saveWidgetData<String>('widget_colors', value);
+        await _updateAllWidgets();
+      }
+      _widgetColors = value;
+    } catch (e) {
+      debugPrint('[WidgetDebug] widget colors save failed: $e');
+    }
+  }
+
+  Future<void> _updateContinueWidget() async {
+    if (AppPlatform.isIOS) {
+      await HomeWidget.updateWidget(iOSName: _iOSContinueWidgetName);
+      return;
+    }
+    if (!AppPlatform.isAndroid) return;
+    await HomeWidget.updateWidget(
+      name: _androidWidgetContinueName,
+      qualifiedAndroidName: '$_androidWidgetPackage.$_androidWidgetContinueName',
+    );
+  }
+
+  /// The few words the Android widgets and the iPhone Continue widget show,
+  /// in the app's language. The widgets fall back to English while this is
+  /// missing.
+  Future<void> _saveWidgetText() async {
+    if (!AppPlatform.isAndroid && !AppPlatform.isIOS) return;
+    final context = rootNavigatorKey.currentContext;
+    final l = context == null ? null : AppLocalizations.of(context);
+    if (l == null) return;
+    final text = jsonEncode({
+      'left': l.widgetTimeLeft('{time}'),
+      'chapter_left': l.widgetChapterTimeLeft('{time}'),
+      'empty': l.widgetNothingToContinue,
+      'continue': l.widgetContinueListening,
+      'today': l.statsToday,
+      'week': l.statsThisWeek,
+      'avg': l.statsDailyAverage,
+      'streak': l.widgetDayStreak,
+      'books': l.statsBooksThisYear,
+      'change': l.widgetChangeOnLastWeek('{percent}'),
+      'goal_daily': l.statsDailyGoal,
+      'goal_weekly': l.statsWeeklyGoal,
+      'goal_monthly': l.statsMonthlyGoal,
+      'goal_year': l.statsBookChallengeTitle,
+      'goal_progress': l.statsGoalProgress('{done}', '{target}'),
+      'goal_reached': l.statsGoalReached,
+    });
+    if (text == _widgetText) return;
+    try {
+      await HomeWidget.saveWidgetData<String>('widget_text', text);
+      _widgetText = text;
+    } catch (e) {
+      debugPrint('[WidgetDebug] widget text save failed: $e');
     }
   }
 
   Future<void> _updateStatsWidget() async {
-    if (Platform.isAndroid) {
+    if (AppPlatform.isAndroid) {
       await HomeWidget.updateWidget(
         name: _androidWidgetStatsName,
         qualifiedAndroidName: '$_androidWidgetPackage.$_androidWidgetStatsName',
       );
-    } else if (Platform.isIOS) {
+    } else if (AppPlatform.isIOS) {
       await HomeWidget.updateWidget(iOSName: _iOSStatsWidgetName);
     }
   }
 
-  /// Fetch listening stats from the server and push them to the StatsWidget.
-  /// Throttled to once per 15 minutes since stats drift slowly. Pass `force`
-  /// to bypass the throttle (e.g. on app foreground after a long gap).
   /// Wipe stats values so a stale user's numbers don't linger on the widget
   /// during an account switch. Call before refreshStats so the widget shows
   /// zeros for the few hundred ms until the new user's data arrives.
   Future<void> clearStats() async {
     try {
+      final zeros = List.filled(7, 0).join(',');
       await HomeWidget.saveWidgetData<int>('widget_stats_today', 0);
       await HomeWidget.saveWidgetData<int>('widget_stats_week', 0);
       await HomeWidget.saveWidgetData<int>('widget_stats_streak', 0);
       await HomeWidget.saveWidgetData<int>('widget_stats_books_year', 0);
+      await HomeWidget.saveWidgetData<String>('widget_stats_days', zeros);
+      await HomeWidget.saveWidgetData<String>('widget_stats_prev_days', zeros);
+      await HomeWidget.saveWidgetData<int>('widget_stats_prev_week', 0);
+      await HomeWidget.saveWidgetData<int>('widget_stats_avg', 0);
+      await HomeWidget.saveWidgetData<String>('widget_stats_goals', '[]');
+      await HomeWidget.saveWidgetData<int>('widget_stats_year_goal', 0);
+      _statsBase = null;
+      _localAdded = 0;
+      _serverYearGoal = 0;
+      _savedGoals = null;
+      _savedYearGoal = null;
       await _updateStatsWidget();
       _lastStatsFetch = null;
       debugPrint('[StatsWidget] Cleared (account switch or logout)');
@@ -998,6 +1544,9 @@ class HomeWidgetService {
     }
   }
 
+  /// Fetch listening stats from the server and push them to the StatsWidget.
+  /// Throttled to once per 15 minutes since stats drift slowly. Pass `force`
+  /// to bypass the throttle (e.g. on app foreground after a long gap).
   Future<void> refreshStats({bool force = false}) async {
     if (_refreshingStats) {
       debugPrint('[StatsWidget] Skipping refresh: already in flight');
@@ -1037,33 +1586,34 @@ class HomeWidgetService {
       _lastStatsFetch = DateTime.now();
 
       final dailyMap = _extractDailyMap(stats);
-      final today = _todaySeconds(dailyMap).round();
-      final week =
-          _weekSeconds(dailyMap, await PlayerSettings.getStatsWeekStart())
-              .round();
+      final weekStart = await PlayerSettings.getStatsWeekStart();
+      final week = widgetWeekStats(dailyMap, now: DateTime.now(), weekStart: weekStart);
       final streak = _currentStreak(dailyMap);
       final hidden = (await ScopedPrefs.getStringList(
         'year_hidden_ids',
       )).toSet();
       final booksYear = _countBooksFinishedThisYear(progress, hidden);
+      if (stats != null) {
+        final bo = stats['bookOrbit'];
+        final goalBooks = bo is Map ? bo['goalBooks'] : null;
+        _serverYearGoal = goalBooks is num && goalBooks.isFinite && goalBooks > 0 ? goalBooks.round() : 0;
+      }
 
       debugPrint(
-        '[StatsWidget] Computed: today=${today}s week=${week}s streak=${streak}d booksThisYear=$booksYear (dailyMapKeys=${dailyMap.length})',
+        '[StatsWidget] Computed: today=${week.today}s week=${week.week}s prevWeek=${week.prevWeek}s streak=${streak}d booksThisYear=$booksYear (dailyMapKeys=${dailyMap.length})',
       );
 
-      _todayBase = today;
-      _weekBase = week;
-      _localAddedToday = 0;
-      _localAddedWeek = 0;
-      _statsBaseDay = _dateKey(DateTime.now());
+      _statsBase = week;
+      _localAdded = 0;
+      await _loadGoalTargets();
 
-      await HomeWidget.saveWidgetData<int>('widget_stats_today', today);
-      await HomeWidget.saveWidgetData<int>('widget_stats_week', week);
       await HomeWidget.saveWidgetData<int>('widget_stats_streak', streak);
       await HomeWidget.saveWidgetData<int>(
         'widget_stats_books_year',
         booksYear,
       );
+      await _saveWeekStats(week);
+      await _saveWidgetText();
       await _updateStatsWidget();
       debugPrint('[StatsWidget] Pushed and updateWidget(StatsWidget) called');
     } catch (e) {
@@ -1073,37 +1623,124 @@ class HomeWidgetService {
     }
   }
 
+  Future<void> _saveWeekStats(WidgetWeekStats s) async {
+    await HomeWidget.saveWidgetData<int>('widget_stats_today', s.today);
+    await HomeWidget.saveWidgetData<int>('widget_stats_week', s.week);
+    await HomeWidget.saveWidgetData<String>('widget_stats_days', s.days.join(','));
+    await HomeWidget.saveWidgetData<int>('widget_stats_day_index', s.todayIndex);
+    await HomeWidget.saveWidgetData<String>('widget_stats_day_key', s.dayKey);
+    await HomeWidget.saveWidgetData<String>('widget_stats_prev_days', s.prevDays.join(','));
+    await HomeWidget.saveWidgetData<int>('widget_stats_prev_week', s.prevWeek);
+    await HomeWidget.saveWidgetData<int>('widget_stats_avg', s.average);
+    await HomeWidget.saveWidgetData<int>('widget_stats_accent', await _statsAccent());
+    await _saveGoals(s);
+  }
+
+  /// Reads the listening goals and the book goal, and says whether they
+  /// changed since the last read.
+  Future<bool> _loadGoalTargets() async {
+    final targets = {
+      for (final p in PlayerSettings.statsGoalPeriods) p: await PlayerSettings.getStatsGoalMinutesFor(p),
+    };
+    final books = await PlayerSettings.getStatsBookGoal();
+    final changed = !mapEquals(targets, _goalTargets) || books != _localYearGoal;
+    _goalTargets = targets;
+    _localYearGoal = books;
+    return changed;
+  }
+
+  /// Saves the goals with what [s] has done of them, when that changed.
+  Future<bool> _saveGoals(WidgetWeekStats s) async {
+    var changed = false;
+    final goals = encodeWidgetGoals(widgetGoals(_goalTargets, s));
+    if (goals != _savedGoals) {
+      await HomeWidget.saveWidgetData<String>('widget_stats_goals', goals);
+      _savedGoals = goals;
+      changed = true;
+    }
+    // Absorb's own book goal, or the yearly goal set on the server. On
+    // BookOrbit the server's goal is the only one.
+    final yearGoal =
+        _localYearGoal > 0 && !ServerBackend.active.isBookOrbit ? _localYearGoal : _serverYearGoal;
+    if (yearGoal != _savedYearGoal) {
+      await HomeWidget.saveWidgetData<int>('widget_stats_year_goal', yearGoal);
+      _savedYearGoal = yearGoal;
+      changed = true;
+    }
+    return changed;
+  }
+
+  void _onStatsSettingsChanged() => unawaited(_refreshGoals());
+
+  void _onServerYearGoalSaved(int? books) {
+    _serverYearGoal = books ?? 0;
+    final base = _statsBase;
+    if (base == null) return;
+    unawaited(() async {
+      try {
+        if (await _saveGoals(base.plus(_localAdded))) await _updateStatsWidget();
+      } catch (e) {
+        debugPrint('[StatsWidget] year goal update failed: $e');
+      }
+    }());
+  }
+
+  Future<void> _refreshGoals() async {
+    final base = _statsBase;
+    if (base == null) return;
+    try {
+      if (!await _loadGoalTargets()) return;
+      if (await _saveGoals(base.plus(_localAdded))) await _updateStatsWidget();
+    } catch (e) {
+      debugPrint('[StatsWidget] goals update failed: $e');
+    }
+  }
+
   /// Tick the widget's "today" and "this week" totals forward without hitting
   /// the server. Called from the player's sync path after real playing time
   /// accumulates, so the widget stays fresh while the app is backgrounded and
   /// the 15-min stats timer is throttled by Android Doze.
   Future<void> addLocalListeningSeconds(int seconds) async {
     if (seconds <= 0) return;
-    // Crossed midnight since the bases were taken: they belong to yesterday's
+    final base = _statsBase;
+    // Crossed midnight since the base was taken: it belongs to yesterday's
     // "today" and possibly last week. Drop the tick and let a refresh reset
-    // them - not forced, so an offline night can't turn every sync into an
+    // it - not forced, so an offline night can't turn every sync into an
     // unthrottled fetch. Worst case the widget stops ticking until the 15-min
     // timer lands, which beats showing a total that should have reset.
-    if (_statsBaseDay != null && _statsBaseDay != _dateKey(DateTime.now())) {
-      debugPrint('[StatsWidget] Base is from $_statsBaseDay, refreshing before tick');
+    if (base != null && base.dayKey != statsDateKey(DateTime.now())) {
+      debugPrint('[StatsWidget] Base is from ${base.dayKey}, refreshing before tick');
       await refreshStats();
       return;
     }
-    _localAddedToday += seconds;
-    _localAddedWeek += seconds;
+    _localAdded += seconds;
     try {
-      await HomeWidget.saveWidgetData<int>(
-        'widget_stats_today',
-        _todayBase + _localAddedToday,
-      );
-      await HomeWidget.saveWidgetData<int>(
-        'widget_stats_week',
-        _weekBase + _localAddedWeek,
-      );
+      if (base == null) {
+        // With no fetch yet this run there is nothing to add today onto, and
+        // writing the days would wipe the earlier ones the widget still shows.
+        await HomeWidget.saveWidgetData<int>('widget_stats_today', _localAdded);
+        await HomeWidget.saveWidgetData<int>('widget_stats_week', _localAdded);
+      } else {
+        await _saveWeekStats(base.plus(_localAdded));
+      }
       await _updateStatsWidget();
     } catch (e) {
       debugPrint('[StatsWidget] Local add failed: $e');
     }
+  }
+
+  /// The app's accent as the dark theme shows it, to sit on the widget's
+  /// dark card.
+  Future<int> _statsAccent() async {
+    final seed = await PlayerSettings.getColorSource() == 'manual'
+        ? await PlayerSettings.getManualSeedColor()
+        : (await PlayerSettings.getCoverSeedColor() ?? 0xFF7C6FBF);
+    final accent = ColorScheme.fromSeed(
+      seedColor: Color(seed),
+      brightness: Brightness.dark,
+    ).primary;
+    // Signed, or Android stores an opaque color as a long and getInt throws.
+    return accent.toARGB32().toSigned(32);
   }
 
   Future<ApiService?> _buildApiService() async {
@@ -1168,52 +1805,11 @@ class HomeWidgetService {
     return {};
   }
 
-  String _dateKey(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
-  double _daySeconds(Map<String, dynamic> map, String key) {
-    final val = map[key];
-    if (val is num) return val.toDouble();
-    if (val is Map) {
-      final t = val['timeListening'];
-      if (t is num && t > 0) return t.toDouble();
-      final total = val['totalTime'];
-      if (total is num) return total.toDouble();
-    }
-    return 0;
-  }
-
-  double _todaySeconds(Map<String, dynamic> dailyMap) =>
-      _daySeconds(dailyMap, _dateKey(DateTime.now()));
-
-  /// Start of the week through today. Must match `_weekSeconds` on the stats
-  /// page, or the widget and the app disagree about the same "This week"
-  /// number. There's no BuildContext here, which is why the week start is a
-  /// stored setting rather than read from MaterialLocalizations.
-  double _weekSeconds(Map<String, dynamic> dailyMap, int weekStart) {
-    final now = DateTime.now();
-    final daysIn = (now.weekday % 7 - weekStart + 7) % 7;
-    double total = 0;
-    for (int i = daysIn; i >= 0; i--) {
-      total += _daySeconds(
-          dailyMap, _dateKey(DateTime(now.year, now.month, now.day - i)));
-    }
-    return total;
-  }
-
   int _currentStreak(Map<String, dynamic> dailyMap) {
-    int streak = 0;
-    final now = DateTime.now();
-    final startOffset = _daySeconds(dailyMap, _dateKey(now)) > 0 ? 0 : 1;
-    for (int i = startOffset; i < 365; i++) {
-      if (_daySeconds(dailyMap, _dateKey(now.subtract(Duration(days: i)))) >
-          0) {
-        streak++;
-      } else {
-        break;
-      }
-    }
-    return streak;
+    return calendarStreakDays(
+      DateTime.now(),
+      (day) => statsDaySeconds(dailyMap, statsDateKey(day)) > 0,
+    );
   }
 
   int _countBooksFinishedThisYear(
@@ -1247,8 +1843,14 @@ class HomeWidgetService {
 
   Future<void> _updateCoverArt(String itemId) async {
     final player = AudioPlayerService();
-    final coverUrl = player.currentCoverUrl;
-    final cacheKey = '$itemId|$coverUrl';
+    var coverUrl = player.currentCoverUrl;
+    // BookOrbit has a picture for each cover shape, and the player's own
+    // address keeps the shape the book started with.
+    final api = player.currentApi;
+    final shaped = api != null && coverUrl != null && BookOrbitMediaProxy.instance.owns(coverUrl);
+    if (shaped) coverUrl = api.getCoverUrl(itemId);
+    // The version moves when the cover is replaced on the server.
+    final cacheKey = '$itemId|$coverUrl|${_coverVersion(itemId)}';
     if (_lastCoverItemId == cacheKey) {
       debugPrint('[WidgetDebug] cover unchanged, skipping (key=$cacheKey)');
       return;
@@ -1257,50 +1859,42 @@ class HomeWidgetService {
 
     String? coverPath;
     String source = 'none';
+    var sharedName = '$itemId.jpg';
+    var fetched = false;
 
     try {
-      // Check for a locally downloaded cover first.
+      // A cover picked on this device wins. Then the server's on BookOrbit,
+      // so the widget shows the shape the app does, then a downloaded one.
+      final overrides = MetadataOverrideService();
       final downloadService = DownloadService();
-      if (downloadService.isDownloaded(itemId)) {
-        coverPath = await downloadService.getLocalCoverPath(itemId);
-        source = 'download';
+      if (await overrides.saveCover(itemId)) {
+        coverPath = overrides.coverFileFor(itemId);
+        if (coverPath != null) sharedName = coverPath.split('/').last;
+        source = 'picked';
+      } else {
+        if (shaped) {
+          coverPath = await _fetchWidgetCover(itemId, coverUrl!);
+          fetched = coverPath != null;
+        }
+        if (coverPath == null && downloadService.isDownloaded(itemId)) {
+          coverPath = await downloadService.getLocalCoverPath(itemId);
+          source = 'download';
+        }
+        if (coverPath == null && !shaped && coverUrl != null && coverUrl.isNotEmpty) {
+          coverPath = await _fetchWidgetCover(itemId, coverUrl);
+          fetched = coverPath != null;
+        }
+        if (fetched) {
+          source = 'network';
+        } else if (coverPath == null) {
+          source = 'network_failed';
+        }
       }
 
-      // If no local cover, download from server to a temp/shared file.
-      if (coverPath == null) {
-        if (coverUrl != null && coverUrl.isNotEmpty) {
-          final coverDir = await _getCoverDirectory();
-          final coverFile = File('${coverDir.path}/$itemId.jpg');
-
-          // The player's cover URL asks the server for 400px, which is plenty
-          // for a notification and soft on a large home screen widget - a big
-          // tile is around 1000px on a modern phone, so 400 gets upscaled 2.5x.
-          // Ask for a bigger one just for the widget file. The Kotlin side caps
-          // what it actually hands to RemoteViews, so this only improves the
-          // source it has to work from.
-          var widgetCoverUrl = coverUrl.replaceAllMapped(
-            RegExp(r'([?&])width=\d+'),
-            (m) => '${m[1]}width=$_widgetCoverWidth',
-          );
-          if (BookOrbitMediaProxy.instance.owns(widgetCoverUrl)) {
-            await BookOrbitMediaProxy.instance.ensureRunning();
-            widgetCoverUrl = widgetCoverUrl.replaceFirst('/thumbnail?', '/cover?');
-          }
-          final response = await http
-              .get(Uri.parse(widgetCoverUrl))
-              .timeout(const Duration(seconds: 10));
-          if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
-            await coverFile.writeAsBytes(response.bodyBytes);
-            coverPath = coverFile.path;
-            source = 'network';
-          } else {
-            source = 'network_failed(${response.statusCode})';
-          }
-        }
-      } else if (Platform.isIOS && _groupContainerPath != null) {
+      if (coverPath != null && !fetched && AppPlatform.isIOS && _groupContainerPath != null) {
         // On iOS, local cover is in the app sandbox - copy to shared container.
         final sharedDir = await _getCoverDirectory();
-        final sharedFile = File('${sharedDir.path}/$itemId.jpg');
+        final sharedFile = File('${sharedDir.path}/$sharedName');
         if (!sharedFile.existsSync()) {
           await File(coverPath).copy(sharedFile.path);
         }
@@ -1326,13 +1920,213 @@ class HomeWidgetService {
     } catch (e) {
       debugPrint('[WidgetDebug] cover save failed: $e');
     }
+    if (AppPlatform.isAndroid) WidgetLookService.instance.coverReady(itemId, exists ? coverPath : null);
+  }
+
+  /// The server's cover saved for the widget, or null when it could not be
+  /// had. The player's address asks for 400px, which a large widget would
+  /// stretch, so a bigger one is asked for; the widget caps what it draws.
+  Future<String?> _fetchWidgetCover(String itemId, String coverUrl) async {
+    try {
+      var url = coverUrl.replaceAllMapped(
+        RegExp(r'([?&])width=\d+'),
+        (m) => '${m[1]}width=$_widgetCoverWidth',
+      );
+      if (BookOrbitMediaProxy.instance.owns(url)) {
+        await BookOrbitMediaProxy.instance.ensureRunning();
+        url = url.replaceFirst('/thumbnail?', '/cover?');
+      }
+      final response = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 10));
+      if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+        debugPrint('[WidgetDebug] cover fetch refused: ${response.statusCode}');
+        return null;
+      }
+      final dir = await _getCoverDirectory();
+      final file = File('${dir.path}/$itemId.jpg');
+      await file.writeAsBytes(response.bodyBytes);
+      return file.path;
+    } catch (e) {
+      debugPrint('[WidgetDebug] cover fetch failed: $e');
+      return null;
+    }
+  }
+
+  /// Saves the Continue widget's books soon, folding many calls into one.
+  /// [now] saves straight away, for the app going to the background.
+  void _scheduleBooksWrite({bool now = false}) {
+    if (!AppPlatform.isAndroid && !AppPlatform.isIOS) return;
+    // Joins the wait already running, so a steady stream of calls still saves.
+    if (!now && _booksWait?.isActive == true) return;
+    _booksWait?.cancel();
+    _booksWait = Timer(now ? Duration.zero : const Duration(seconds: 2), () => unawaited(_writeWidgetBooks()));
+  }
+
+  bool _writingBooks = false;
+  bool _booksAgain = false;
+
+  Future<void> _writeWidgetBooks() async {
+    if (_writingBooks) {
+      _booksAgain = true;
+      return;
+    }
+    _writingBooks = true;
+    try {
+      await _saveWidgetBooks();
+    } catch (e) {
+      debugPrint('[WidgetDebug] widget books failed: $e');
+    } finally {
+      _writingBooks = false;
+      if (_booksAgain) {
+        _booksAgain = false;
+        _scheduleBooksWrite();
+      }
+    }
+  }
+
+  Future<void> _saveWidgetBooks() async {
+    final context = rootNavigatorKey.currentContext;
+    if (context == null) return;
+    final LibraryProvider lib;
+    final ApiService? api;
+    try {
+      lib = Provider.of<LibraryProvider>(context, listen: false);
+      api = Provider.of<AuthProvider>(context, listen: false).apiService;
+    } catch (_) {
+      return;
+    }
+    if (!identical(_booksSource, lib)) {
+      _booksSource?.removeListener(_scheduleBooksWrite);
+      _booksSource = lib;
+      lib.addListener(_scheduleBooksWrite);
+    }
+
+    final player = AudioPlayerService();
+    final liveId = player.hasBook ? player.currentItemId : null;
+    final liveEp = liveId == null ? null : player.currentEpisodeId;
+    final liveKey = liveId == null ? null : (liveEp == null ? liveId : '$liveId|$liveEp');
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    Map<String, dynamic>? progressOf(String id, String? ep) {
+      final data = ep == null ? lib.getProgressData(id) : lib.getEpisodeProgressData(id, ep);
+      if (id != liveId || ep != liveEp) return data;
+      // The loaded book is ahead of its saved progress, and the last played.
+      final duration = player.totalDuration;
+      return {
+        ...?data,
+        'currentTime': player.position.inMilliseconds / 1000.0,
+        if (duration > 0) 'duration': duration,
+        'lastUpdate': nowMs,
+      };
+    }
+
+    final pinnedRaw = await HomeWidget.getWidgetData<String>('widget_continue_pinned');
+    final pinned = {
+      for (final k in (pinnedRaw ?? '').split(','))
+        if (k.trim().isNotEmpty) k.trim(),
+    };
+    final keys = List<String>.of(lib.absorbingBookIds);
+    final items = Map<String, Map<String, dynamic>>.of(lib.absorbingItemCache);
+    final speedAdjusted = await PlayerSettings.getSpeedAdjustedTime();
+    // Speeds are only looked up for the books that make the list.
+    final firstPass = buildWidgetBooks(keys: keys, items: items, progressOf: progressOf, speedAdjusted: false, pinned: pinned);
+    final speeds = <String, double>{};
+    if (speedAdjusted) {
+      for (final b in firstPass) {
+        if (speeds.containsKey(b.id)) continue;
+        speeds[b.id] = b.id == liveId
+            ? player.speed
+            : (await PlayerSettings.getBookSpeed(b.id) ??
+                await PlayerSettings.defaultSpeedFor(libraryId: lib.libraryIdOf(b.id)));
+      }
+    }
+    final books = speedAdjusted
+        ? buildWidgetBooks(
+            keys: keys,
+            items: items,
+            progressOf: progressOf,
+            speedOf: (id) => speeds[id] ?? 1.0,
+            pinned: pinned,
+          )
+        : firstPass;
+
+    final withCovers = <WidgetBook>[];
+    for (final b in books) {
+      final cover = await _bookCoverPath(b.id, lib, api) ?? '';
+      withCovers.add(b.withCover(AppPlatform.isIOS ? await _coverInGroup(b.id, cover) : cover));
+    }
+    final sig = widgetBooksSignature(withCovers, liveKey: player.isPlaying ? liveKey : null);
+    if (sig == _booksSig) return;
+    await HomeWidget.saveWidgetData<String>('widget_books', encodeWidgetBooks(withCovers));
+    _booksSig = sig;
+    await _saveWidgetText();
+    await _updateContinueWidget();
+    debugPrint('[WidgetDebug] widget books saved: ${withCovers.length}');
+  }
+
+  /// A cover file for [itemId] for the Continue widget. Fetched only when
+  /// there is none yet or the book changed on the server since.
+  Future<String?> _bookCoverPath(String itemId, LibraryProvider lib, ApiService? api) async {
+    try {
+      final overrides = MetadataOverrideService();
+      if (await overrides.saveCover(itemId)) {
+        final picked = overrides.coverFileFor(itemId);
+        if (picked != null && File(picked).existsSync()) return picked;
+      }
+      final downloads = DownloadService();
+      if (downloads.isDownloaded(itemId)) {
+        final local = await downloads.getLocalCoverPath(itemId);
+        if (local != null && File(local).existsSync()) return local;
+      }
+      if (api == null) return null;
+      final coverUrl = api.getCoverUrl(itemId);
+      final from = '$coverUrl|${_coverVersion(itemId)}';
+      final known = _bookCovers[itemId];
+      if (known != null && known.from == from && File(known.path).existsSync()) return known.path;
+      final file = File('${(await _getCoverDirectory()).path}/$itemId.jpg');
+      if (known == null && file.existsSync()) {
+        final changed = lib.itemUpdatedAt(itemId) ?? 0;
+        if (file.lastModifiedSync().millisecondsSinceEpoch >= changed) {
+          _bookCovers[itemId] = (from: from, path: file.path);
+          return file.path;
+        }
+      }
+      final fetched = await _fetchWidgetCover(itemId, coverUrl);
+      if (fetched != null) _bookCovers[itemId] = (from: from, path: fetched);
+      return fetched ?? (file.existsSync() ? file.path : null);
+    } catch (e) {
+      debugPrint('[WidgetDebug] book cover failed for $itemId: $e');
+      return null;
+    }
+  }
+
+  /// The iPhone widget can only read files in the App Group, so a cover kept
+  /// anywhere else is copied there. Empty when there is no readable copy.
+  Future<String> _coverInGroup(String itemId, String path) async {
+    final group = _groupContainerPath;
+    if (path.isEmpty || group == null) return '';
+    if (path.startsWith(group)) return path;
+    try {
+      final source = File(path);
+      if (!source.existsSync()) return '';
+      final name = path.split('/').last;
+      final dot = name.lastIndexOf('.');
+      final ext = dot > 0 && name.length - dot <= 6 ? name.substring(dot) : '.jpg';
+      final safeId = itemId.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      final copy = File('${(await _getCoverDirectory()).path}/book_$safeId$ext');
+      if (!copy.existsSync() || copy.lastModifiedSync().isBefore(source.lastModifiedSync())) {
+        await source.copy(copy.path);
+      }
+      return copy.path;
+    } catch (e) {
+      debugPrint('[WidgetDebug] cover copy failed for $itemId: $e');
+      return '';
+    }
   }
 
   /// Returns the directory for widget cover art.
   /// On iOS, uses the App Group shared container so the widget extension can
   /// read the files. On Android, uses the app's temp directory.
   Future<Directory> _getCoverDirectory() async {
-    if (Platform.isIOS && _groupContainerPath != null) {
+    if (AppPlatform.isIOS && _groupContainerPath != null) {
       final dir = Directory('$_groupContainerPath/widget_covers');
       if (!dir.existsSync()) dir.createSync(recursive: true);
       return dir;
@@ -1345,8 +2139,8 @@ class HomeWidgetService {
 
   void _startProgressTimer() {
     if (_progressTimer?.isActive == true) return;
-    _progressTimer = Timer.periodic(const Duration(seconds: 120), (_) {
-      if (_backgrounded) {
+    _progressTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (_backgrounded && !AppPlatform.isAndroid) {
         // Off-screen, widget reloads are budgeted by iOS and pointless, but
         // the np_* stash must keep tracking background playback: it is what
         // the cold-launch Now Playing primer and the post-kill resume read.
@@ -1358,6 +2152,13 @@ class HomeWidgetService {
           return;
         }
         _stashPlaybackStateForNativeCore(player);
+        return;
+      }
+      // On Android the home screen is in view exactly while the app is in
+      // the background, and a widget update is cheap, so the text that moves
+      // (time left, percent, chapter) keeps up by the minute there.
+      if (_backgrounded && !AudioPlayerService().isPlaying) {
+        _stopProgressTimer();
         return;
       }
       _scheduleUpdate();
@@ -1379,6 +2180,7 @@ class HomeWidgetService {
 
   void onAppBackgrounded() {
     _backgrounded = true;
+    _scheduleBooksWrite(now: true);
     // While playing, the progress timer stays alive in stash-only mode (see
     // _startProgressTimer) so the position the primer and post-kill resume
     // read keeps up with background playback.

@@ -158,6 +158,10 @@ dependencies {
     // SAF document moves for custom download folders (MainActivity.moveBookToSaf).
     implementation("androidx.documentfile:documentfile:1.0.1")
 
+    // The player's own file reader, for books Android's reader finds no audio
+    // in (AudioWindowExtractor). Same version the player package brings.
+    implementation("androidx.media3:media3-exoplayer:1.6.1")
+
     // Baseline armv8-a whisper engine for CPUs without dotprod/fp16 (Boox
     // Palma and friends); the plugin's Dart side picks it over the fast lib
     // at runtime.
@@ -171,6 +175,12 @@ dependencies {
         "com.google.android.gms:play-services-cast-framework:21.5.0",
         "com.google.android.gms:play-services-wearable:19.0.0",
         "org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0",
+        // Opens the watch app on the watch when the phone starts playing.
+        // Its result is a Guava ListenableFuture; Guava already ships in
+        // the app at runtime (same version), this only puts it on the
+        // compile classpath.
+        "androidx.wear:wear-remote-interactions:1.2.0",
+        "com.google.guava:guava:33.3.1-android",
     )
     gmsImpl.forEach {
         add("githubImplementation", it)

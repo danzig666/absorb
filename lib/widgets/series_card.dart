@@ -2,11 +2,15 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import '../l10n/app_localizations.dart';
 import 'cover_badges.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
+import 'book_details_card.dart';
 import 'series_books_sheet.dart';
+import '../utils/local_path.dart';
 
 class SeriesCard extends StatelessWidget {
   final Map<String, dynamic> series;
@@ -27,13 +31,8 @@ class SeriesCard extends StatelessWidget {
     final books = series['books'] as List<dynamic>? ?? [];
     final bookCount = books.length;
 
-    // Gather up to 4 cover URLs
-    final coverUrls = books
-        .take(4)
-        .map((b) {
-          final bookId = (b as Map<String, dynamic>)['id'] as String? ?? '';
-          return bookId.isNotEmpty ? lib.getCoverUrl(bookId) : null;
-        })
+    final coverUrls = seriesPileOrder(lib, [for (final b in books) (b as Map<String, dynamic>)['id'] as String? ?? ''])
+        .map((id) => id.isNotEmpty ? lib.getCoverUrl(id) : null)
         .toList();
 
     // Calculate series progress
@@ -60,6 +59,7 @@ class SeriesCard extends StatelessWidget {
             seriesName: name,
             seriesId: seriesId,
             books: const [],
+            coverIds: [for (final b in books) (b as Map<String, dynamic>)['id'] as String? ?? ''],
             serverUrl: auth.serverUrl,
             token: auth.token,
           );
@@ -72,7 +72,7 @@ class SeriesCard extends StatelessWidget {
           // Stacked covers
           AspectRatio(
             aspectRatio: coverAspectRatio,
-            child: _StackedCovers(
+            child: CoverOrigin.pile(pile: coverUrls.length.clamp(1, 4), child: _StackedCovers(
               coverUrls: coverUrls,
               numBooks: bookCount,
               mediaHeaders: lib.mediaHeaders,
@@ -80,7 +80,7 @@ class SeriesCard extends StatelessWidget {
               seriesProgress: seriesProgress,
               booksFinished: finished,
               coverAspectRatio: coverAspectRatio,
-            ),
+            )),
           ),
           const SizedBox(height: 5),
           Padding(
@@ -234,11 +234,11 @@ class _StackedCovers extends StatelessWidget {
   Widget _coverImage(String? url) {
     if (url == null) return _placeholder();
     // Series stacked covers are always cropped to fit - no blur padding needed
-    if (url.startsWith('/')) {
+    if (isLocalFilePath(url)) {
       return Image.file(File(url), fit: BoxFit.cover,
           errorBuilder: (_, __, ___) => _placeholder());
     }
-    return CachedNetworkImage(imageUrl: url, fit: BoxFit.cover,
+    return CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, imageUrl: url, fit: BoxFit.cover,
         httpHeaders: mediaHeaders, placeholder: (_, __) => _placeholder(),
         errorWidget: (_, __, ___) => _placeholder());
   }

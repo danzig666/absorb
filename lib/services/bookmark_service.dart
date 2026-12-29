@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/episode_key.dart';
 import 'api_service.dart';
 import 'scoped_prefs.dart';
+import 'server_backend.dart';
 import 'settings_sync_service.dart';
 import 'user_account_service.dart';
 
@@ -111,19 +112,68 @@ class Bookmark {
 
 /// Stores per-book bookmarks in SharedPreferences with server sync.
 ///
-/// Podcast episodes are keyed by the compound "showId-episodeId" key. Those
-/// stay on the device: an ABS bookmark carries a library item id and nothing
-/// else, so a pushed episode bookmark would come back attached to the whole
-/// show, landing every episode's marks in one pile at times that mean nothing
-/// outside the episode they were made in. They travel between devices in the
-/// settings backup instead, which is why every local change nudges the sync.
+/// Podcast episodes are keyed by the compound "showId-episodeId" key. On
+/// Audiobookshelf those stay on the device: an ABS bookmark carries a library
+/// item id and nothing else, so a pushed episode bookmark would come back
+/// attached to the whole show, landing every episode's marks in one pile at
+/// times that mean nothing outside the episode they were made in. They travel
+/// between devices in the settings backup instead, which is why every local
+/// change nudges the sync. On BookOrbit the podcasts are the companion's, and
+/// it keeps episode bookmarks, so they sync like a book's.
 class BookmarkService {
   static final BookmarkService _instance = BookmarkService._();
   factory BookmarkService() => _instance;
   BookmarkService._();
 
   static const int _maxBookmarksPerBook = 100;
+
+  /// Episode bookmarks with no server to keep them.
+  static bool _staysOnDevice(String itemId) =>
+      isEpisodeKey(itemId) && !ServerBackend.active.isBookOrbit;
+
+  // Episodes whose bookmarks made on this device before the companion kept
+  // them have been handed over, so the first sync uploads them instead of
+  // reading their absence on the companion as deleted elsewhere.
+  static const _handedOverKey = 'bookmarks_episodes_handed_over';
   static const _keyPrefix = 'bookmarks_';
+  // Books whose server answered that it has no place for bookmarks (a
+  // narrated EPUB on BookOrbit, whose audio is not an audiobook there).
+  // Theirs stay on this phone and are never pushed or pruned against the
+  // server's list.
+  static const _noServerPlaceKey = 'bookmarks_no_server_place';
+
+  /// Bumps on every change to any book's bookmarks, for whoever mirrors
+  /// them (the watch gets the playing book's list).
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
+
+  Future<void> _store(String key, List<String> rows) async {
+    await ScopedPrefs.setStringList(key, rows);
+    changes.value++;
+  }
+
+  Future<bool> _serverHasNoPlace(String itemId) async =>
+      (await ScopedPrefs.getStringList(_noServerPlaceKey)).contains(itemId);
+
+  Future<void> _setServerHasNoPlace(String itemId, bool noPlace) async {
+    final list = (await ScopedPrefs.getStringList(_noServerPlaceKey)).toList();
+    if (noPlace == list.contains(itemId)) return;
+    if (noPlace) {
+      list.add(itemId);
+    } else {
+      list.remove(itemId);
+    }
+    await ScopedPrefs.setStringList(_noServerPlaceKey, list);
+  }
+
+  /// After a failed push: true when the server said it has no place for
+  /// this book's bookmarks, in which case they are kept here for good.
+  Future<bool> _keptOnPhone(ApiService api, String itemId, Bookmark b) async {
+    if (api.lastBookmarkCreateStatus != 404) return false;
+    await _setServerHasNoPlace(itemId, true);
+    debugPrint('[Bookmarks] The server has no place for bookmarks in $itemId - '
+        '"${b.title}" at ${b.formattedPosition} stays on this phone');
+    return true;
+  }
   // Persisted via ScopedPrefs so offline pending state survives app restart.
   static const _pendingCreatesKey = 'bookmarks_pending_creates';
   static const _pendingDeletesKey = 'bookmarks_pending_deletes';
@@ -174,12 +224,12 @@ class BookmarkService {
     // push that the server can only 404, so clear out any that are still
     // sitting in the queue instead of retrying them forever.
     final strandedCreates =
-        _unpushed.where((k) => isEpisodeKey(k.split('::').first)).toList();
+        _unpushed.where((k) => _staysOnDevice(k.split('::').first)).toList();
     if (strandedCreates.isNotEmpty) {
       _unpushed.removeAll(strandedCreates);
       await _persistUnpushed();
     }
-    final strandedDeletes = _pendingDeletes.keys.where(isEpisodeKey).toList();
+    final strandedDeletes = _pendingDeletes.keys.where(_staysOnDevice).toList();
     if (strandedDeletes.isNotEmpty) {
       for (final k in strandedDeletes) {
         _pendingDeletes.remove(k);
@@ -249,12 +299,12 @@ class BookmarkService {
       existing.removeRange(0, existing.length - _maxBookmarksPerBook);
     }
 
-    await ScopedPrefs.setStringList(key, existing);
+    await _store(key, existing);
     debugPrint('[Bookmarks] Added "${bookmark.title}" at ${bookmark.formattedPosition}');
 
     await _ensureHydrated();
 
-    if (isEpisodeKey(itemId)) {
+    if (_staysOnDevice(itemId)) {
       SettingsSyncService().noteLocalChange();
       return bookmark;
     }
@@ -267,13 +317,40 @@ class BookmarkService {
     final unpushedKey = '$itemId::${positionSeconds.toStringAsFixed(1)}';
     _unpushed.add(unpushedKey);
     await _persistUnpushed();
-    if (api != null &&
-        await api.createBookmark(itemId, time: positionSeconds, title: bookmark.serverTitle)) {
-      _unpushed.remove(unpushedKey);
-      await _persistUnpushed();
+    if (api != null) {
+      final pushed = await api.createBookmark(itemId, time: positionSeconds, title: bookmark.serverTitle);
+      if (pushed) await _setServerHasNoPlace(itemId, false);
+      if (pushed || await _keptOnPhone(api, itemId, bookmark)) {
+        _unpushed.remove(unpushedKey);
+        await _persistUnpushed();
+      }
+      // A server that keeps the bookmark by sentence puts it at the start of
+      // the sentence; the phone's copy follows, so the two never drift apart
+      // and the next sync has nothing to undo.
+      final at = api.lastBookmarkCreatedTime;
+      if (pushed && at != null && (at - positionSeconds).abs() >= 1.0) {
+        return await _moveToServerSpot(itemId, bookmark, at);
+      }
     }
 
     return bookmark;
+  }
+
+  Future<Bookmark> _moveToServerSpot(String itemId, Bookmark bookmark, double at) async {
+    final moved = Bookmark(
+      id: bookmark.id,
+      positionSeconds: at,
+      created: bookmark.created,
+      title: bookmark.title,
+      note: bookmark.note,
+    );
+    final all = await getBookmarks(itemId);
+    final i = all.indexWhere((b) => b.id == bookmark.id);
+    if (i < 0) return bookmark;
+    all[i] = moved;
+    await _saveAll(itemId, all);
+    debugPrint('[Bookmarks] "${bookmark.title}" landed on its sentence at ${moved.formattedPosition}');
+    return moved;
   }
 
   /// Update a bookmark's title and/or note.
@@ -308,9 +385,9 @@ class BookmarkService {
       }
     }
 
-    await ScopedPrefs.setStringList(key, updated);
+    await _store(key, updated);
 
-    if (isEpisodeKey(itemId)) {
+    if (_staysOnDevice(itemId)) {
       SettingsSyncService().noteLocalChange();
       return;
     }
@@ -358,12 +435,12 @@ class BookmarkService {
       }
     }
     if (oldTime == null) return; // bookmark not found
-    await ScopedPrefs.setStringList(key, updated);
+    await _store(key, updated);
     if ((oldTime - newPos).abs() < 0.05) return; // no real change
 
     await _ensureHydrated();
 
-    if (isEpisodeKey(itemId)) {
+    if (_staysOnDevice(itemId)) {
       SettingsSyncService().noteLocalChange();
       debugPrint('[Bookmarks] Moved $bookmarkId: ${oldTime}s -> ${newPos}s (local)');
       return;
@@ -385,7 +462,10 @@ class BookmarkService {
       deletedOk = await api.deleteBookmark(itemId, time: oldTime);
       createdOk = await api.createBookmark(itemId, time: newPos, title: serverTitle ?? '');
     }
-    if (createdOk) _unpushed.remove(newKey);
+    if (createdOk ||
+        (api != null && await _serverHasNoPlace(itemId))) {
+      _unpushed.remove(newKey);
+    }
     if (!deletedOk) _pendingDeletes.putIfAbsent(itemId, () => {}).add(oldTime);
     await _persistUnpushed();
     await _persistPendingDeletes();
@@ -416,12 +496,12 @@ class BookmarkService {
       }
     }
 
-    await ScopedPrefs.setStringList(key, updated);
+    await _store(key, updated);
     debugPrint('[Bookmarks] Deleted bookmark $bookmarkId');
 
     await _ensureHydrated();
 
-    if (isEpisodeKey(itemId)) {
+    if (_staysOnDevice(itemId)) {
       SettingsSyncService().noteLocalChange();
       return;
     }
@@ -457,12 +537,20 @@ class BookmarkService {
   /// Merges local and server bookmarks by position (time).
   /// If [preloadedServerBookmarks] is provided, uses that instead of fetching.
   Future<void> syncBookmarks(String itemId, ApiService api, {List<Map<String, dynamic>>? preloadedServerBookmarks}) async {
-    // Episode bookmarks never reach the server, so there is nothing to merge -
+    // Episode bookmarks with no server to keep them have nothing to merge -
     // and an empty server list here would read as "deleted everywhere" and
     // wipe them.
-    if (isEpisodeKey(itemId)) return;
+    if (_staysOnDevice(itemId)) return;
     try {
       await _ensureHydrated();
+      final handOver = isEpisodeKey(itemId) &&
+          !(await ScopedPrefs.getStringList(_handedOverKey)).contains(itemId);
+      if (handOver) {
+        for (final b in await getBookmarks(itemId)) {
+          _unpushed.add('$itemId::${b.positionSeconds.toStringAsFixed(1)}');
+        }
+        await _persistUnpushed();
+      }
 
       // Flush any pending deletes first. Keep entries that still failed so we
       // can retry next sync instead of silently dropping them.
@@ -502,7 +590,7 @@ class BookmarkService {
           final key = '$_keyPrefix$itemId';
           final existing = (await ScopedPrefs.getStringList(key)).toList();
           existing.add(jsonEncode(serverBm.toJson()));
-          await ScopedPrefs.setStringList(key, existing);
+          await _store(key, existing);
           debugPrint('[Bookmarks] Synced from server: "${serverBm.title}" at ${serverBm.formattedPosition}');
         } else if (serverBm.serverTitle != localMatch.serverTitle && serverBm.created.isAfter(localMatch.created)) {
           // Server is newer - take its title and note (fromServer already
@@ -521,10 +609,15 @@ class BookmarkService {
       final kept = <Bookmark>[];
       bool localChanged = false;
       bool unpushedChanged = false;
+      var noServerPlace = await _serverHasNoPlace(itemId);
       for (final lb in refreshedLocal) {
         final serverMatch = serverBookmarks.whereType<Map<String, dynamic>>().where((sb) =>
             posMatch((sb['time'] as num?)?.toDouble() ?? 0, lb.positionSeconds)).firstOrNull;
         if (serverMatch != null) {
+          kept.add(lb);
+          continue;
+        }
+        if (noServerPlace) {
           kept.add(lb);
           continue;
         }
@@ -538,6 +631,10 @@ class BookmarkService {
             _unpushed.remove(unpushedKey);
             unpushedChanged = true;
             debugPrint('[Bookmarks] Pushed offline bookmark: "${lb.title}" at ${lb.formattedPosition}');
+          } else if (await _keptOnPhone(api, itemId, lb)) {
+            noServerPlace = true;
+            _unpushed.remove(unpushedKey);
+            unpushedChanged = true;
           } else {
             debugPrint('[Bookmarks] Push failed, will retry: "${lb.title}" at ${lb.formattedPosition}');
           }
@@ -549,6 +646,10 @@ class BookmarkService {
       }
       if (localChanged) await _saveAll(itemId, kept);
       if (unpushedChanged) await _persistUnpushed();
+      if (handOver) {
+        await ScopedPrefs.setStringList(
+            _handedOverKey, [...await ScopedPrefs.getStringList(_handedOverKey), itemId]);
+      }
     } catch (e) {
       debugPrint('[Bookmarks] Sync error: $e');
     }
@@ -557,7 +658,7 @@ class BookmarkService {
   /// Save all bookmarks for an item (used internally after batch updates).
   Future<void> _saveAll(String itemId, List<Bookmark> bookmarks) async {
     final key = '$_keyPrefix$itemId';
-    await ScopedPrefs.setStringList(key, bookmarks.map((b) => jsonEncode(b.toJson())).toList());
+    await _store(key, bookmarks.map((b) => jsonEncode(b.toJson())).toList());
   }
 
   /// Get all bookmarks across all books for the current account, keyed by itemId.
@@ -575,7 +676,12 @@ class BookmarkService {
       // are Strings, not String lists. getStringList() throws on them, which
       // used to leave the Bookmarks screen spinning forever for any account
       // that had made offline bookmark changes. Skip them (and guard defensively).
-      if (itemId == 'pending_creates' || itemId == 'pending_deletes') continue;
+      if (itemId == 'pending_creates' ||
+          itemId == 'pending_deletes' ||
+          itemId == 'episodes_handed_over' ||
+          itemId == 'no_server_place') {
+        continue;
+      }
       final List<String> stored;
       try {
         stored = prefs.getStringList(key) ?? [];

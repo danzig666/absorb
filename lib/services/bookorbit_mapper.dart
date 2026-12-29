@@ -119,6 +119,8 @@ class BookOrbitMapper {
         'name': u['name'],
         'isSuperuser': superuser,
         'permissions': perms,
+        'provisioningMethod': u['provisioningMethod'],
+        'authenticationMethod': u['authenticationMethod'],
         'timezone': (u['settings'] as Map?)?['timezone'],
       },
     };
@@ -310,7 +312,10 @@ class BookOrbitMapper {
     final narrated = audioFiles.isEmpty ? narratedEpub(contentFiles) : null;
     final narrationSeconds =
         ((narrated?['mediaOverlay'] as Map?)?['durationSeconds'] as num?)?.toDouble() ?? 0;
-    final ebook = narrated ?? _primaryEbook(contentFiles);
+    // A read along EPUB beside the audiobook it matches: the copy to read, so
+    // read along follows its timings while the audiobook plays.
+    final readAlong = audioFiles.isEmpty ? null : matchingReadAlong(detail, contentFiles);
+    final ebook = narrated ?? readAlong?.file ?? _primaryEbook(contentFiles);
     final ebookFormat = ebook == null ? null : _format(ebook);
     final duration = narrated != null
         ? narrationSeconds
@@ -331,19 +336,17 @@ class BookOrbitMapper {
       'duration': duration,
       'size': size,
       'tracks': tracks,
-      'ebookFile': ebook == null
-          ? null
-          : {
-              'ino': _str(ebook['id']),
-              'ebookFormat': ebookFormat,
-              'metadata': {
-                'filename': ebook['filename'] ?? 'book.$ebookFormat',
-                'ext': '.$ebookFormat',
-                'size': ebook['sizeBytes'] ?? 0,
-              },
-            },
+      'ebookFile': ebook == null ? null : _ebookFileEntry(ebook),
       'ebookFormat': ebookFormat,
       if (narrated != null) 'narration': {'fileId': _str(narrated['id']), 'duration': narrationSeconds},
+      if (readAlong != null)
+        'readAlongEpub': {
+          'fileId': _str(readAlong.file['id']),
+          'duration': readAlong.narration,
+          'audioDuration': readAlong.audio,
+          if (_primaryEbook(contentFiles) case final plain? when plain != readAlong.file)
+            'plainEbookFile': _ebookFileEntry(plain),
+        },
       'numTracks': audioFiles.length,
       'numAudioFiles': audioFiles.length,
       'numChapters': chapters.length,
@@ -369,12 +372,14 @@ class BookOrbitMapper {
       'bookOrbit': {
         'coverVersion': src['coverVersion'],
         'audioCover': _hasAudio(files),
+        if (_hasReadAlong(files)) 'readAlong': true,
         'readStatus': src['readStatus'],
         'readingProgress': src['readingProgress'],
         if (detail != null) ...{
           'personalNote': detail['personalNote'],
           'communityRatings': detail['communityRatings'] ?? const [],
           'providerIds': detail['providerIds'] ?? const {},
+          'files': [for (final f in files) _fileInfo(f)],
         },
       },
     };
@@ -638,6 +643,26 @@ class BookOrbitMapper {
   static bool _hasAudio(List<Map<String, dynamic>> files) =>
       files.where(_isContent).any((f) => isAudioFormat(_format(f)));
 
+  /// An EPUB that reads itself aloud, which BookOrbit's covers mark with
+  /// headphones. Its length can still be unknown.
+  static bool _hasReadAlong(List<Map<String, dynamic>> files) => files.where(_isContent).any(
+      (f) => _format(f) == 'epub' && (f['mediaOverlay'] as Map?)?['available'] == true);
+
+  /// One of a book's files as the file info sheet shows it.
+  static Map<String, dynamic> _fileInfo(Map<String, dynamic> f) {
+    final path = f['absolutePath'] as String?;
+    return {
+      'id': _str(f['id']),
+      'filename': f['filename'] ?? path?.split(RegExp(r'[\\/]')).last,
+      'format': _format(f),
+      'role': f['role'],
+      'size': f['sizeBytes'],
+      'duration': f['durationSeconds'],
+      'path': path,
+      'readAlong': _format(f) == 'epub' && (f['mediaOverlay'] as Map?)?['available'] == true,
+    };
+  }
+
   /// An EPUB carrying its own narration (EPUB 3 media overlays) of a known
   /// length, or null.
   static Map<String, dynamic>? narratedEpub(List<Map<String, dynamic>> contentFiles) {
@@ -645,6 +670,40 @@ class BookOrbitMapper {
       if (_format(f) != 'epub') continue;
       final overlay = f['mediaOverlay'] as Map?;
       if (overlay?['available'] == true && ((overlay?['durationSeconds'] as num?) ?? 0) > 0) return f;
+    }
+    return null;
+  }
+
+  static Map<String, dynamic> _ebookFileEntry(Map<String, dynamic> f) {
+    final format = _format(f);
+    return {
+      'ino': _str(f['id']),
+      'ebookFormat': format,
+      if ((f['fileHash'] ?? f['contentVersion']) != null) 'version': '${f['fileHash'] ?? f['contentVersion']}',
+      'metadata': {
+        'filename': f['filename'] ?? 'book.$format',
+        'ext': '.$format',
+        'size': f['sizeBytes'] ?? 0,
+      },
+    };
+  }
+
+  /// The read along EPUB BookOrbit keeps in step with the audiobook: its
+  /// Read-aloud progress sync is on and the two lengths agree. Only a book's
+  /// full details say so.
+  static ({Map<String, dynamic> file, double narration, double audio})? matchingReadAlong(
+    Map<String, dynamic>? detail,
+    List<Map<String, dynamic>> contentFiles,
+  ) {
+    final sync = detail?['readAloudSync'];
+    if (sync is! Map || sync['state'] != 'enabled') return null;
+    final narration = (sync['overlayDurationSeconds'] as num?)?.toDouble() ?? 0;
+    final audio = (sync['audioDurationSeconds'] as num?)?.toDouble() ?? 0;
+    if (narration <= 0 || audio <= 0) return null;
+    for (final f in contentFiles) {
+      if (_str(f['id']) != _str(sync['overlayFileId']) || _format(f) != 'epub') continue;
+      if ((f['mediaOverlay'] as Map?)?['available'] != true) return null;
+      return (file: f, narration: narration, audio: audio);
     }
     return null;
   }
@@ -722,6 +781,18 @@ class BookOrbitMapper {
     return s == 'read' || s == 'skimmed';
   }
 
+  /// The server keeps only the day a book was finished. The moment its
+  /// status last changed is the finish itself when it falls on that day,
+  /// whichever time zone the day was taken in.
+  static int? _finishMoment(Map<String, dynamic>? readStatus) {
+    final changed = ms(readStatus?['updatedAt']);
+    if (changed == null) return null;
+    final day = ms(readStatus?['finishedAt']);
+    if (day == null) return changed;
+    const hour = 3600000;
+    return changed > day - 14 * hour && changed < day + 38 * hour ? changed : null;
+  }
+
   /// Audiobookshelf media progress for a book. [state] is the audiobook
   /// playback state (may be null), [readStatus] the book's UserBookStatus.
   static Map<String, dynamic> progress({
@@ -757,6 +828,11 @@ class BookOrbitMapper {
       'lastUpdate': lastUpdate,
       'startedAt': ms(readStatus?['startedAt']) ?? stateUpdated,
       'finishedAt': finished ? ms(readStatus?['finishedAt']) : null,
+      'finishedMoment': !finished
+          ? null
+          : _finishedStatus(readStatus)
+              ? _finishMoment(readStatus)
+              : (stateUpdated > 0 ? stateUpdated : null),
       'bookOrbitRevision': state?['revision'],
     };
   }
@@ -784,6 +860,7 @@ class BookOrbitMapper {
       'lastUpdate': ms(readStatus?['updatedAt']) ?? 0,
       'startedAt': ms(readStatus?['startedAt']),
       'finishedAt': finished ? ms(readStatus?['finishedAt']) : null,
+      'finishedMoment': finished ? _finishMoment(readStatus) : null,
       'positionUnknown': true,
     };
   }

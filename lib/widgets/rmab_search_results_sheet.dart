@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'adaptive_modal.dart';
+import 'expressive.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -166,14 +170,13 @@ class _RmabSearchSheetContentState extends State<_RmabSearchSheetContent> {
     final l = AppLocalizations.of(context)!;
 
     return ClipRRect(
-      borderRadius:
-          const BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: sheetCorners(context),
       child: Container(
         color: cs.surface,
         child: Column(
           children: [
             // ── Header row ────────────────────────────
-            Padding(
+            SheetHeader(child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 12, 4),
               child: Row(
                 children: [
@@ -187,14 +190,15 @@ class _RmabSearchSheetContentState extends State<_RmabSearchSheetContent> {
                           ?.copyWith(fontWeight: FontWeight.w600),
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.of(context).pop(),
-                    tooltip: l.cancel,
-                  ),
+                  if (!ModalSurface.hasCloseButton(context))
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.of(context).pop(),
+                      tooltip: l.cancel,
+                    ),
                 ],
               ),
-            ),
+            )),
 
             // ── Search field ──────────────────────────
             Padding(
@@ -237,14 +241,14 @@ class _RmabSearchSheetContentState extends State<_RmabSearchSheetContent> {
   Widget _buildBody(
       ColorScheme cs, TextTheme tt, AppLocalizations l) {
     if (_loadingPrefs) {
-      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+      return const Center(child: AdaptiveSpinner(strokeWidth: 2));
     }
     if (_searching) {
       return ListView(
         controller: widget.scrollController,
         children: const [
           SizedBox(height: 80),
-          Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          Center(child: AdaptiveSpinner(strokeWidth: 2)),
         ],
       );
     }
@@ -359,7 +363,7 @@ class _RmabResultRow extends StatelessWidget {
                             child: Icon(Icons.menu_book_rounded,
                                 color: cs.onSurfaceVariant, size: 22),
                           )
-                        : CachedNetworkImage(
+                        : CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
                             imageUrl: book.coverArtUrl!,
                             fit: BoxFit.cover,
                             placeholder: (_, __) => Container(

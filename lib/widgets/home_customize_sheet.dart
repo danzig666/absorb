@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
+import 'adaptive_modal.dart';
 import 'section_labels.dart';
+import '../utils/app_platform.dart';
+import '../utils/haptics.dart';
 
 class HomeCustomizeSheet extends StatefulWidget {
   final ScrollController? scrollController;
@@ -12,32 +14,24 @@ class HomeCustomizeSheet extends StatefulWidget {
   const HomeCustomizeSheet({super.key, this.scrollController});
 
   static void show(BuildContext context) {
-    showModalBottomSheet(
+    showAdaptiveSheetDialog(
       context: context,
-      isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (context) {
+      expand: true,
+      initialChildSize: 0.6,
+      minChildSize: 0.3,
+      maxChildSize: 0.85,
+      builder: (context, scrollController) {
         return GestureDetector(
-          onTap: () => Navigator.pop(context),
-          behavior: HitTestBehavior.opaque,
-          child: DraggableScrollableSheet(
-            initialChildSize: 0.6,
-            minChildSize: 0.3,
-            maxChildSize: 0.85,
-            builder: (context, scrollController) {
-              return GestureDetector(
-                onTap: () {}, // absorb taps on the sheet itself
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).bottomSheetTheme.backgroundColor ??
-                        Theme.of(context).colorScheme.surface,
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                  ),
-                  child: HomeCustomizeSheet(scrollController: scrollController),
-                ),
-              );
-            },
+          onTap: () {}, // absorb taps on the sheet itself
+          child: Container(
+            decoration: BoxDecoration(
+              color: Theme.of(context).bottomSheetTheme.backgroundColor ??
+                  Theme.of(context).colorScheme.surface,
+              borderRadius: sheetCorners(context),
+            ),
+            child: HomeCustomizeSheet(scrollController: scrollController),
           ),
         );
       },
@@ -111,67 +105,63 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
 
     if (!context.mounted) return;
     final l = AppLocalizations.of(context)!;
-    await showModalBottomSheet(
+    await showAdaptiveSheetDialog(
       context: context,
-      isScrollControlled: true,
+      widthClass: DialogWidthClass.action,
       useSafeArea: true,
       backgroundColor: cs.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => DraggableScrollableSheet(
-        initialChildSize: 0.5,
-        minChildSize: 0.3,
-        maxChildSize: 0.85,
-        expand: false,
-        builder: (ctx, sc) => Column(children: [
-          const SizedBox(height: 8),
-          Center(child: Container(
+      initialChildSize: 0.5,
+      minChildSize: 0.3,
+      maxChildSize: 0.85,
+      expand: false,
+      builder: (ctx, sc) => Column(children: [
+        SheetHandle(child: Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 16),
+          child: Center(child: Container(
             width: 40, height: 4,
             decoration: BoxDecoration(
               color: cs.onSurface.withValues(alpha: 0.24),
               borderRadius: BorderRadius.circular(2),
             ),
           )),
-          const SizedBox(height: 16),
-          Text(l.homeCustomizeAddGenreTitle, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
-          const SizedBox(height: 4),
-          Text(l.homeCustomizeAddGenreSubtitle,
-            style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
-          const SizedBox(height: 12),
-          Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.3), indent: 20, endIndent: 20),
-          Expanded(
-            child: genres.isEmpty
-                ? ListView(controller: sc, children: [
-                    const SizedBox(height: 60),
-                    Center(child: Text(l.noGenresFound, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant))),
-                  ])
-                : ListView.builder(
-                    controller: sc,
-                    padding: EdgeInsets.only(top: 8, bottom: MediaQuery.of(ctx).padding.bottom + 8),
-                    itemCount: genres.length,
-                    itemBuilder: (ctx, i) {
-                      final genre = genres[i];
-                      final added = alreadyAdded.contains(genre);
-                      return ListTile(
-                        dense: true,
-                        leading: Icon(Icons.label_outline_rounded, size: 18, color: cs.onSurfaceVariant),
-                        title: Text(genre, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                        trailing: added
-                            ? Icon(Icons.check_rounded, size: 18, color: cs.primary)
-                            : null,
-                        onTap: added ? null : () async {
-                          await lib.addGenreSection(genre);
-                          _initialized = false; // force re-init to pick up the new section
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          if (mounted) setState(() {});
-                        },
-                      );
-                    },
-                  ),
-          ),
-        ]),
-      ),
+        )),
+        SheetHeader(centered: true, child: Text(l.homeCustomizeAddGenreTitle, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600))),
+        const SizedBox(height: 4),
+        Text(l.homeCustomizeAddGenreSubtitle,
+          style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
+        const SizedBox(height: 12),
+        Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.3), indent: 20, endIndent: 20),
+        Expanded(
+          child: genres.isEmpty
+              ? ListView(controller: sc, children: [
+                  const SizedBox(height: 60),
+                  Center(child: Text(l.noGenresFound, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant))),
+                ])
+              : ListView.builder(
+                  controller: sc,
+                  padding: EdgeInsets.only(top: 8, bottom: MediaQuery.of(ctx).padding.bottom + 8),
+                  itemCount: genres.length,
+                  itemBuilder: (ctx, i) {
+                    final genre = genres[i];
+                    final added = alreadyAdded.contains(genre);
+                    return ListTile(
+                      dense: true,
+                      leading: Icon(Icons.label_outline_rounded, size: 18, color: cs.onSurfaceVariant),
+                      title: Text(genre, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                      trailing: added
+                          ? Icon(Icons.check_rounded, size: 18, color: cs.primary)
+                          : null,
+                      onTap: added ? null : () async {
+                        await lib.addGenreSection(genre);
+                        _initialized = false; // force re-init to pick up the new section
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (mounted) setState(() {});
+                      },
+                    );
+                  },
+                ),
+        ),
+      ]),
     );
   }
 
@@ -213,17 +203,17 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
     _initSections(lib);
 
     return Column(children: [
-      // Grab handle + header
-      const SizedBox(height: 8),
-      Center(child: Container(
-        width: 40, height: 4,
-        decoration: BoxDecoration(
-          color: cs.onSurface.withValues(alpha: 0.24),
-          borderRadius: BorderRadius.circular(2),
-        ),
+      SheetHandle(child: Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 16),
+        child: Center(child: Container(
+          width: 40, height: 4,
+          decoration: BoxDecoration(
+            color: cs.onSurface.withValues(alpha: 0.24),
+            borderRadius: BorderRadius.circular(2),
+          ),
+        )),
       )),
-      const SizedBox(height: 16),
-      Padding(
+      SheetHeader(child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Row(children: [
           GestureDetector(
@@ -241,7 +231,7 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
             onTap: () => _showAddGenre(context, lib, cs, tt),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              child: Icon(Icons.add_rounded, size: 24, color: cs.primary),
+              child: Icon(Icons.add_rounded, size: 24, color: cs.onSurfaceVariant),
             ),
           ),
           const SizedBox(width: 12),
@@ -255,7 +245,7 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
             ),
           ),
         ]),
-      ),
+      )),
       const SizedBox(height: 4),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -271,10 +261,11 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
       // Reorderable list
       Expanded(
         child: ReorderableListView.builder(
+          buildDefaultDragHandles: AppPlatform.reorderByHold,
           scrollController: widget.scrollController,
           padding: EdgeInsets.only(top: 8, bottom: MediaQuery.of(context).padding.bottom + 8),
           itemCount: _sections.length,
-          onReorderStart: (_) => HapticFeedback.mediumImpact(),
+          onReorderStart: (_) => Haptics.medium(),
           onReorder: (oldIndex, newIndex) {
             setState(() {
               if (newIndex > oldIndex) newIndex--;
@@ -293,7 +284,9 @@ class _HomeCustomizeSheetState extends State<HomeCustomizeSheet> {
             final icon = isPlaylist
                 ? Icons.playlist_play_rounded
                 : isCollection
-                    ? Icons.collections_bookmark_rounded
+                    ? (section['smartScope'] == 'true'
+                        ? Icons.filter_alt_rounded
+                        : Icons.collections_bookmark_rounded)
                     : isGenre
                         ? Icons.label_outline_rounded
                         : (_sectionIcons[id] ?? Icons.album_outlined);

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'expressive.dart';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -13,6 +14,8 @@ import '../services/bookmark_service.dart';
 import '../services/bookmark_preview_player.dart';
 import '../services/chapter_lookup.dart';
 import '../services/download_service.dart';
+import '../utils/app_platform.dart';
+import 'adaptive_modal.dart';
 import '../services/ebook_cache.dart';
 import '../services/media_overlay.dart';
 import '../services/narration_service.dart';
@@ -23,6 +26,7 @@ import 'clip_editor_sheet.dart';
 import 'overlay_toast.dart';
 import 'progress_dialog.dart';
 import 'quote_share_sheet.dart';
+import 'remote_text_field.dart';
 
 /// Result of [BookmarkDetailSheet]. [action] is 'jump' (caller should seek
 /// there) or 'saved' (stay put, refresh). [position] is the possibly-nudged
@@ -66,8 +70,9 @@ class _BookmarkDetailSheetState extends State<BookmarkDetailSheet> {
   bool _transcriptionOn = false;
   // Non-null when the book has an EPUB to cross-reference transcripts against.
   Map<String, dynamic>? _epubForCrossRef;
-  // The EPUB's own narration when it is this book's audio: the words then
-  // come straight from the book, with nothing transcribed.
+  // The EPUB's own narration when it is this book's audio, or a read along
+  // EPUB laid on the audiobook: the words then come straight from the book,
+  // with nothing transcribed.
   MediaOverlay? _narration;
   // Display-only speed division (speed-adjusted-time setting). _seconds stays
   // raw book time throughout - preview, clip export, jump and save all use it.
@@ -95,7 +100,7 @@ class _BookmarkDetailSheetState extends State<BookmarkDetailSheet> {
     });
     _resolveEpubForCrossRef();
     if (widget.episodeId == null) {
-      NarrationService.instance.audioNarration(widget.api, widget.itemId).then((n) {
+      NarrationService.instance.sentenceTimings(widget.api, widget.itemId).then((n) {
         if (mounted && n != null) setState(() => _narration = n);
       });
     }
@@ -127,7 +132,9 @@ class _BookmarkDetailSheetState extends State<BookmarkDetailSheet> {
                 player.currentEpisodeId == widget.episodeId)
         ? player.speed
         : (await PlayerSettings.getBookSpeed(widget.itemId) ??
-            await PlayerSettings.getDefaultSpeed());
+            await PlayerSettings.defaultSpeedFor(
+                libraryId: context.read<LibraryProvider>().libraryIdOf(
+                    widget.itemId, episodeId: widget.episodeId)));
     if (mounted && speed > 0 && speed != _displaySpeed) {
       setState(() => _displaySpeed = speed);
     }
@@ -181,12 +188,13 @@ class _BookmarkDetailSheetState extends State<BookmarkDetailSheet> {
     // iOS can't export from a streaming book, so prompt to download up front
     // rather than letting the user trim a clip and only fail at Save. Android
     // exports streamed clips fine, so it always opens the editor.
-    if (Platform.isIOS && !DownloadService().isDownloaded(widget._key)) {
+    if (AppPlatform.isIOS && !DownloadService().isDownloaded(widget._key)) {
       await _promptDownload();
       return;
     }
-    await showModalBottomSheet<void>(
+    await showAdaptiveActionMenu<void>(
       context: context,
+      desktopWidth: 560,
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: Theme.of(context).bottomSheetTheme.backgroundColor,
@@ -254,7 +262,7 @@ class _BookmarkDetailSheetState extends State<BookmarkDetailSheet> {
       episodeId: widget.episodeId,
       title: title,
       author: author,
-      coverUrl: api.getCoverUrl(widget.itemId, width: 400),
+      coverUrl: api.coverForEpisode(widget.itemId, widget.episodeId, width: 400),
       libraryId: libraryId,
     );
   }
@@ -383,7 +391,7 @@ class _BookmarkDetailSheetState extends State<BookmarkDetailSheet> {
     showProgressDialog(context, l.narrationTextLoading);
     var text = '';
     try {
-      final path = await _epubPath();
+      final path = await _narrationEpubPath();
       if (path != null) {
         final from = (_seconds - 3).clamp(0.0, double.infinity);
         text = await compute(
@@ -401,6 +409,23 @@ class _BookmarkDetailSheetState extends State<BookmarkDetailSheet> {
     }
     debugPrint('[Transcribe] ${widget._key}: ${trimmed.length} characters from the narration, nothing transcribed');
     await _saveToNote(trimmed);
+  }
+
+  /// The EPUB the timings belong to. A read along kept beside a plain EPUB
+  /// is another file than the copy that may already be on the phone.
+  Future<String?> _narrationEpubPath() async {
+    final api = widget.api;
+    if (api != null) {
+      try {
+        final ebook = resolveEbookFile(await api.getLibraryItem(widget.itemId));
+        if (ebook != null && ebookExtFromFile(ebook) == '.epub') {
+          return (await NarrationService.instance.readerFile(api, widget.itemId, ebook, '')).path;
+        }
+      } catch (e) {
+        debugPrint('[Transcribe] getting the narrated EPUB failed, using the copy on the phone: $e');
+      }
+    }
+    return _epubPath();
   }
 
   /// How many seconds from the bookmark to put in the note, with [body]
@@ -620,13 +645,13 @@ class _BookmarkDetailSheetState extends State<BookmarkDetailSheet> {
               ],
             ),
             const SizedBox(height: 16),
-            TextField(
+            RemoteTextField(
               controller: _titleC,
               decoration: InputDecoration(
                   labelText: l.titleLabel, border: const OutlineInputBorder()),
             ),
             const SizedBox(height: 12),
-            TextField(
+            RemoteTextField(
               controller: _noteC,
               minLines: 3,
               maxLines: 8,
@@ -664,7 +689,7 @@ class _BookmarkDetailSheetState extends State<BookmarkDetailSheet> {
                 icon: _preview.isLoading
                     ? const SizedBox(
                         width: 18, height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2))
+                        child: AdaptiveSpinner(strokeWidth: 2))
                     : Icon(_preview.isPlaying
                         ? Icons.pause_rounded
                         : Icons.play_arrow_rounded),
@@ -673,15 +698,18 @@ class _BookmarkDetailSheetState extends State<BookmarkDetailSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.content_cut_rounded, size: 18),
-                label: Text(l.clipExport),
-                onPressed: _saving ? null : _openClipEditor,
+            // A clip saves through the system's file screen, which TVs lack.
+            if (!AppPlatform.lacksPhonePlugins && !AppPlatform.isTv) ...[
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.content_cut_rounded, size: 18),
+                  label: Text(l.clipExport),
+                  onPressed: _saving ? null : _openClipEditor,
+                ),
               ),
-            ),
-            if (_transcriptionOn || _fromNarration) ...[
+            ],
+            if (!AppPlatform.isWeb && (_transcriptionOn || _fromNarration)) ...[
               const SizedBox(height: 8),
               SizedBox(
                 width: double.infinity,
@@ -692,15 +720,18 @@ class _BookmarkDetailSheetState extends State<BookmarkDetailSheet> {
                 ),
               ),
             ],
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.ios_share_rounded, size: 18),
-                label: Text(l.quoteShareTitle),
-                onPressed: _saving || _noteC.text.trim().isEmpty ? null : _shareNote,
+            // No share sheet on a TV.
+            if (!AppPlatform.isTv) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.ios_share_rounded, size: 18),
+                  label: Text(l.quoteShareTitle),
+                  onPressed: _saving || _noteC.text.trim().isEmpty ? null : _shareNote,
+                ),
               ),
-            ),
+            ],
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,

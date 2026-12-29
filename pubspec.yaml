@@ -1,7 +1,7 @@
 name: absorb
 description: An Audiobookshelf Client
 publish_to: 'none'
-version: 1.12.1+301
+version: 1.16.5+323
 
 environment:
   sdk: '>=3.10.0 <4.0.0'
@@ -25,6 +25,11 @@ dependencies:
   
   # Image caching
   cached_network_image: ^3.3.0
+  # Covers for the Windows media overlay come out of the image cache.
+  flutter_cache_manager: ^3.4.1
+  # For ImageRenderMethodForWeb: web covers decode through Flutter instead of
+  # borrowing <img> elements the browser can empty (they drew black).
+  cached_network_image_platform_interface: ^4.1.1
 
   # Audio playback
   just_audio:
@@ -32,6 +37,12 @@ dependencies:
     
   audio_service:
     path: packages/audio_service
+
+  # Windows has no just_audio engine of its own; this plays through libmpv.
+  # Vendored so a seek into another track lands at its spot, not the top.
+  just_audio_media_kit:
+    path: packages/just_audio_media_kit
+  media_kit_libs_windows_audio: ^1.0.9
 
   # On-device bookmark transcription (Whisper, opt-in). No ffmpeg companion:
   # we feed it 16kHz mono WAV produced by native decoders (MediaCodec / AVAssetReader).
@@ -59,6 +70,8 @@ dependencies:
 
   # Downloads & offline
   path_provider: ^2.1.1
+  # Files kept in memory, for the reader in a browser.
+  file: ^7.0.0
   connectivity_plus: ^6.0.3
   # Native background downloads (iOS background URLSession, Android foreground service)
   background_downloader: ^9.0.0
@@ -67,7 +80,7 @@ dependencies:
   open_filex: ^4.5.0
   
   # Shake detection for sleep timer
-  sensors_plus: ^4.0.2
+  sensors_plus: ^6.1.1
 
   # Download notifications
   flutter_local_notifications: ^17.2.1
@@ -86,6 +99,9 @@ dependencies:
   crypto: ^3.0.3
   url_launcher: ^6.2.5
   flutter_web_auth_2: ^5.0.1
+  # flutter_web_auth_2's sign-in window on Windows and Linux; main hands
+  # it the run that draws that window's title bar.
+  desktop_webview_window: ^0.2.3
 
   # Pausing for interruptions
   audio_session: ^0.1.21
@@ -99,6 +115,7 @@ dependencies:
   # Log sharing
   share_plus: ^10.0.0
   web: ^1.1.1
+  just_audio_web: any
   app_links: ^7.2.1
   qr_flutter: ^4.1.0
 
@@ -131,15 +148,42 @@ dependencies:
   # viewer; pinned direct so the bridge API is a declared dependency)
   flutter_inappwebview: ^6.0.0
   flutter_svg: ^2.3.0
+  dynamic_color: ^1.8.1
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^3.0.1
   flutter_launcher_icons: ^0.14.3
+  # scripts/make_app_icons.dart draws the app icon colors with it.
+  image: ^4.8.0
   change_app_package_name: ^1.5.0
   rename_app: ^1.6.5
   mocktail: ^1.0.4
+
+dependency_overrides:
+  audio_service_web:
+    path: packages/audio_service_web
+  # Vendored for a null-pointer fix in its JavaScript handler reply, which
+  # crashed the Windows app whenever the reader loaded a book.
+  flutter_inappwebview_windows:
+    path: packages/flutter_inappwebview_windows
+  # Vendored to add what the reader needs in a browser: the stock web version
+  # cannot take calls from the page or wait on a script.
+  flutter_inappwebview_web:
+    path: packages/flutter_inappwebview_web
+  # Vendored so a narration track can be pulled out of its EPUB just before
+  # the browser plays it.
+  just_audio_web:
+    path: packages/just_audio_web
+  # Vendored so covers in a browser come straight from the server: the stock
+  # loader could get stuck on a cover after scrolling until the page reloaded.
+  cached_network_image_web:
+    path: packages/cached_network_image_web
+  # Vendored so a cover scrolling back into view is shown as it was instead of
+  # being decoded again, which failed in Chrome and left the placeholder.
+  cached_network_image:
+    path: packages/cached_network_image
 
 flutter:
   generate: true
@@ -151,6 +195,7 @@ flutter:
     - assets/foliate/foliate-js/
     - assets/foliate/foliate-js/vendor/
   shaders:
+    - shaders/page_curl.frag
     - shaders/page_ripple.frag
   fonts:
     - family: NotoSansJP

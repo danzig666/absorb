@@ -1,12 +1,16 @@
 import 'dart:async';
+import 'adaptive_modal.dart';
+import 'expressive.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../services/player_settings.dart';
-import 'package:flutter/services.dart';
+import '../services/progress_sync_service.dart';
 import 'package:provider/provider.dart';
 import 'overlay_toast.dart';
 import 'absorb_placement.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import '../l10n/app_localizations.dart';
 import 'cover_badges.dart';
 import '../services/wording.dart';
@@ -18,10 +22,16 @@ import '../screens/app_shell.dart';
 import 'add_books_search_sheet.dart';
 import 'book_detail_sheet.dart';
 import 'books_sheet_shared.dart' show coverGridCount;
+import '../utils/up_next.dart';
 import 'editable_sheet_item.dart';
 import 'episode_list_sheet.dart';
 import 'stackable_sheet.dart';
 import 'swipe_action.dart';
+import '../utils/episode_key.dart';
+import '../utils/local_path.dart';
+import '../utils/app_platform.dart';
+import '../utils/haptics.dart';
+import 'book_details_card.dart';
 
 class PlaylistDetailSheet extends StatefulWidget {
   final String playlistId;
@@ -37,6 +47,7 @@ class PlaylistDetailSheet extends StatefulWidget {
     showStackableSheet(
       context: context,
       useSafeArea: true,
+      card: true,
       showHandle: true,
       maxChildSize: 0.95,
       builder: (context, scrollController) => PlaylistDetailSheet(
@@ -53,6 +64,8 @@ class PlaylistDetailSheet extends StatefulWidget {
 class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
   bool _editing = false;
   bool _gridView = false;
+  bool _viewKnown = false;
+  bool _didAutoScroll = false;
   List<Map<String, dynamic>>? _editItems;
   final Set<String> _selectedKeys = {}; // "libraryItemId" or "libraryItemId-episodeId"
   bool _isBatchUpdating = false;
@@ -63,7 +76,11 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
     // Same list or grid choice as the Home section sheets, so the view you
     // picked last time comes back instead of the list every time.
     PlayerSettings.getSectionGridView().then((v) {
-      if (mounted && v != _gridView) setState(() => _gridView = v);
+      if (!mounted) return;
+      setState(() {
+        _gridView = v;
+        _viewKnown = true;
+      });
     });
   }
 
@@ -151,8 +168,11 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
 
       if (episodeId != null) {
         if (finished) {
-          await api.updateEpisodeProgress(libraryItemId, episodeId,
+          final pushed = await api.updateEpisodeProgress(libraryItemId, episodeId,
             currentTime: duration, duration: duration, isFinished: true);
+          if (!pushed) {
+            await ProgressSyncService().saveFinishedOffline('$libraryItemId-$episodeId', duration);
+          }
           lib.markFinishedLocally('$libraryItemId-$episodeId', skipAutoAdvance: true);
         } else {
           final pd = lib.getProgressData('$libraryItemId-$episodeId');
@@ -163,7 +183,11 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
         }
       } else {
         if (finished) {
-          await api.markFinished(libraryItemId, duration);
+          try {
+            await api.markFinished(libraryItemId, duration);
+          } catch (_) {
+            await ProgressSyncService().saveFinishedOffline(libraryItemId, duration);
+          }
           lib.markFinishedLocally(libraryItemId, skipAutoAdvance: true);
         } else {
           final pd = lib.getProgressData(libraryItemId);
@@ -356,6 +380,22 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
 
     final name = playlist['name'] as String? ?? l.playlistDetailDefaultName;
     final items = (playlist['items'] as List<dynamic>?) ?? [];
+
+    // Opens on the item after the last one finished, the way a series does.
+    if (_viewKnown && !_didAutoScroll && !_editing && items.isNotEmpty) {
+      _didAutoScroll = true;
+      final up = upNextIndex(lib, [
+        for (final it in items.cast<Map<String, dynamic>>())
+          it['episodeId'] != null
+              ? '${it['libraryItemId']}-${it['episodeId']}'
+              : (it['libraryItemId'] as String? ?? ''),
+      ]);
+      if (up != null) {
+        scrollSheetToIndex(widget.scrollController, up,
+            columns: _gridView ? coverGridCount(context) : 1,
+            width: MediaQuery.sizeOf(context).width);
+      }
+    }
     // The add-books search only finds books, so hide it for podcast playlists.
     final isPodcastPlaylist = lib.libraries
             .cast<Map<String, dynamic>>()
@@ -366,7 +406,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
 
     return Column(children: [
       const SizedBox(height: 4),
-      Padding(
+      SheetHeader(above: 4, child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20),
         child: Row(children: [
           if (_editing) ...[
@@ -389,7 +429,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
               color: cs.primary,
             ),
           ] else ...[
-            Icon(Icons.playlist_play_rounded, size: 20, color: cs.primary),
+            Icon(Icons.playlist_play_rounded, size: 20, color: cs.onSurfaceVariant),
             const SizedBox(width: 8),
             Expanded(
               child: Text(name, style: tt.titleMedium?.copyWith(
@@ -418,7 +458,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
               tooltip: l.edit),
           ],
         ]),
-      ),
+      )),
       const SizedBox(height: 12),
       Divider(height: 1, color: cs.outlineVariant.withValues(alpha: 0.3),
         indent: 20, endIndent: 20),
@@ -442,7 +482,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
           ),
           child: _isBatchUpdating
               ? Center(child: SizedBox(width: 20, height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary)))
+                  child: AdaptiveSpinner(strokeWidth: 2, color: cs.primary)))
               : _selectedKeys.isNotEmpty
                   ? Row(children: [
                   Expanded(child: FilledButton.tonalIcon(
@@ -494,7 +534,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
         child: FilledButton.icon(
           onPressed: enabled
               ? () async {
-                  HapticFeedback.selectionClick();
+                  Haptics.selection();
                   // Pop the sheet first; otherwise auto-expand pushes the
                   // expanded player on top of us and our pop closes it.
                   final playlistId = widget.playlistId;
@@ -523,8 +563,9 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
   Widget _buildEditList(ColorScheme cs, TextTheme tt, LibraryProvider lib, AppLocalizations l) {
     final items = _editItems!;
     return ReorderableListView.builder(
+      buildDefaultDragHandles: AppPlatform.reorderByHold,
       padding: const EdgeInsets.only(top: 8, bottom: 8),
-      onReorderStart: (_) => HapticFeedback.mediumImpact(),
+      onReorderStart: (_) => Haptics.medium(),
       onReorder: (oldIndex, newIndex) {
         setState(() {
           if (newIndex > oldIndex) newIndex--;
@@ -546,7 +587,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
         final metadata = media['metadata'] as Map<String, dynamic>? ?? {};
         final title = metadata['title'] as String? ?? l.unknown;
         final author = metadata['authorName'] as String? ?? '';
-        final coverUrl = lib.getCoverUrl(libraryItemId);
+        final coverUrl = lib.getCoverUrl(episodeKeyFor(libraryItemId, episodeId));
         final itemKey = _itemKey(item);
 
         String? episodeTitle;
@@ -571,7 +612,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: coverUrl != null
-                  ? (coverUrl.startsWith('/')
+                  ? (isLocalFilePath(coverUrl)
                       ? Image.file(File(coverUrl), fit: BoxFit.cover,
                           width: 36, height: 36,
                           errorBuilder: (_, __, ___) => _placeholder(cs))
@@ -616,7 +657,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
         final metadata = media['metadata'] as Map<String, dynamic>? ?? {};
         final title = metadata['title'] as String? ?? l.unknown;
         final author = metadata['authorName'] as String? ?? '';
-        final coverUrl = lib.getCoverUrl(libraryItemId);
+        final coverUrl = lib.getCoverUrl(episodeKeyFor(libraryItemId, episodeId));
         final progressKey = episodeId != null ? '$libraryItemId-$episodeId' : libraryItemId;
         final progress = lib.getProgress(progressKey);
         final isFinished = lib.getProgressData(progressKey)?['isFinished'] == true;
@@ -661,17 +702,17 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
                       aspectRatio: 1,
                       child: Stack(children: [
                         Positioned.fill(
-                          child: coverUrl != null
-                              ? (coverUrl.startsWith('/')
+                          child: coverToGrowFrom(libraryItem, radius: 14, coverUrl != null
+                              ? (isLocalFilePath(coverUrl)
                                   ? Image.file(File(coverUrl), fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) => _placeholder(cs))
-                                  : CachedNetworkImage(
+                                  : CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
                                       imageUrl: coverUrl, fit: BoxFit.cover,
                                       httpHeaders: lib.mediaHeaders,
                                       placeholder: (_, __) => _placeholder(cs),
                                       errorWidget: (_, __, ___) => _placeholder(cs),
                                     ))
-                              : _placeholder(cs),
+                              : _placeholder(cs)),
                         ),
                         if (progress > 0 && !isFinished)
                           Positioned(
@@ -741,7 +782,7 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
         final metadata = media['metadata'] as Map<String, dynamic>? ?? {};
         final title = metadata['title'] as String? ?? l.unknown;
         final author = metadata['authorName'] as String? ?? '';
-        final coverUrl = lib.getCoverUrl(libraryItemId);
+        final coverUrl = lib.getCoverUrl(episodeKeyFor(libraryItemId, episodeId));
         final isExplicit = PlayerSettings.showExplicitBadge && metadata['explicit'] == true;
         final progressKey = episodeId != null ? '$libraryItemId-$episodeId' : libraryItemId;
         final progress = lib.getProgress(progressKey);
@@ -765,17 +806,17 @@ class _PlaylistDetailSheetState extends State<PlaylistDetailSheet> {
                   borderRadius: BorderRadius.circular(10),
                   child: Stack(children: [
                     Positioned.fill(
-                      child: coverUrl != null
-                          ? (coverUrl.startsWith('/')
+                      child: coverToGrowFrom(libraryItem, radius: 10, coverUrl != null
+                          ? (isLocalFilePath(coverUrl)
                               ? Image.file(File(coverUrl), fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) => _placeholder(cs))
-                              : CachedNetworkImage(
+                              : CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
                                   imageUrl: coverUrl, fit: BoxFit.cover,
                                   httpHeaders: lib.mediaHeaders,
                                   placeholder: (_, __) => _placeholder(cs),
                                   errorWidget: (_, __, ___) => _placeholder(cs),
                                 ))
-                          : _placeholder(cs),
+                          : _placeholder(cs)),
                     ),
                     if (isExplicit)
                       Positioned(

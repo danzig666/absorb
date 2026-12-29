@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import 'expressive.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import 'adaptive_modal.dart';
+import 'html_description.dart';
 import 'overlay_toast.dart';
 
 /// Opens a full-screen editor for an author (root admin only).
@@ -83,6 +87,8 @@ class _EditAuthorContentState extends State<_EditAuthorContent>
   late final TextEditingController _asinCtrl;
   late final TextEditingController _descCtrl;
   late final TextEditingController _imageUrlCtrl;
+  // The bio as the box first showed it; saving it unchanged must not flatten the server's HTML.
+  late String _descShown;
 
   // Quick match
   late final TextEditingController _searchCtrl;
@@ -102,7 +108,8 @@ class _EditAuthorContentState extends State<_EditAuthorContent>
     _tabCtrl = TabController(length: 2, vsync: this);
     _nameCtrl = TextEditingController(text: widget.currentName);
     _asinCtrl = TextEditingController(text: widget.currentAsin ?? '');
-    _descCtrl = TextEditingController(text: widget.currentDescription ?? '');
+    _descShown = htmlToPlainText(widget.currentDescription ?? '');
+    _descCtrl = TextEditingController(text: _descShown);
     _imageUrlCtrl = TextEditingController();
     _searchCtrl = TextEditingController(text: widget.currentName);
   }
@@ -149,7 +156,10 @@ class _EditAuthorContentState extends State<_EditAuthorContent>
         final matchedDesc = result['description'] as String?;
         if (matchedName != null) _nameCtrl.text = matchedName;
         if (matchedAsin != null) _asinCtrl.text = matchedAsin;
-        if (matchedDesc != null) _descCtrl.text = matchedDesc;
+        if (matchedDesc != null) {
+          _descShown = htmlToPlainText(matchedDesc);
+          _descCtrl.text = _descShown;
+        }
       }
     });
 
@@ -184,7 +194,7 @@ class _EditAuthorContentState extends State<_EditAuthorContent>
       widget.authorId,
       name: name,
       asin: asin,
-      description: desc,
+      description: desc == _descShown ? null : desc,
     );
 
     if (!mounted) return;
@@ -274,20 +284,20 @@ class _EditAuthorContentState extends State<_EditAuthorContent>
     return Container(
       decoration: BoxDecoration(
         color: cs.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: sheetCorners(context),
       ),
       child: Column(children: [
-        Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(top: 12, bottom: 8),
-          decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)))),
-        Padding(
+        SheetHandle(child: Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(top: 12, bottom: 8),
+          decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2))))),
+        SheetHeader(child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(children: [
             Text(l.editAuthor, style: tt.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
             const Spacer(),
             if (_saving || _matching)
-              const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+              const SizedBox(width: 20, height: 20, child: AdaptiveSpinner(strokeWidth: 2)),
           ]),
-        ),
+        )),
         const SizedBox(height: 8),
         TabBar(
           controller: _tabCtrl,
@@ -356,7 +366,7 @@ class _EditAuthorContentState extends State<_EditAuthorContent>
             child: FilledButton.icon(
               onPressed: _matching ? null : _runMatch,
               icon: _matching
-                  ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
+                  ? SizedBox(width: 16, height: 16, child: AdaptiveSpinner(strokeWidth: 2, color: cs.onPrimary))
                   : const Icon(Icons.search_rounded, size: 18),
               label: Text(l.quickMatch),
               style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
@@ -380,7 +390,7 @@ class _EditAuthorContentState extends State<_EditAuthorContent>
   Widget _matchResultCard(Map<String, dynamic> result, ColorScheme cs, TextTheme tt, AppLocalizations l) {
     final name = result['name'] as String? ?? '';
     final asin = result['asin'] as String? ?? '';
-    final desc = (result['description'] as String? ?? '').replaceAll(RegExp(r'<[^>]*>'), '').trim();
+    final desc = htmlToPlainText(result['description'] as String? ?? '');
     // ABS saves the matched image server-side and returns the author with an
     // imagePath. Build the URL through the API service (with the auth token)
     // and cache-bust with updatedAt so we don't show the previous cached image.
@@ -408,7 +418,7 @@ class _EditAuthorContentState extends State<_EditAuthorContent>
               ClipOval(
                 child: SizedBox(
                   width: 60, height: 60,
-                  child: CachedNetworkImage(imageUrl: imageUrl, fit: BoxFit.cover,
+                  child: CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, imageUrl: imageUrl, fit: BoxFit.cover,
                     httpHeaders: headers,
                     placeholder: (_, __) => Container(color: cs.surfaceContainerHighest),
                     errorWidget: (_, __, ___) => Container(color: cs.surfaceContainerHighest,
@@ -475,7 +485,7 @@ class _EditAuthorContentState extends State<_EditAuthorContent>
           FilledButton.icon(
             onPressed: _saving ? null : _saveCustom,
             icon: _saving
-                ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
+                ? SizedBox(width: 16, height: 16, child: AdaptiveSpinner(strokeWidth: 2, color: cs.onPrimary))
                 : const Icon(Icons.check_rounded, size: 18),
             label: Text(l.save),
             style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),

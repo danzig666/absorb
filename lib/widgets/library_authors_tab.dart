@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
+import 'expressive.dart';
 import '../l10n/app_localizations.dart';
 import '../screens/library_screen.dart';
+import '../utils/desktop_workspace.dart';
 import 'library_grid_tiles.dart';
+import 'library_list_row.dart';
 
 class LibraryAuthorsTab extends StatelessWidget {
   final List<Map<String, dynamic>> authors;
   final bool isLoadingAuthors;
   final bool authorsLoaded;
+  final double desktopMaxCrossAxisExtent;
 
   /// More pages exist past [authors]: the grid shows a loader cell and calls
   /// [onLoadMore] as the user nears the bottom.
@@ -21,11 +25,16 @@ class LibraryAuthorsTab extends StatelessWidget {
   final void Function(Map<String, dynamic> author, int index)?
       onSelectionToggle;
 
+  /// Rows in place of cover tiles.
+  final bool listView;
+
   const LibraryAuthorsTab({
     super.key,
+    this.listView = false,
     required this.authors,
     required this.isLoadingAuthors,
     required this.authorsLoaded,
+    this.desktopMaxCrossAxisExtent = kDesktopLibraryTileMaxExtent,
     this.hasMore = false,
     this.onLoadMore,
     required this.onRefresh,
@@ -54,7 +63,7 @@ class LibraryAuthorsTab extends StatelessWidget {
           ...headers,
           const SliverFillRemaining(
             hasScrollBody: false,
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: AdaptiveSpinner()),
           ),
         ],
       );
@@ -70,11 +79,16 @@ class LibraryAuthorsTab extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.people_outline_rounded,
-                      size: 56, color: cs.onSurfaceVariant.withValues(alpha: 0.3)),
+                  Icon(
+                    Icons.people_outline_rounded,
+                    size: 56,
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.3),
+                  ),
                   const SizedBox(height: 12),
-                  Text(l.libraryNoAuthorsFound,
-                      style: tt.bodyLarge?.copyWith(color: cs.onSurfaceVariant)),
+                  Text(
+                    l.libraryNoAuthorsFound,
+                    style: tt.bodyLarge?.copyWith(color: cs.onSurfaceVariant),
+                  ),
                 ],
               ),
             ),
@@ -86,7 +100,7 @@ class LibraryAuthorsTab extends StatelessWidget {
       // the viewport builds, not by scroll metrics, which go stale after
       // items are appended beyond the fold (see LibraryBooksTab).
       final cols = responsiveGridCount(context);
-      final loadAheadAt = authors.length - cols * 8;
+      final loadAheadAt = authors.length - (listView ? 24 : cols * 8);
       final route = ModalRoute.of(context);
       final loadMore = onLoadMore;
       void maybeLoadAhead(int index) {
@@ -98,34 +112,20 @@ class LibraryAuthorsTab extends StatelessWidget {
         });
       }
 
-      body = CustomScrollView(
-        controller: scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          ...headers,
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, libraryGridBottomPadding),
-            sliver: SliverGrid(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: cols,
-                childAspectRatio: 0.68,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-              ),
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
+      Widget tile(BuildContext context, int index) {
                   maybeLoadAhead(index);
                   if (index >= authors.length) {
                     return const Center(
                       child: Padding(
                         padding: EdgeInsets.all(16),
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: AdaptiveSpinner(strokeWidth: 2),
                       ),
                     );
                   }
                   final author = authors[index];
                   final authorId = author['id'] as String? ?? '';
                   return GridAuthorTile(
+                    row: listView,
                     author: author,
                     selectionMode: selectionMode,
                     isSelected: selectedAuthorIds.contains(authorId),
@@ -134,15 +134,39 @@ class LibraryAuthorsTab extends StatelessWidget {
                         ? null
                         : () => onSelectionToggle!(author, index),
                   );
-                },
-                childCount: authors.length + (hasMore ? 1 : 0),
+                }
+
+      final tileCount = authors.length + (hasMore ? 1 : 0);
+      body = CustomScrollView(
+        controller: scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          ...headers,
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              8,
+              16,
+              libraryGridBottomPadding(context),
+            ),
+            sliver: listView
+                ? LibraryListSliver(count: tileCount, itemBuilder: tile)
+                : SliverGrid(
+              gridDelegate: libraryGridDelegate(
+                context,
+                childAspectRatio: 0.68,
+                desktopMaxCrossAxisExtent: desktopMaxCrossAxisExtent,
+                crossAxisCount: cols,
               ),
+              delegate: SliverChildBuilderDelegate(tile, childCount: tileCount),
             ),
           ),
         ],
       );
     }
 
-    return RefreshIndicator(onRefresh: onRefresh, child: body);
+    return isDesktopWorkspace(context)
+        ? body
+        : RefreshIndicator(onRefresh: onRefresh, child: body);
   }
 }

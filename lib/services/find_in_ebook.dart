@@ -75,10 +75,11 @@ Future<void> launchFindInEbook(
     return;
   }
 
-  // A book whose audio is its EPUB's narration knows the sentence at every
-  // moment: the reader opens on it, with nothing transcribed.
+  // A book whose audio is its EPUB's narration, or that has a read along
+  // EPUB matching its audiobook, knows the sentence at every moment: the
+  // reader opens on it, with nothing transcribed.
   final narration = await NarrationService.instance
-      .audioNarration(context.read<AuthProvider>().apiService, itemId);
+      .sentenceTimings(context.read<AuthProvider>().apiService, itemId);
   if (!context.mounted) return;
   if (narration != null) {
     final player = AudioPlayerService();
@@ -162,15 +163,7 @@ Future<void> launchFindInEbook(
       if (f.existsSync()) await f.delete();
     } catch (_) {}
   } on TranscriptionException catch (e) {
-    error = switch (e.kind) {
-      TranscriptionError.disabled => l.transcriptionDisabledHint,
-      TranscriptionError.modelMissing => l.transcriptionNoModelDownloaded,
-      TranscriptionError.notDownloaded => l.transcriptionNotDownloadedBook,
-      TranscriptionError.noMetadata => l.transcriptionNoMetadataMsg,
-      TranscriptionError.busy => l.transcriptionBusyMsg,
-      TranscriptionError.empty => l.transcriptionEmptyMsg,
-      _ => l.transcriptionFailedMsg,
-    };
+    error = transcriptionProblem(l, e.kind);
   } catch (_) {
     error = l.transcriptionFailedMsg;
   }
@@ -195,3 +188,14 @@ Future<void> launchFindInEbook(
     findPositionSeconds: position,
   );
 }
+
+/// Why a transcription didn't work, in words to show.
+String transcriptionProblem(AppLocalizations l, TranscriptionError kind) => switch (kind) {
+      TranscriptionError.disabled => l.transcriptionDisabledHint,
+      TranscriptionError.modelMissing => l.transcriptionNoModelDownloaded,
+      TranscriptionError.notDownloaded => l.transcriptionNotDownloadedBook,
+      TranscriptionError.noMetadata => l.transcriptionNoMetadataMsg,
+      TranscriptionError.busy => l.transcriptionBusyMsg,
+      TranscriptionError.empty => l.transcriptionEmptyMsg,
+      _ => l.transcriptionFailedMsg,
+    };

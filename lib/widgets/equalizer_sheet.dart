@@ -1,7 +1,12 @@
-import 'dart:io' show Platform;
+import '../utils/app_platform.dart';
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/equalizer_service.dart';
+import 'adaptive_modal.dart';
+import 'remote_slider.dart';
+import 'remote_tap.dart';
+import 'tints.dart';
+import 'tonal_book_theme.dart';
 
 /// Show the equalizer & audio enhancements bottom sheet.
 ///
@@ -9,22 +14,20 @@ import '../services/equalizer_service.dart';
 /// in per-book EQ mode, the sheet uses them to show whether the displayed
 /// EQ belongs to that card's book or to whatever is currently playing.
 void showEqualizerSheet(BuildContext context, Color accent, {String? itemId, String? itemTitle}) {
-  showModalBottomSheet(
+  showAdaptiveSheetDialog(
     context: context,
-    isScrollControlled: true,
+    widthClass: DialogWidthClass.action,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (ctx) => DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.75,
-      minChildSize: 0.05, snap: true,
-      maxChildSize: 0.92,
-      builder: (ctx, sc) => _EqualizerSheetContent(
-        accent: accent,
-        scrollController: sc,
-        openedForItemId: itemId,
-        openedForItemTitle: itemTitle,
-      ),
+    expand: false,
+    initialChildSize: 0.75,
+    minChildSize: 0.05, snap: true,
+    maxChildSize: 0.92,
+    builder: (ctx, sc) => _EqualizerSheetContent(
+      accent: accent,
+      scrollController: sc,
+      openedForItemId: itemId,
+      openedForItemTitle: itemTitle,
     ),
   );
 }
@@ -56,7 +59,7 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
   bool _pEnabled = false;
   String _pPreset = 'flat';
   List<double> _pBands = [];
-  double _pBass = 0.0, _pVirt = 0.0, _pLoud = 0.0;
+  double _pBass = 0.0, _pVirt = 0.0, _pLoud = 0.0, _pPitch = 0.0;
   bool _pMono = false;
   bool _pSkipSilence = false;
 
@@ -95,6 +98,7 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
       _pBass = 0.0;
       _pVirt = 0.0;
       _pLoud = 0.0;
+      _pPitch = 0.0;
       _pMono = false;
       _pSkipSilence = false;
       _loadPreview();
@@ -114,6 +118,7 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
       _pBass = snap['bassBoost'] as double;
       _pVirt = snap['virtualizer'] as double;
       _pLoud = snap['loudnessGain'] as double;
+      _pPitch = snap['pitch'] as double? ?? 0.0;
       _pMono = snap['mono'] as bool;
       _pSkipSilence = snap['skipSilence'] as bool? ?? false;
       _pBands = List<double>.from((snap['bands'] as List).cast<double>());
@@ -131,6 +136,7 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
       'loudnessGain': _pLoud,
       'mono': _pMono,
       'skipSilence': _pSkipSilence,
+      'pitch': _pPitch,
       'bands': _pBands,
     });
   }
@@ -142,6 +148,7 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
   double get _vBass => _previewMode ? _pBass : _eq.bassBoost;
   double get _vVirt => _previewMode ? _pVirt : _eq.virtualizer;
   double get _vLoud => _previewMode ? _pLoud : _eq.loudnessGain;
+  double get _vPitch => _previewMode ? _pPitch : _eq.pitch;
   bool get _vMono => _previewMode ? _pMono : _eq.mono;
   bool get _vSkipSilence => _previewMode ? _pSkipSilence : _eq.skipSilence;
 
@@ -211,6 +218,15 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
     }
   }
 
+  void _setPitch(double v) {
+    if (_previewMode) {
+      setState(() => _pPitch = v.clamp(EqualizerService.minPitch, EqualizerService.maxPitch));
+      _savePreview();
+    } else {
+      _eq.setPitch(v);
+    }
+  }
+
   void _setMono(bool v) {
     if (_previewMode) {
       setState(() => _pMono = v);
@@ -237,6 +253,7 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
         _pBass = 0.0;
         _pVirt = 0.0;
         _pLoud = 0.0;
+        _pPitch = 0.0;
         _pMono = false;
         _pSkipSilence = false;
       });
@@ -274,10 +291,11 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: cs.onSurfaceVariant.withValues(alpha: 0.08),
+        decoration: popupControl(
+          context,
+          fill: cs.onSurfaceVariant.withValues(alpha: 0.08),
+          outline: cs.onSurfaceVariant.withValues(alpha: 0.2),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: cs.onSurfaceVariant.withValues(alpha: 0.2)),
         ),
         child: Row(children: [
           Icon(Icons.edit_note_rounded, size: 16, color: cs.onSurfaceVariant),
@@ -296,30 +314,29 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final l = AppLocalizations.of(context)!;
-    final accent = widget.accent;
+    final accent = popupAccent(context, widget.accent);
 
     return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).bottomSheetTheme.backgroundColor,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(top: BorderSide(color: accent.withValues(alpha: 0.2), width: 1)),
+        borderRadius: sheetCorners(context),
+        border: Border(top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.2), width: 1)),
       ),
       child: Column(
         children: [
-          // Drag handle
-          Padding(
+          SheetHandle(child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Container(
               width: 40, height: 4,
               decoration: BoxDecoration(color: cs.onSurface.withValues(alpha: 0.24), borderRadius: BorderRadius.circular(2)),
             ),
-          ),
+          )),
           // Header with toggle
-          Padding(
+          SheetHeader(child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
-                Icon(Icons.equalizer_rounded, size: 22, color: accent),
+                Icon(Icons.equalizer_rounded, size: 22, color: cs.onSurfaceVariant),
                 const SizedBox(width: 10),
                 Text(l.audioEnhancements, style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600, color: cs.onSurface)),
                 const Spacer(),
@@ -334,19 +351,21 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
                 ),
               ],
             ),
-          ),
+          )),
           // Per-book EQ toggle - lives up top so users can tell at a glance
           // whether EQ is per-book or global, and flip it without scrolling.
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-            child: GestureDetector(
+            child: RemoteTap(
               onTap: () => _eq.setPerItem(!_eq.perItem),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: _eq.perItem ? accent.withValues(alpha: 0.1) : cs.onSurface.withValues(alpha: 0.04),
+                decoration: popupControl(
+                  context,
+                  fill: _eq.perItem ? accent.withValues(alpha: Tints.faint) : cs.onSurface.withValues(alpha: 0.04),
+                  outline: _eq.perItem ? accent.withValues(alpha: 0.3) : cs.onSurface.withValues(alpha: 0.08),
+                  on: _eq.perItem,
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: _eq.perItem ? accent.withValues(alpha: 0.3) : cs.onSurface.withValues(alpha: 0.08)),
                 ),
                 child: Row(children: [
                   Icon(Icons.library_music_rounded, size: 16,
@@ -387,17 +406,17 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
                   spacing: 8, runSpacing: 8,
                   children: EqualizerService.presets.keys.map((name) {
                     final isActive = _vPreset == name;
-                    return GestureDetector(
+                    return RemoteTap(
                       onTap: _vEnabled ? () => _applyPreset(name) : null,
                       child: AnimatedContainer(
                         duration: const Duration(milliseconds: 150),
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: isActive ? accent.withValues(alpha: 0.2) : cs.onSurface.withValues(alpha: 0.06),
+                        decoration: popupControl(
+                          context,
+                          fill: isActive ? accent.withValues(alpha: Tints.strong) : cs.onSurface.withValues(alpha: 0.06),
+                          outline: isActive ? accent.withValues(alpha: 0.5) : cs.onSurface.withValues(alpha: 0.1),
+                          on: isActive,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: isActive ? accent.withValues(alpha: 0.5) : cs.onSurface.withValues(alpha: 0.1),
-                          ),
                         ),
                         child: Text(
                           _presetLabel(l, name),
@@ -422,14 +441,16 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
                   maintainState: true,
                   child: Padding(
                     padding: const EdgeInsets.only(top: 8),
-                    child: GestureDetector(
+                    child: RemoteTap(
                       onTap: _vEnabled ? () => _applyPreset('flat') : null,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.2),
+                        decoration: popupControl(
+                          context,
+                          fill: accent.withValues(alpha: Tints.strong),
+                          outline: accent.withValues(alpha: 0.5),
+                          on: true,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: accent.withValues(alpha: 0.5)),
                         ),
                         child: Text(l.custom, style: TextStyle(
                           color: accent, fontSize: 12, fontWeight: FontWeight.w700)),
@@ -481,7 +502,7 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
                 const SizedBox(height: 8),
 
                 // Virtualizer (Android only - no iOS equivalent)
-                if (Platform.isAndroid) ...[
+                if (AppPlatform.isAndroid) ...[
                   _EffectRow(
                     icon: Icons.surround_sound_rounded,
                     label: l.surround,
@@ -502,6 +523,16 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
                   enabled: true,
                   onChanged: (v) => _setLoud(v),
                 ),
+                const SizedBox(height: 8),
+
+                // Pitch (Android only: the iOS player ties pitch to speed)
+                if (AppPlatform.isAndroid)
+                  _PitchRow(
+                    label: l.pitch,
+                    value: _vPitch,
+                    accent: accent,
+                    onChanged: (v) => _setPitch(v),
+                  ),
                 const SizedBox(height: 8),
 
                 // Mono toggle
@@ -535,7 +566,7 @@ class _EqualizerSheetContentState extends State<_EqualizerSheetContent> {
 
                 // Skip silence (Android only - just_audio's setSkipSilenceEnabled
                 // is a no-op on iOS).
-                if (Platform.isAndroid) ...[
+                if (AppPlatform.isAndroid) ...[
                   const SizedBox(height: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -629,7 +660,12 @@ class _EQBandSlider extends StatelessWidget {
             fontSize: 10, fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
         Expanded(
-          child: RotatedBox(
+          child: RemoteVerticalSlider(
+            value: level,
+            min: minLevel,
+            max: maxLevel,
+            onChanged: enabled ? onChanged : null,
+            child: RotatedBox(
             quarterTurns: 3,
             child: SliderTheme(
               data: SliderThemeData(
@@ -649,6 +685,7 @@ class _EQBandSlider extends StatelessWidget {
               ),
             ),
           ),
+          ),
         ),
         const SizedBox(height: 4),
         Text(label, style: TextStyle(
@@ -663,6 +700,81 @@ class _EQBandSlider extends StatelessWidget {
 }
 
 // ── Effect Row with slider ──
+
+/// A centred slider in semitones, so the voice can go lower or higher
+/// without the speed changing.
+class _PitchRow extends StatelessWidget {
+  final String label;
+  final double value;
+  final Color accent;
+  final ValueChanged<double> onChanged;
+
+  const _PitchRow({
+    required this.label,
+    required this.value,
+    required this.accent,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final steps = ((EqualizerService.maxPitch - EqualizerService.minPitch) * 2).round();
+    final text = value == 0
+        ? '0'
+        : '${value > 0 ? '+' : ''}${value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1)}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: cs.onSurface.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.graphic_eq_rounded, size: 18, color: cs.onSurfaceVariant),
+          const SizedBox(width: 10),
+          SizedBox(
+            width: 72,
+            child: Text(label, style: TextStyle(
+              color: cs.onSurface.withValues(alpha: 0.7),
+              fontSize: 12, fontWeight: FontWeight.w500)),
+          ),
+          Expanded(
+            child: SliderTheme(
+              data: SliderThemeData(
+                trackHeight: 3,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                activeTrackColor: accent,
+                inactiveTrackColor: cs.onSurface.withValues(alpha: 0.06),
+                thumbColor: accent,
+                overlayColor: accent.withValues(alpha: 0.15),
+              ),
+              child: RemoteSlider(
+                builder: (node) => Slider(
+                  focusNode: node,
+                  value: value.clamp(EqualizerService.minPitch, EqualizerService.maxPitch),
+                  min: EqualizerService.minPitch,
+                  max: EqualizerService.maxPitch,
+                  divisions: steps,
+                  onChanged: onChanged,
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 32,
+            child: Text(text,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                color: cs.onSurfaceVariant,
+                fontSize: 11, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _EffectRow extends StatelessWidget {
   final IconData icon;
@@ -711,11 +823,14 @@ class _EffectRow extends StatelessWidget {
                 thumbColor: enabled ? accent : cs.onSurface.withValues(alpha: 0.3),
                 overlayColor: accent.withValues(alpha: 0.15),
               ),
-              child: Slider(
-                value: value,
-                min: 0.0,
-                max: 1.0,
-                onChanged: enabled ? onChanged : null,
+              child: RemoteSlider(
+                builder: (node) => Slider(
+                  focusNode: node,
+                  value: value,
+                  min: 0.0,
+                  max: 1.0,
+                  onChanged: enabled ? onChanged : null,
+                ),
               ),
             ),
           ),

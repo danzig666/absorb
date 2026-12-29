@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'expressive.dart';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
@@ -11,11 +14,14 @@ import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
 import '../services/download_service.dart';
 import '../services/scoped_prefs.dart';
+import '../utils/app_platform.dart';
 import 'card_buttons.dart' show showErrorToast;
 import 'episode_list_sheet.dart';
+import 'book_details_card.dart' show CoverOrigin;
 import 'episode_row.dart';
 import 'overlay_toast.dart';
 import 'swipe_action.dart';
+import '../utils/local_path.dart';
 
 bool podcastEpisodeMatchesFilter(
   String filter, {
@@ -412,8 +418,8 @@ class _PodcastEpisodeFeedState extends State<PodcastEpisodeFeed> {
     return meta?['title'] as String? ?? ep['podcastTitle'] as String? ?? '';
   }
 
-  Widget _showCover(LibraryProvider lib, String showId, ColorScheme cs) {
-    final url = lib.getCoverUrl(showId, width: 96);
+  Widget _showCover(LibraryProvider lib, String key, ColorScheme cs, {bool clipped = true}) {
+    final url = lib.getCoverUrl(key, width: 96);
     final placeholder = Container(
       width: 48,
       height: 48,
@@ -421,11 +427,11 @@ class _PodcastEpisodeFeedState extends State<PodcastEpisodeFeed> {
       child: Icon(Icons.podcasts_rounded, size: 22, color: cs.onSurfaceVariant),
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(clipped ? 8 : 0),
       child: url == null
           ? placeholder
           // Downloaded shows resolve to a local file path.
-          : url.startsWith('/')
+          : !AppPlatform.lacksDownloads && isLocalFilePath(url)
           ? Image.file(
               File(url),
               width: 48,
@@ -433,11 +439,12 @@ class _PodcastEpisodeFeedState extends State<PodcastEpisodeFeed> {
               fit: BoxFit.cover,
               errorBuilder: (_, __, ___) => placeholder,
             )
-          : CachedNetworkImage(
+          : CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
               imageUrl: url,
               httpHeaders: lib.mediaHeaders,
               width: 48,
               height: 48,
+              memCacheWidth: 144,
               fit: BoxFit.cover,
               errorWidget: (_, __, ___) => placeholder,
             ),
@@ -454,7 +461,8 @@ class _PodcastEpisodeFeedState extends State<PodcastEpisodeFeed> {
       _filter,
       progress: progress,
       finished: finished,
-      downloaded: DownloadService().isDownloaded('$showId-$epId'),
+      downloaded: !AppPlatform.lacksDownloads &&
+          DownloadService().isDownloaded('$showId-$epId'),
       subscribed: lib.isPodcastSubscribed(showId),
     );
   }
@@ -466,7 +474,7 @@ class _PodcastEpisodeFeedState extends State<PodcastEpisodeFeed> {
     final episodeId = ep['id'] as String? ?? '';
     final title = ep['title'] as String? ?? '';
     final duration = (ep['duration'] as num?)?.toDouble() ?? 0;
-    final coverUrl = api.getCoverUrl(showId);
+    final coverUrl = api.coverForEpisode(showId, episodeId);
     final chapters = ep['chapters'] as List<dynamic>? ?? [];
     final showTitle = _showTitleOf(ep);
 
@@ -481,6 +489,7 @@ class _PodcastEpisodeFeedState extends State<PodcastEpisodeFeed> {
         totalDuration: duration,
         chapters: chapters,
         episodeId: episodeId,
+        libraryId: widget.libraryId,
       );
       return;
     }
@@ -506,6 +515,7 @@ class _PodcastEpisodeFeedState extends State<PodcastEpisodeFeed> {
   }
 
   Future<void> _downloadEpisode(Map<String, dynamic> ep) async {
+    if (AppPlatform.lacksDownloads) return;
     final api = context.read<AuthProvider>().apiService;
     if (api == null) return;
     final showId = _showIdOf(ep);
@@ -515,7 +525,7 @@ class _PodcastEpisodeFeedState extends State<PodcastEpisodeFeed> {
       itemId: '$showId-$episodeId',
       title: ep['title'] as String? ?? '',
       author: _showTitleOf(ep),
-      coverUrl: api.getCoverUrl(showId),
+      coverUrl: api.coverForEpisode(showId, episodeId),
       episodeId: episodeId,
       libraryId: ep['libraryId'] as String? ?? widget.libraryId,
     );
@@ -568,7 +578,7 @@ class _PodcastEpisodeFeedState extends State<PodcastEpisodeFeed> {
     // Shelf mode renders from its own state - don't let the recent-feed's
     // initial load or error blank an already-loaded shelf.
     if (_loading && !_isShelfFilter) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: AdaptiveSpinner());
     }
     if (_error != null && _episodes.isEmpty && !_isShelfFilter) {
       return Center(
@@ -612,7 +622,7 @@ class _PodcastEpisodeFeedState extends State<PodcastEpisodeFeed> {
                         ('unplayed', l.filterUnplayed),
                         ('inprogress', l.inProgress),
                         ('finished', l.filterFinished),
-                        ('downloaded', l.downloaded),
+                        if (!AppPlatform.lacksDownloads) ('downloaded', l.downloaded),
                       ]) ...[
                         ChoiceChip(
                           label: Text(label),
@@ -631,7 +641,7 @@ class _PodcastEpisodeFeedState extends State<PodcastEpisodeFeed> {
           if (_isShelfFilter && _shelfLoading && _shelfEpisodes.isEmpty)
             const SliverFillRemaining(
               hasScrollBody: false,
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: AdaptiveSpinner()),
             )
           else if (filtered.isEmpty)
             SliverFillRemaining(
@@ -657,7 +667,7 @@ class _PodcastEpisodeFeedState extends State<PodcastEpisodeFeed> {
                       child: SizedBox(
                         width: 22,
                         height: 22,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: AdaptiveSpinner(strokeWidth: 2),
                       ),
                     ),
                   );
@@ -678,11 +688,13 @@ class _PodcastEpisodeFeedState extends State<PodcastEpisodeFeed> {
                     color: cs.primary,
                     onTrigger: () => _toggleFinished(ep),
                   ),
-                  onEndToStart: SwipeActionSpec(
-                    icon: Icons.download_rounded,
-                    color: cs.secondary,
-                    onTrigger: () => _downloadEpisode(ep),
-                  ),
+                  onEndToStart: AppPlatform.lacksPhonePlugins
+                      ? null
+                      : SwipeActionSpec(
+                          icon: Icons.download_rounded,
+                          color: cs.secondary,
+                          onTrigger: () => _downloadEpisode(ep),
+                        ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
@@ -695,7 +707,12 @@ class _PodcastEpisodeFeedState extends State<PodcastEpisodeFeed> {
                             context,
                             _podcastItemOf(ep),
                           ),
-                          child: _showCover(lib, showId, cs),
+                          child: CoverOrigin(
+                            item: _podcastItemOf(ep),
+                            radius: 8,
+                            cover: _showCover(lib, epId.isEmpty ? showId : '$showId-$epId', cs, clipped: false),
+                            child: _showCover(lib, epId.isEmpty ? showId : '$showId-$epId', cs),
+                          ),
                         ),
                       ),
                       Expanded(

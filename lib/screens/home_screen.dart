@@ -1,14 +1,18 @@
 import 'dart:convert';
+import '../widgets/expressive.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:palette_generator/palette_generator.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import '../utils/cover_accent.dart';
 import '../widgets/absorbing_shared.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
+import '../services/api_service.dart';
 import '../services/audio_player_service.dart';
 import '../services/download_service.dart';
 import '../services/ebook_cache.dart';
@@ -18,26 +22,39 @@ import '../widgets/ebook_router.dart';
 import '../widgets/cover_badges.dart';
 import '../widgets/overlay_toast.dart';
 import '../widgets/narration_download_dialog.dart';
-import '../widgets/desktop_batch_actions.dart';
 import '../widgets/home_section.dart';
 import '../widgets/absorb_page_header.dart';
 import '../widgets/library_picker_sheet.dart';
 import '../widgets/shimmer.dart';
 import '../widgets/book_detail_sheet.dart';
+import '../widgets/book_details_card.dart';
 import '../widgets/card_buttons.dart';
 import '../widgets/episode_list_sheet.dart';
-import '../main.dart' show flatNotifier, gradientIntensityNotifier;
+import '../main.dart' show flatNotifier;
 import '../widgets/home_customize_sheet.dart';
 import '../widgets/playlist_detail_sheet.dart';
 import '../widgets/collection_detail_sheet.dart';
 import '../widgets/section_detail_sheet.dart';
 import '../widgets/feature_hint.dart';
+import '../widgets/hover_cover_actions.dart';
 import '../widgets/offline_status_icon.dart';
+import '../widgets/desktop_batch_actions.dart';
+import '../widgets/desktop_cover_size_control.dart';
 import '../widgets/scroll_reveal.dart';
 import '../widgets/section_labels.dart';
 import 'app_shell.dart';
 import '../l10n/app_localizations.dart';
+import '../utils/desktop_workspace.dart';
+import '../utils/phone_sideways.dart';
 import '../utils/duration_format.dart';
+import '../services/native_tab_bar.dart';
+import '../utils/app_platform.dart';
+import '../utils/media_card_gesture_policy.dart';
+import '../widgets/cover_glow.dart';
+import '../widgets/refresh_spin_icon.dart';
+import '../widgets/tints.dart';
+import '../utils/episode_key.dart';
+import '../utils/local_path.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -46,17 +63,21 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => HomeScreenState();
 }
 
-class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin {
+class HomeScreenState extends State<HomeScreen>
+    with SingleTickerProviderStateMixin {
   final _player = AudioPlayerService();
   bool _hideEbookOnly = false;
   bool _rectangleCovers = false;
+  int _bookshelfCoverSize = 120;
   bool _showSubtitles = false;
   bool _cardsOpenDetails = false;
-
-  // ── Batch selection ──
   bool _selectionMode = false;
+  bool _refreshing = false;
   bool _batchActionBusy = false;
+  String? _bookMatchProgress;
   final Set<String> _selectedItemIds = {};
+
+  double get _desktopShelfScale => 1.2 * (_bookshelfCoverSize / 120);
 
   void _resetSelectionState() {
     _selectionMode = false;
@@ -78,9 +99,6 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
     });
   }
 
-  /// A shelf entity is only selectable when it resolves to a plain library
-  /// item: authors, series and episodes have no id the batch endpoints accept,
-  /// and a playlist row wraps the real item one level down.
   Map<String, dynamic>? _selectableHomeItem(
     dynamic entity, {
     required String sectionType,
@@ -103,8 +121,6 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
     return item;
   }
 
-  /// Every selectable item on screen, deduped: the same book can sit in
-  /// Continue Listening and in a shelf below it.
   List<Map<String, dynamic>> _selectableHomeItems() {
     final byId = <String, Map<String, dynamic>>{};
     for (final item in _cachedClItems ?? const <dynamic>[]) {
@@ -169,6 +185,16 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
     });
   }
 
+  void _changeBookshelfCoverSize(int direction) {
+    final sizes = PlayerSettings.bookshelfCoverSizes;
+    final currentIndex = sizes.indexOf(_bookshelfCoverSize);
+    final nextIndex = (currentIndex + direction).clamp(0, sizes.length - 1);
+    final next = sizes[nextIndex];
+    if (next == _bookshelfCoverSize) return;
+    setState(() => _bookshelfCoverSize = next);
+    PlayerSettings.setBookshelfCoverSize(next);
+  }
+
   // ── Scroll-to-hide bars ──
   /// Continuous 0..1 reveal value the AppShell mirrors onto the bottom nav.
   late final ScrollRevealDriver _revealDriver = ScrollRevealDriver(vsync: this);
@@ -191,9 +217,14 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
   String? _lastKnownItemId;
   bool _lastKnownPlaying = false;
 
+  void _onGlassNavChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    NativeTabBar.active.addListener(_onGlassNavChanged);
     _revealDriver.attach(_scrollController);
     _player.addListener(_onPlayerChanged);
     PlayerSettings.settingsChanged.addListener(_loadSettings);
@@ -215,20 +246,25 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
   String? _coversLibraryId;
 
   Future<void> _loadSettings() async {
-    final libId = mounted ? context.read<LibraryProvider>().selectedLibraryId : null;
+    final libId = mounted
+        ? context.read<LibraryProvider>().selectedLibraryId
+        : null;
     _coversLibraryId = libId;
     final results = await Future.wait([
       PlayerSettings.getHideEbookOnly(),
       PlayerSettings.getRectangleCoversFor(libId),
+      PlayerSettings.getBookshelfCoverSize(),
       PlayerSettings.getShowSubtitlesFor(libId),
       PlayerSettings.getHomeCardsOpenDetails(),
     ]);
-    if (mounted) setState(() {
-      _hideEbookOnly = results[0];
-      _rectangleCovers = results[1];
-      _showSubtitles = results[2];
-      _cardsOpenDetails = results[3];
-    });
+    if (mounted)
+      setState(() {
+        _hideEbookOnly = results[0] as bool;
+        _rectangleCovers = results[1] as bool;
+        _bookshelfCoverSize = results[2] as int;
+        _showSubtitles = results[3] as bool;
+        _cardsOpenDetails = results[4] as bool;
+      });
   }
 
   @override
@@ -287,8 +323,9 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
     for (final section in sections) {
       if (section['id'] == 'continue-listening') {
         clItems = _filterEbookOnly(
-            (section['entities'] as List<dynamic>?) ?? [],
-            sectionType: section['type'] as String?);
+          (section['entities'] as List<dynamic>?) ?? [],
+          sectionType: section['type'] as String?,
+        );
         break;
       }
     }
@@ -305,6 +342,7 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
 
   @override
   void dispose() {
+    NativeTabBar.active.removeListener(_onGlassNavChanged);
     _revealDriver.dispose();
     _scrollController.dispose();
     _player.removeListener(_onPlayerChanged);
@@ -339,6 +377,12 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
 
   /// A heading that opens the whole shelf, over a row of big cover cards.
   /// Reading cards open the reader instead of playing.
+  /// On a phone on its side the rows run on under the camera and the tabs,
+  /// and start and end clear of them.
+  EdgeInsets _clear(BuildContext context) => PhoneSideways.of(context)
+      ? MediaQuery.paddingOf(context).copyWith(top: 0, bottom: 0)
+      : EdgeInsets.zero;
+
   List<Widget> _heroShelf({
     required LibraryProvider lib,
     required String title,
@@ -350,44 +394,81 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
     if (items.isEmpty) return const <Widget>[];
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
+    final desktop = isDesktopWorkspace(context);
+    final desktopCardWidth = 290 * (_bookshelfCoverSize / 120);
+    final clear = _clear(context);
+    Widget card(Map<String, dynamic> item) => RepaintBoundary(
+      child: _ContinueListeningCard(
+        item: item,
+        lib: lib,
+        player: _player,
+        rectangleCovers: _rectangleCovers,
+        desktopWidth: desktop ? desktopCardWidth : 180,
+        reading: reading,
+        tapOpensDetails: _cardsOpenDetails,
+        selectionMode: selectionAvailable && _selectionMode,
+        selected: _selectedItemIds.contains(item['id'] as String?),
+        onSelectionToggle:
+            selectionAvailable &&
+                item['recentEpisode'] == null &&
+                item['id'] is String
+            ? () => _toggleSelection(item)
+            : null,
+      ),
+    );
     return <Widget>[
       SliverToBoxAdapter(
         child: GestureDetector(
-          onTap: () => SectionDetailSheet.show(
-            context,
-            title: title,
-            icon: icon,
-            entities: items,
-            coverAspectRatio: _rectangleCovers ? 2 / 3 : 1.0,
-          ),
+          onTap: _selectionMode
+              ? null
+              : () => SectionDetailSheet.show(
+                  context,
+                  title: title,
+                  icon: icon,
+                  entities: items,
+                  coverAspectRatio: _rectangleCovers ? 2 / 3 : 1.0,
+                ),
           behavior: HitTestBehavior.opaque,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-            child: Row(children: [
-              Icon(icon, size: 16, color: cs.primary.withValues(alpha: 0.7)),
-              const SizedBox(width: 8),
-              Text(title,
+            padding: EdgeInsets.fromLTRB(20 + clear.left, 24, 20 + clear.right, 0),
+            child: Row(
+              children: [
+                Icon(icon, size: 16, color: cs.onSurfaceVariant),
+                const SizedBox(width: 8),
+                Text(
+                  title,
                   style: tt.titleSmall?.copyWith(
                     fontWeight: FontWeight.w500,
                     color: cs.onSurface.withValues(alpha: 0.8),
                     letterSpacing: 0.3,
-                  )),
-              const SizedBox(width: 4),
-              Icon(Icons.chevron_right_rounded, size: 16,
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.4)),
-              const SizedBox(width: 12),
-              Expanded(child: Container(height: 0.5,
-                  color: cs.outlineVariant.withValues(alpha: 0.2))),
-            ]),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 16,
+                  color: cs.onSurfaceVariant.withValues(alpha: 0.4),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Container(
+                    height: 0.5,
+                    color: cs.outlineVariant.withValues(alpha: 0.2),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
-      if (!reading && !_cardsOpenDetails)
-        const SliverToBoxAdapter(
-          child: FeatureHint(
-            prefKey: 'hint_continue_listening_gestures',
-            message:
-                'Tap a card to resume. Press and hold to see details.',
+      if (!reading && !_cardsOpenDetails && !desktop && !AppPlatform.lacksPhonePlugins)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: clear,
+            child: const FeatureHint(
+              prefKey: 'hint_continue_listening_gestures',
+              message: 'Tap a card to resume. Press and hold to see details.',
+            ),
           ),
         ),
       SliverToBoxAdapter(
@@ -396,31 +477,26 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
           child: SizedBox(
             // Taller row when 2:3 covers are on; the card's
             // cover alone is ~225 with rectangle covers.
-            height: _rectangleCovers ? 320 : 250,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              physics: const BouncingScrollPhysics(),
-              itemCount: items.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, i) {
-                final item = items[i] as Map<String, dynamic>;
-                return RepaintBoundary(child: _ContinueListeningCard(
-                  item: item, lib: lib, player: _player,
-                  rectangleCovers: _rectangleCovers,
-                  reading: reading,
-                  tapOpensDetails: _cardsOpenDetails,
-                  selectionMode: selectionAvailable && _selectionMode,
-                  selected: _selectedItemIds
-                      .contains(item['id'] as String?),
-                  onSelectionToggle: selectionAvailable &&
-                          item['recentEpisode'] == null &&
-                          item['id'] is String
-                      ? () => _toggleSelection(item)
-                      : null,
-                ));
-              },
-            ),
+            height: desktop
+                ? _ContinueListeningCard.workspaceHeight(context, desktopCardWidth)
+                : (_rectangleCovers ? 320 : 250),
+            child: desktop
+                ? SnapScrollList(
+                    cardWidth: desktopCardWidth,
+                    desktop: true,
+                    itemCount: items.length,
+                    itemBuilder: (context, i) =>
+                        card(items[i] as Map<String, dynamic>),
+                  )
+                : ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    padding: EdgeInsets.only(left: 20 + clear.left, right: 20 + clear.right),
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: items.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    itemBuilder: (context, i) =>
+                        card(items[i] as Map<String, dynamic>),
+                  ),
           ),
         ),
       ),
@@ -438,21 +514,43 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
     'downloaded-books': Icons.download_done_rounded,
   };
 
+  Widget _refreshWrapper({
+    required bool desktop,
+    required LibraryProvider lib,
+    required Widget child,
+  }) {
+    if (desktop) return child;
+    return RefreshIndicator(
+      onRefresh: () async {
+        await lib.refresh();
+      },
+      child: child,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final l = AppLocalizations.of(context)!;
+    final desktop = isDesktopWorkspace(context);
+    final glassNav = NativeTabBar.overPage;
+    _revealDriver.setEnabled(!desktop);
     final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
-    final lowerFade = Color.lerp(cs.surface, scaffoldBg, 0.55) ?? scaffoldBg;
     final lib = context.watch<LibraryProvider>();
+    final auth = context.watch<AuthProvider>();
+    final selectionAvailable = desktop && !lib.isOffline;
+    if (!selectionAvailable && _selectionMode) _resetSelectionState();
     final allLibraries = lib.libraries;
-    final libraryName = lib.selectedLibrary?['name'] as String? ?? l.libraryFallback;
+    final libraryName =
+        lib.selectedLibrary?['name'] as String? ?? l.libraryFallback;
     // Cover shape can differ per library; re-resolve after a library switch.
     if (lib.selectedLibraryId != _coversLibraryId) {
       _coversLibraryId = lib.selectedLibraryId;
+      _resetSelectionState();
       PlayerSettings.getRectangleCoversFor(_coversLibraryId).then((v) {
-        if (mounted && v != _rectangleCovers) setState(() => _rectangleCovers = v);
+        if (mounted && v != _rectangleCovers)
+          setState(() => _rectangleCovers = v);
       });
       PlayerSettings.getShowSubtitlesFor(_coversLibraryId).then((v) {
         if (mounted && v != _showSubtitles) setState(() => _showSubtitles = v);
@@ -467,52 +565,468 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
     } else {
       _refreshFilteredCache(lib);
     }
-
-    final auth = context.watch<AuthProvider>();
-    final selectionAvailable = !lib.isOffline;
-    if (!selectionAvailable && _selectionMode) _resetSelectionState();
-    // Only walked while selecting: this crosses every shelf, and home rebuilds
-    // far too often to pay for that when there is nothing selected.
-    final selectableItems = selectionAvailable && _selectionMode
+    final selectableHomeItems = selectionAvailable
         ? _selectableHomeItems()
         : const <Map<String, dynamic>>[];
-    // Shelves reshuffle as progress changes, so drop anything that is no
-    // longer on screen rather than acting on a book the user can't see.
     if (_selectionMode) {
       _selectedItemIds.retainAll(
-        selectableItems.map((item) => item['id'] as String).toSet(),
+        selectableHomeItems.map((item) => item['id'] as String).toSet(),
       );
     }
 
     return Scaffold(
-      backgroundColor: scaffoldBg,
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
-      floatingActionButton: !(_selectionMode && selectionAvailable)
+      backgroundColor: DesktopWorkspaceScope.pageColorOf(context) ?? scaffoldBg,
+      body: Stack(
+        children: [
+          if (!flatNotifier.value)
+            Positioned.fill(
+              child: AnimatedBuilder(
+                animation: _scrollController,
+                builder: (context, _) => CoverGlow(
+                  scrolled: _scrollController.hasClients ? _scrollController.offset : 0,
+                ),
+              ),
+            ),
+          SafeArea(
+          left: !PhoneSideways.of(context),
+          right: !PhoneSideways.of(context),
+          // Under the glass tab bar the shelves scroll beneath it.
+          bottom: !glassNav,
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (n) {
+              if (n is ScrollEndNotification) _revealDriver.settle();
+              return false;
+            },
+            child: _refreshWrapper(
+              desktop: desktop,
+              lib: lib,
+              child: CustomScrollView(
+                controller: _scrollController,
+                slivers: [
+                  // ── Top bar: page name ──
+                  SliverToBoxAdapter(
+                    child: AbsorbPageHeader(
+                      title: l.homeTitle,
+                      padding: EdgeInsets.fromLTRB(20 + _clear(context).left, 12, 20 + _clear(context).right, 0),
+                      trailing: OfflineStatusIcon(
+                        onTapWhenOnline: () {
+                          lib.setManualOffline(true);
+                          final dl = DownloadService();
+                          final player = AudioPlayerService();
+                          final itemId = player.currentItemId;
+                          final epId = player.currentEpisodeId;
+                          final dlKey = epId != null && itemId != null
+                              ? '$itemId-$epId'
+                              : itemId;
+                          if (dlKey == null || !dl.isDownloaded(dlKey)) {
+                            player.stop();
+                          }
+                        },
+                      ),
+                      actions: [
+                        if (allLibraries.length > 1)
+                          Material(
+                            color: cs.onSurface.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(20),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () => showLibraryPickerSheet(context, lib),
+                              borderRadius: BorderRadius.circular(20),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: cs.onSurface.withValues(alpha: 0.08),
+                                  ),
+                                ),
+                                child: SizedBox(
+                                  height: 20,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        lib.isPodcastLibrary
+                                            ? Icons.podcasts_rounded
+                                            : Icons.auto_stories_rounded,
+                                        size: 18,
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 140,
+                                        ),
+                                        child: Text(
+                                          libraryName,
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
+                                          maxLines: 1,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.unfold_more_rounded,
+                                        size: 18,
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (desktop && !lib.isOffline)
+                          Tooltip(
+                            message: l.refreshTooltip,
+                            child: GestureDetector(
+                              onTap: _refreshing
+                                  ? null
+                                  : () async {
+                                      _clearSelection();
+                                      setState(() => _refreshing = true);
+                                      try {
+                                        await lib.refresh();
+                                      } finally {
+                                        if (mounted) setState(() => _refreshing = false);
+                                      }
+                                    },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: cs.onSurface.withValues(alpha: 0.06),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: cs.onSurface.withValues(alpha: 0.08),
+                                  ),
+                                ),
+                                child: SizedBox(
+                                  height: 20,
+                                  child: RefreshSpinIcon(
+                                    busy: _refreshing,
+                                    size: 18,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        if (desktop && !lib.isOffline)
+                          Tooltip(
+                            message: _selectionMode
+                                ? l.downloadsCancelSelection
+                                : 'Select items',
+                            child: IconButton(
+                              onPressed: _selectionMode
+                                  ? _clearSelection
+                                  : () => setState(() => _selectionMode = true),
+                              icon: Icon(
+                                _selectionMode
+                                    ? Icons.close_rounded
+                                    : Icons.library_add_check_rounded,
+                              ),
+                            ),
+                          ),
+                        if (!lib.isOffline)
+                          GestureDetector(
+                            onTap: () => HomeCustomizeSheet.show(context),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: cs.onSurface.withValues(alpha: 0.06),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: cs.onSurface.withValues(alpha: 0.08),
+                                ),
+                              ),
+                              child: SizedBox(
+                                height: 20,
+                                child: Icon(
+                                  Icons.tune_rounded,
+                                  size: 18,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+
+                  // (Continue Listening is now rendered in the generic sections loop below)
+
+                  // ── Loading shimmer ──
+                  if (lib.isLoading) ...[
+                    SliverPadding(
+                      padding: _clear(context),
+                      sliver: SliverList.list(children: const [
+                        SizedBox(height: 16),
+                        ShimmerHeroCard(),
+                        SizedBox(height: 20),
+                        ShimmerBookRow(),
+                        SizedBox(height: 8),
+                        ShimmerBookRow(),
+                      ]),
+                    ),
+                  ],
+
+                  // ── Error ──
+                  if (!lib.isLoading &&
+                      lib.errorMessage != null &&
+                      lib.personalizedSections.isEmpty)
+                    SliverFillRemaining(
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.cloud_off_rounded,
+                              size: 48,
+                              color: cs.error,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              lib.errorMessage!,
+                              style: tt.bodyLarge?.copyWith(color: cs.error),
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton.tonal(
+                              onPressed: lib.refresh,
+                              child: Text(l.retry),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                  // ── Empty ──
+                  if (!lib.isLoading &&
+                      lib.errorMessage == null &&
+                      lib.personalizedSections.isEmpty &&
+                      (lib.libraries.isNotEmpty || lib.isOffline))
+                    SliverFillRemaining(
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              lib.isOffline
+                                  ? Icons.download_for_offline_outlined
+                                  : Icons.library_music_outlined,
+                              size: 48,
+                              color: cs.onSurfaceVariant,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              lib.isOffline
+                                  ? l.noDownloadedBooks
+                                  : l.yourLibraryIsEmpty,
+                              style: tt.bodyLarge?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                            if (lib.isOffline) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                l.downloadBooksWhileOnline,
+                                style: tt.bodySmall?.copyWith(
+                                  color: cs.onSurfaceVariant.withValues(
+                                    alpha: 0.6,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+
+                  // ── All sections (including Continue Listening) ──
+                  if (!lib.isLoading)
+                    ...(_cachedSections ?? []).expand((section) {
+                      final id = section['id'] as String? ?? '';
+                      final isPlaylist = id.startsWith('playlist:');
+                      final isCollection = id.startsWith('collection:');
+
+                      // Playlists/collections are server-only; hide when offline
+                      if ((isPlaylist || isCollection) && lib.isOffline)
+                        return <Widget>[];
+
+                      // Continue Listening and Continue Reading get the big
+                      // cover cards.
+                      if (id == 'continue-listening') {
+                        return _heroShelf(
+                          lib: lib,
+                          title: l.continueListening,
+                          icon: Icons.play_circle_outline_rounded,
+                          items: _cachedClItems ?? const [],
+                          reading: false,
+                          selectionAvailable: selectionAvailable,
+                        );
+                      }
+                      if (id == 'continue-reading') {
+                        return _heroShelf(
+                          lib: lib,
+                          title: sectionLabel(
+                            id,
+                            section['label'] as String?,
+                            l,
+                          ),
+                          icon: Icons.menu_book_rounded,
+                          items: _filterEbookOnly(
+                            (section['entities'] as List<dynamic>?) ?? [],
+                            sectionType: section['type'] as String?,
+                          ),
+                          reading: true,
+                          selectionAvailable: selectionAvailable,
+                        );
+                      }
+
+                      final label = sectionLabel(
+                        id,
+                        section['label'] as String?,
+                        l,
+                      );
+                      final entities = _filterEbookOnly(
+                        (section['entities'] as List<dynamic>?) ?? [],
+                        sectionType: section['type'] as String?,
+                      );
+                      final type = isPlaylist
+                          ? 'playlist'
+                          : isCollection
+                          ? 'collection'
+                          : (section['type'] ?? 'book');
+                      if (entities.isEmpty) return <Widget>[];
+
+                      VoidCallback? titleTap;
+                      IconData sectionIcon;
+                      if (isPlaylist) {
+                        titleTap = () => PlaylistDetailSheet.show(
+                          context,
+                          section['_playlistId'] as String,
+                        );
+                        sectionIcon = Icons.playlist_play_rounded;
+                      } else if (isCollection) {
+                        titleTap = () => CollectionDetailSheet.show(
+                          context,
+                          section['_collectionId'] as String,
+                        );
+                        sectionIcon = section['_smartScope'] == true
+                            ? Icons.filter_alt_rounded
+                            : Icons.collections_bookmark_rounded;
+                      } else if (id.startsWith('genre:')) {
+                        sectionIcon = Icons.label_outline_rounded;
+                        final sectionLabel = label;
+                        titleTap = () => SectionDetailSheet.show(
+                          context,
+                          title: sectionLabel,
+                          icon: sectionIcon,
+                          entities: entities,
+                          coverAspectRatio: _rectangleCovers ? 2 / 3 : 1.0,
+                        );
+                      } else {
+                        sectionIcon = _sectionIcons[id] ?? Icons.album_outlined;
+                        // Author/series sections don't have book-shaped entities,
+                        // so skip the book-oriented SectionDetailSheet for them.
+                        if (type != 'authors' && type != 'series') {
+                          final sectionLabel = label;
+                          titleTap = () => SectionDetailSheet.show(
+                            context,
+                            title: sectionLabel,
+                            icon: sectionIcon,
+                            entities: entities,
+                            coverAspectRatio: _rectangleCovers ? 2 / 3 : 1.0,
+                          );
+                        }
+                      }
+
+                      return <Widget>[
+                        SliverToBoxAdapter(
+                          child: HomeSection(
+                            title: label,
+                            icon: sectionIcon,
+                            entities: entities,
+                            sectionType: type,
+                            sectionId: id,
+                            onTitleTap: _selectionMode ? null : titleTap,
+                            coverAspectRatio: _rectangleCovers ? 2 / 3 : 1.0,
+                            desktopScale: _desktopShelfScale,
+                            showSubtitles: _showSubtitles,
+                            selectionMode: selectionAvailable && _selectionMode,
+                            selectedItemIds: _selectedItemIds,
+                            onSelectionToggle: selectionAvailable
+                                ? _toggleSelection
+                                : null,
+                          ),
+                        ),
+                      ];
+                    }),
+
+                  SliverPadding(
+                    padding: EdgeInsets.only(
+                      bottom: (desktop ? 80 : 100) +
+                          (glassNav ? MediaQuery.paddingOf(context).bottom : 0),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        ],
+      ),
+      floatingActionButton: !desktop
           ? null
-          : DesktopBatchActionBar(
+          : _selectionMode
+          ? DesktopBatchActionBar(
               selectedCount: _selectedItemIds.length,
-              selectableCount: selectableItems.length,
+              selectableCount: selectableHomeItems.length,
               busy: _batchActionBusy,
-              canQuickMatch: auth.isAdmin && !lib.isPodcastLibrary,
+              busyLabel: _bookMatchProgress,
+              canQuickMatch:
+                  !lib.isPodcastLibrary &&
+                  !lib.isOffline &&
+                  (auth.isAdmin ||
+                      (auth.isBookOrbit &&
+                          auth.canUpdateMetadata &&
+                          lib.selectedLibraryId != ApiService.bookDockLibraryId)),
               canMarkProgress: !lib.isPodcastLibrary,
-              canDelete: auth.canDelete,
-              canDownload: !lib.isPodcastLibrary,
+              canDelete: auth.canDelete && !lib.isOffline,
+              canDownload: !AppPlatform.lacksDownloads && !lib.isPodcastLibrary,
               onSelectAll: _toggleSelectAll,
               onClear: _clearSelection,
               onDownload: () => _runBatchAction(
                 () => DesktopBatchActions.download(
                   context,
-                  selectableItems
+                  selectableHomeItems
                       .where((i) => _selectedItemIds.contains(i['id']))
                       .toList(),
                 ),
               ),
-              onQuickMatch: () => _runBatchAction(
-                () => DesktopBatchActions.quickMatch(
+              onQuickMatch: () => _runBatchAction(() async {
+                final ok = await DesktopBatchActions.quickMatch(
                   context,
                   _selectedItemIds.toList(),
-                ),
-              ),
+                  onProgress: (done, total) {
+                    if (mounted) setState(() => _bookMatchProgress = '$done/$total');
+                  },
+                );
+                if (mounted) setState(() => _bookMatchProgress = null);
+                return ok;
+              }),
               onMarkFinished: () => _runBatchAction(
                 () => DesktopBatchActions.setFinished(
                   context,
@@ -533,322 +1047,13 @@ class HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMi
                   _selectedItemIds.toList(),
                 ),
               ),
+            )
+          : DesktopCoverSizeControl(
+              value: _bookshelfCoverSize,
+              onDecrease: () => _changeBookshelfCoverSize(-1),
+              onIncrease: () => _changeBookshelfCoverSize(1),
             ),
-      body: Container(
-        decoration: flatNotifier.value ? null : BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: const [0.0, 0.22, 0.72, 1.0],
-            colors: [
-              cs.primary.withValues(alpha: gradientIntensityNotifier.value),
-              cs.surface,
-              lowerFade,
-              scaffoldBg,
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (n) {
-              if (n is ScrollEndNotification) _revealDriver.settle();
-              return false;
-            },
-            child: RefreshIndicator(
-            onRefresh: () async {
-              await lib.refresh();
-            },
-            child: CustomScrollView(
-              controller: _scrollController,
-              slivers: [
-                // ── Top bar: ABSORB title + page name ──
-                SliverToBoxAdapter(
-                  child: AbsorbPageHeader(
-                    title: l.homeTitle,
-                    trailing: OfflineStatusIcon(
-                      onTapWhenOnline: () {
-                        lib.setManualOffline(true);
-                        final dl = DownloadService();
-                        final player = AudioPlayerService();
-                        final itemId = player.currentItemId;
-                        final epId = player.currentEpisodeId;
-                        final dlKey = epId != null && itemId != null
-                            ? '$itemId-$epId'
-                            : itemId;
-                        if (dlKey == null || !dl.isDownloaded(dlKey)) {
-                          player.stop();
-                        }
-                      },
-                    ),
-                    actions: [
-                      if (selectionAvailable)
-                        Tooltip(
-                          message: _selectionMode
-                              ? l.downloadsCancelSelection
-                              : l.downloadsSelect,
-                          child: IconButton(
-                            onPressed: _batchActionBusy
-                                ? null
-                                : _selectionMode
-                                ? _clearSelection
-                                : () => setState(() => _selectionMode = true),
-                            icon: Icon(
-                              _selectionMode
-                                  ? Icons.close_rounded
-                                  : Icons.library_add_check_rounded,
-                            ),
-                          ),
-                        ),
-                      if (allLibraries.length > 1)
-                        Material(
-                          color: cs.onSurface.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(20),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => showLibraryPickerSheet(context, lib),
-                            borderRadius: BorderRadius.circular(20),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                    color:
-                                        cs.onSurface.withValues(alpha: 0.08)),
-                              ),
-                              child: SizedBox(
-                                height: 20,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                        lib.isPodcastLibrary
-                                            ? Icons.podcasts_rounded
-                                            : Icons.auto_stories_rounded,
-                                        size: 18,
-                                        color: cs.onSurfaceVariant),
-                                    const SizedBox(width: 6),
-                                    ConstrainedBox(
-                                      constraints:
-                                          const BoxConstraints(maxWidth: 140),
-                                      child: Text(libraryName,
-                                          style: TextStyle(
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w600,
-                                              color: cs.onSurfaceVariant),
-                                          overflow: TextOverflow.ellipsis,
-                                          maxLines: 1),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Icon(Icons.unfold_more_rounded,
-                                        size: 18, color: cs.onSurfaceVariant),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      if (!lib.isOffline)
-                        GestureDetector(
-                          onTap: () => HomeCustomizeSheet.show(context),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: cs.onSurface.withValues(alpha: 0.06),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: cs.onSurface.withValues(alpha: 0.08)),
-                            ),
-                            child: SizedBox(height: 20, child: Icon(Icons.tune_rounded, size: 18, color: cs.onSurfaceVariant)),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-
-                // (Continue Listening is now rendered in the generic sections loop below)
-
-                // ── Loading shimmer ──
-                if (lib.isLoading) ...[
-                  const SliverToBoxAdapter(child: SizedBox(height: 16)),
-                  const SliverToBoxAdapter(child: ShimmerHeroCard()),
-                  const SliverToBoxAdapter(child: SizedBox(height: 20)),
-                  const SliverToBoxAdapter(child: ShimmerBookRow()),
-                  const SliverToBoxAdapter(child: SizedBox(height: 8)),
-                  const SliverToBoxAdapter(child: ShimmerBookRow()),
-                ],
-
-                // ── Error ──
-                if (!lib.isLoading &&
-                    lib.errorMessage != null &&
-                    lib.personalizedSections.isEmpty)
-                  SliverFillRemaining(
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.cloud_off_rounded,
-                              size: 48, color: cs.error),
-                          const SizedBox(height: 12),
-                          Text(lib.errorMessage!,
-                              style: tt.bodyLarge?.copyWith(color: cs.error)),
-                          const SizedBox(height: 16),
-                          FilledButton.tonal(
-                              onPressed: lib.refresh,
-                              child: Text(l.retry)),
-                        ],
-                      ),
-                    ),
-                  ),
-
-                // ── Empty ──
-                if (!lib.isLoading &&
-                    lib.errorMessage == null &&
-                    lib.personalizedSections.isEmpty &&
-                    (lib.libraries.isNotEmpty || lib.isOffline))
-                  SliverFillRemaining(
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            lib.isOffline
-                                ? Icons.download_for_offline_outlined
-                                : Icons.library_music_outlined,
-                            size: 48,
-                            color: cs.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            lib.isOffline
-                                ? l.noDownloadedBooks
-                                : l.yourLibraryIsEmpty,
-                            style: tt.bodyLarge?.copyWith(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                          if (lib.isOffline) ...[
-                            const SizedBox(height: 4),
-                            Text(
-                              l.downloadBooksWhileOnline,
-                              style: tt.bodySmall?.copyWith(
-                                color:
-                                    cs.onSurfaceVariant.withValues(alpha: 0.6),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-
-                // ── All sections (including Continue Listening) ──
-                if (!lib.isLoading)
-                  ...(_cachedSections ?? []).expand((section) {
-                    final id = section['id'] as String? ?? '';
-                    final isPlaylist = id.startsWith('playlist:');
-                    final isCollection = id.startsWith('collection:');
-
-                    // Playlists/collections are server-only; hide when offline
-                    if ((isPlaylist || isCollection) && lib.isOffline) return <Widget>[];
-
-                    // Continue Listening and Continue Reading get the big
-                    // cover cards.
-                    if (id == 'continue-listening') {
-                      return _heroShelf(
-                        lib: lib,
-                        title: l.continueListening,
-                        icon: Icons.play_circle_outline_rounded,
-                        items: _cachedClItems ?? const [],
-                        reading: false,
-                        selectionAvailable: selectionAvailable,
-                      );
-                    }
-                    if (id == 'continue-reading') {
-                      return _heroShelf(
-                        lib: lib,
-                        title: sectionLabel(id, section['label'] as String?, l),
-                        icon: Icons.menu_book_rounded,
-                        items: _filterEbookOnly(
-                            (section['entities'] as List<dynamic>?) ?? [],
-                            sectionType: section['type'] as String?),
-                        reading: true,
-                        selectionAvailable: selectionAvailable,
-                      );
-                    }
-
-                    final label = sectionLabel(id, section['label'] as String?, l);
-                    final entities = _filterEbookOnly(
-                        (section['entities'] as List<dynamic>?) ?? [],
-                        sectionType: section['type'] as String?);
-                    final type = isPlaylist ? 'playlist'
-                        : isCollection ? 'collection'
-                        : (section['type'] ?? 'book');
-                    if (entities.isEmpty) return <Widget>[];
-
-                    VoidCallback? titleTap;
-                    IconData sectionIcon;
-                    if (isPlaylist) {
-                      titleTap = () => PlaylistDetailSheet.show(
-                          context, section['_playlistId'] as String);
-                      sectionIcon = Icons.playlist_play_rounded;
-                    } else if (isCollection) {
-                      titleTap = () => CollectionDetailSheet.show(
-                          context, section['_collectionId'] as String);
-                      sectionIcon = Icons.collections_bookmark_rounded;
-                    } else if (id.startsWith('genre:')) {
-                      sectionIcon = Icons.label_outline_rounded;
-                      final sectionLabel = label;
-                      titleTap = () => SectionDetailSheet.show(
-                        context,
-                        title: sectionLabel,
-                        icon: sectionIcon,
-                        entities: entities,
-                        coverAspectRatio: _rectangleCovers ? 2 / 3 : 1.0,
-                      );
-                    } else {
-                      sectionIcon = _sectionIcons[id] ?? Icons.album_outlined;
-                      // Author/series sections don't have book-shaped entities,
-                      // so skip the book-oriented SectionDetailSheet for them.
-                      if (type != 'authors' && type != 'series') {
-                        final sectionLabel = label;
-                        titleTap = () => SectionDetailSheet.show(
-                          context,
-                          title: sectionLabel,
-                          icon: sectionIcon,
-                          entities: entities,
-                          coverAspectRatio: _rectangleCovers ? 2 / 3 : 1.0,
-                        );
-                      }
-                    }
-
-                    return <Widget>[
-                      SliverToBoxAdapter(
-                        child: HomeSection(
-                          title: label,
-                          icon: sectionIcon,
-                          entities: entities,
-                          sectionType: type,
-                          sectionId: id,
-                          onTitleTap: _selectionMode ? null : titleTap,
-                          coverAspectRatio: _rectangleCovers ? 2 / 3 : 1.0,
-                          showSubtitles: _showSubtitles,
-                          selectionMode: selectionAvailable && _selectionMode,
-                          selectedItemIds: _selectedItemIds,
-                          onSelectionToggle: selectionAvailable
-                              ? _toggleSelection
-                              : null,
-                        ),
-                      ),
-                    ];
-                  }),
-
-                const SliverPadding(padding: EdgeInsets.only(bottom: 100)),
-              ],
-            ),
-          ),
-          ),
-        ),
-      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 }
@@ -867,6 +1072,7 @@ class _ContinueListeningCard extends StatefulWidget {
   final LibraryProvider lib;
   final AudioPlayerService player;
   final bool rectangleCovers;
+  final double desktopWidth;
   // A Continue Reading card: reading progress, and opens the reader.
   final bool reading;
   final bool tapOpensDetails;
@@ -879,12 +1085,23 @@ class _ContinueListeningCard extends StatefulWidget {
     required this.lib,
     required this.player,
     required this.rectangleCovers,
+    this.desktopWidth = 180,
     this.reading = false,
     this.tapOpensDetails = false,
     this.selectionMode = false,
     this.selected = false,
     this.onSelectionToggle,
   });
+
+  static const double _workspaceCoverShare = 0.62;
+
+  /// The room the workspace card keeps under its cover for the words, the
+  /// progress and the play button.
+  static double _workspaceTextHeight(BuildContext context) =>
+      54 + MediaQuery.textScalerOf(context).scale(74);
+
+  static double workspaceHeight(BuildContext context, double width) =>
+      width * _workspaceCoverShare + _workspaceTextHeight(context);
 
   @override
   State<_ContinueListeningCard> createState() => _ContinueListeningCardState();
@@ -901,21 +1118,31 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
     return '${formatHm(s)} left';
   }
 
-  Widget _buildCoverImage(String? coverUrl, ColorScheme cs, Map<String, String> headers) {
+  Widget _buildCoverImage(
+    String? coverUrl,
+    ColorScheme cs,
+    Map<String, String> headers,
+  ) {
     final fallback = Container(
       color: cs.surfaceContainerHighest,
-      child: Icon(widget.reading ? Icons.menu_book_rounded : Icons.headphones_rounded,
-          size: 32, color: cs.onSurfaceVariant),
+      child: Icon(
+        widget.reading ? Icons.menu_book_rounded : Icons.headphones_rounded,
+        size: 32,
+        color: cs.onSurfaceVariant,
+      ),
     );
     if (coverUrl == null) return fallback;
 
-    final isLocal = coverUrl.startsWith('/');
+    final isLocal = isLocalFilePath(coverUrl);
     Widget image({required BoxFit fit}) {
       if (isLocal) {
-        return Image.file(File(coverUrl), fit: fit,
-            errorBuilder: (_, __, ___) => fallback);
+        return Image.file(
+          File(coverUrl),
+          fit: fit,
+          errorBuilder: (_, __, ___) => fallback,
+        );
       }
-      return CachedNetworkImage(
+      return CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
         imageUrl: coverUrl,
         fit: fit,
         httpHeaders: headers,
@@ -934,7 +1161,7 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
     // copy of the cover (matches the absorbing card aesthetic). Both image()
     // calls share the same cached bytes by URL.
     return BlurPaddedCover(
-      blurChild: image(fit: BoxFit.cover),
+      blurChild: softCover(coverUrl, headers: headers),
       child: image(fit: BoxFit.contain),
     );
   }
@@ -946,10 +1173,12 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
   /// hue intact. Results are memoized in `_accentCache` so the same cover
   /// never runs the extraction twice in a session.
   void _deriveScheme(String? coverUrl) {
-    final key = coverUrl;
+    final picked = pickedColorEverywhere();
+    final key = '$picked|$coverUrl';
     if (key == _derivedCoverKey) return;
     _derivedCoverKey = key;
-    if (coverUrl == null) {
+    // A color picked for everywhere is this card's color too.
+    if (coverUrl == null || picked) {
       if (_accent != null) setState(() => _accent = null);
       return;
     }
@@ -959,14 +1188,16 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
       return;
     }
     final ImageProvider provider;
-    if (coverUrl.startsWith('/')) {
+    if (isLocalFilePath(coverUrl)) {
       provider = FileImage(File(coverUrl));
     } else {
-      provider = CachedNetworkImageProvider(coverUrl, headers: widget.lib.mediaHeaders);
+      provider = CachedNetworkImageProvider(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
+        coverUrl,
+        headers: widget.lib.mediaHeaders,
+      );
     }
-    PaletteGenerator.fromImageProvider(provider, maximumColorCount: 16)
-        .then((palette) {
-          final picked = accentFromCoverPalette(palette);
+    CoverAccents.seed(coverUrl, provider)
+        .then((picked) {
           if (picked == null) return;
           _accentCache[coverUrl] = picked;
           if (!mounted) return;
@@ -982,6 +1213,7 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final l = AppLocalizations.of(context)!;
+    final gesturePolicy = MediaCardGesturePolicy(isWeb: AppPlatform.lacksPhonePlugins);
 
     final item = widget.item;
     final lib = widget.lib;
@@ -999,7 +1231,8 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
         ? (metadata['title'] as String? ?? '')
         : (metadata['authorName'] as String? ?? '');
 
-    final coverUrl = lib.getCoverUrl(itemId);
+    final coverUrl = lib.getCoverUrl(
+        itemId.isEmpty ? itemId : episodeKeyFor(itemId, recentEpisode?['id'] as String?));
     _deriveScheme(coverUrl);
 
     final episodeId = recentEpisode?['id'] as String?;
@@ -1010,7 +1243,8 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
         ? lib.getEpisodeProgressData(itemId, episodeId)
         : lib.getProgressData(itemId);
     final isCurrentItem = !widget.reading && player.currentItemId == itemId;
-    final serverCurrentTime = (progressData?['currentTime'] as num?)?.toDouble() ?? 0;
+    final serverCurrentTime =
+        (progressData?['currentTime'] as num?)?.toDouble() ?? 0;
 
     double currentTime;
     double totalDuration;
@@ -1019,7 +1253,8 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
       totalDuration = player.totalDuration;
     } else {
       currentTime = (progressData?['currentTime'] as num?)?.toDouble() ?? 0;
-      totalDuration = (progressData?['duration'] as num?)?.toDouble() ??
+      totalDuration =
+          (progressData?['duration'] as num?)?.toDouble() ??
           (recentEpisode != null
               ? (recentEpisode['duration'] as num?)?.toDouble() ?? 0
               : (media['duration'] as num?)?.toDouble() ?? 0);
@@ -1038,10 +1273,13 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
         ? null
         : HSLColor.fromColor(accent).withSaturation(
             (HSLColor.fromColor(accent).saturation * (isDark ? 0.85 : 0.55))
-                .clamp(0.0, 1.0));
+                .clamp(0.0, 1.0),
+          );
     final Color cardBgTop = bgHsl != null
         ? bgHsl.withLightness(isDark ? 0.19 : 0.95).toColor()
-        : (isCurrentItem ? cs.primary.withValues(alpha: 0.08) : cs.surfaceContainerHigh);
+        : (isCurrentItem
+              ? cs.primary.withValues(alpha: Tints.faint)
+              : cs.surfaceContainerHigh);
     final Color cardBgBottom = bgHsl != null
         ? bgHsl.withLightness(isDark ? 0.11 : 0.88).toColor()
         : cardBgTop;
@@ -1050,18 +1288,27 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
     // light mode). Keep the hue but force lightness contrast with the card.
     final Color rowAccent = bgHsl != null
         ? HSLColor.fromColor(accent)
-            .withLightness(isDark ? 0.72 : 0.30)
-            .withSaturation(
-                HSLColor.fromColor(accent).saturation.clamp(0.35, 1.0))
-            .toColor()
+              .withLightness(isDark ? 0.72 : 0.30)
+              .withSaturation(
+                HSLColor.fromColor(accent).saturation.clamp(0.35, 1.0),
+              )
+              .toColor()
         : accent;
     // BookOrbit carries an ebook-only book's reading percent as its plain
     // progress, with no ebook field.
     final readSaved = widget.reading ? lib.getEbookProgress(itemId) : 0.0;
     final progressValue = widget.reading
-        ? (readSaved > 0 ? readSaved : (PlayerSettings.isEbookOnly(item) ? progress : 0.0)).clamp(0.0, 1.0)
-        : (totalDuration > 0 ? currentTime / totalDuration : progress).clamp(0.0, 1.0);
-    final remaining = !widget.reading && totalDuration > 0 ? totalDuration - currentTime : 0.0;
+        ? (readSaved > 0
+                  ? readSaved
+                  : (PlayerSettings.isEbookOnly(item) ? progress : 0.0))
+              .clamp(0.0, 1.0)
+        : (totalDuration > 0 ? currentTime / totalDuration : progress).clamp(
+            0.0,
+            1.0,
+          );
+    final remaining = !widget.reading && totalDuration > 0
+        ? totalDuration - currentTime
+        : 0.0;
 
     void resume() {
       if (_isLoading) return;
@@ -1111,197 +1358,462 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
       }
     }
 
-    final card = Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(14),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [cardBgTop, cardBgBottom],
+    final workspace = isDesktopWorkspace(context);
+    final narrator = recentEpisode == null
+        ? (metadata['narratorName'] as String? ?? '')
+        : '';
+    final series = recentEpisode == null
+        ? (metadata['seriesName'] as String? ?? '')
+        : '';
+
+    final canEdit =
+        !lib.isPodcastLibrary &&
+        !lib.isOffline &&
+        recentEpisode == null &&
+        isDesktopWorkspace(context) &&
+        (context.watch<AuthProvider?>()?.canUpdateMetadata ?? false);
+    return HoverCoverActions(
+      onMenu: widget.selectionMode ? null : openQuickActions,
+      editItemId: canEdit && !widget.selectionMode ? itemId : null,
+      selectionMode: widget.selectionMode,
+      selected: widget.selected,
+      onSelectionToggle: widget.onSelectionToggle,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [cardBgTop, cardBgBottom],
+            ),
           ),
-        ),
-        child: InkWell(
-          onTap: widget.selectionMode
-              ? widget.onSelectionToggle
-              : widget.tapOpensDetails
-                  ? openDetails
-                  : resume,
-          onLongPress: widget.selectionMode ? null : openQuickActions,
-          borderRadius: BorderRadius.circular(14),
-          child: SizedBox(
-            width: 150,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Floating cover with a colored glow
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                    boxShadow: [
-                      BoxShadow(
-                        color: accent.withValues(alpha: 0.45),
-                        blurRadius: 14,
-                        spreadRadius: -2,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: AspectRatio(
-                      aspectRatio: widget.rectangleCovers ? 2 / 3 : 1,
-                      child: Stack(children: [
-                  Positioned.fill(
-                    child: _buildCoverImage(coverUrl, cs, lib.mediaHeaders),
-                  ),
-                  if (DownloadService().isDownloaded(playbackDownloadKey(itemId, episodeId)))
-                    const Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: CoverStateBadges(isDownloaded: true, isFinished: false),
+          child: InkWell(
+            onTap: widget.selectionMode && widget.onSelectionToggle != null
+                ? widget.onSelectionToggle
+                : widget.tapOpensDetails
+                ? openDetails
+                : resume,
+            onLongPress:
+                !widget.selectionMode && gesturePolicy.allowsLongPressShortcuts
+                ? openQuickActions
+                : null,
+            borderRadius: BorderRadius.circular(14),
+            child: workspace
+                ? _workspaceBody(
+                    context,
+                    cover: _buildCoverImage(coverUrl, cs, lib.mediaHeaders),
+                    rowAccent: rowAccent,
+                    current: isCurrentItem,
+                    title: title,
+                    author: author,
+                    series: series,
+                    narrator: widget.reading ? '' : narrator,
+                    progress: progressValue,
+                    remaining: remaining,
+                    downloaded: DownloadService().isDownloaded(
+                      playbackDownloadKey(itemId, episodeId),
                     ),
-                  if (isCurrentItem && player.isPlaying)
-                    Positioned(
-                      right: 6, bottom: 6,
-                      child: Container(
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.55),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(Icons.graphic_eq_rounded,
-                            size: 14, color: Colors.white),
-                      ),
-                    ),
-                  if (_isLoading)
-                    Positioned.fill(
-                      child: Container(
-                        color: Colors.black.withValues(alpha: 0.4),
-                        child: const Center(
-                          child: SizedBox(
-                            width: 22, height: 22,
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                    ),
-                      ]),
-                    ),
-                  ),
-                ),
-              ),
-              // Text + progress area
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Reserve 2 lines of title height so the author row
-                      // stays in a consistent position whether the title
-                      // wraps or not.
-                      SizedBox(
-                        height: 30,
-                        child: Text(title, maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: tt.bodySmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                                color: cs.onSurface,
-                                height: 1.2)),
-                      ),
-                      if (author.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(author, maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
-                      ],
-                      const Spacer(),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(2),
-                        child: LinearProgressIndicator(
-                          value: progressValue,
-                          minHeight: 3,
-                          backgroundColor: rowAccent.withValues(alpha: 0.22),
-                          valueColor: AlwaysStoppedAnimation(rowAccent),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(children: [
-                        Text('${(progressValue * 100).round()}%',
-                            style: tt.labelSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: rowAccent,
-                                fontSize: 11)),
-                        if (remaining > 0) ...[
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(_fmtRemaining(remaining),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: tt.labelSmall?.copyWith(
-                                    color: cs.onSurfaceVariant, fontSize: 10)),
+                    playing: isCurrentItem && player.isPlaying,
+                    onPlay: widget.selectionMode ? null : resume,
+                  )
+                : SizedBox(
+              width: 150,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Floating cover with a colored glow
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _accent == null
+                                ? Colors.black.withValues(alpha: 0.25)
+                                : accent.withValues(alpha: 0.45),
+                            blurRadius: 14,
+                            spreadRadius: -2,
+                            offset: const Offset(0, 5),
                           ),
                         ],
-                      ]),
-                    ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: AspectRatio(
+                          aspectRatio: widget.rectangleCovers ? 2 / 3 : 1,
+                          child: CoverOrigin(
+                            item: item,
+                            radius: 10,
+                            cover: _buildCoverImage(coverUrl, cs, lib.mediaHeaders),
+                            child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: _buildCoverImage(
+                                  coverUrl,
+                                  cs,
+                                  lib.mediaHeaders,
+                                ),
+                              ),
+                              if (DownloadService().isDownloaded(
+                                playbackDownloadKey(itemId, episodeId),
+                              ))
+                                const Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  bottom: 0,
+                                  child: CoverStateBadges(
+                                    isDownloaded: true,
+                                    isFinished: false,
+                                  ),
+                                ),
+                              if (isCurrentItem && player.isPlaying)
+                                Positioned(
+                                  right: 6,
+                                  bottom: 6,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(5),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.55,
+                                      ),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.graphic_eq_rounded,
+                                      size: 14,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              if (_isLoading)
+                                Positioned.fill(
+                                  child: Container(
+                                    color: Colors.black.withValues(alpha: 0.4),
+                                    child: const Center(
+                                      child: SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: AdaptiveSpinner(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  // Text + progress area
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Reserve 2 lines of title height so the author row
+                          // stays in a consistent position whether the title
+                          // wraps or not.
+                          SizedBox(
+                            height: 30,
+                            child: Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: tt.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: cs.onSurface,
+                                height: 1.2,
+                              ),
+                            ),
+                          ),
+                          if (author.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            Text(
+                              author,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: tt.labelSmall?.copyWith(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                          const Spacer(),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(2),
+                            child: LinearProgressIndicator(
+                              value: progressValue,
+                              minHeight: 3,
+                              backgroundColor: rowAccent.withValues(
+                                alpha: 0.22,
+                              ),
+                              valueColor: AlwaysStoppedAnimation(rowAccent),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Text(
+                                '${(progressValue * 100).round()}%',
+                                style: tt.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: rowAccent,
+                                  fontSize: 11,
+                                ),
+                              ),
+                              if (remaining > 0) ...[
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    _fmtRemaining(remaining),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: tt.labelSmall?.copyWith(
+                                      color: cs.onSurfaceVariant,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
         ),
       ),
     );
+  }
 
-    if (!widget.selectionMode) return card;
-    return Stack(
-      children: [
-        card,
-        Positioned(
-          top: 6,
-          left: 6,
-          child: IgnorePointer(
-            child: Container(
-              width: 26,
-              height: 26,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: widget.selected
-                    ? cs.primary
-                    : Colors.black.withValues(alpha: 0.55),
-                border: Border.all(
-                  color: widget.selected ? cs.primary : Colors.white70,
+  Widget _workspaceBody(
+    BuildContext context, {
+    required Widget cover,
+    required bool current,
+    required Color rowAccent,
+    required String title,
+    required String author,
+    required String series,
+    required String narrator,
+    required double progress,
+    required double remaining,
+    required bool downloaded,
+    required bool playing,
+    required VoidCallback? onPlay,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
+    final l = AppLocalizations.of(context)!;
+    final width = widget.desktopWidth;
+    final coverHeight = width * _ContinueListeningCard._workspaceCoverShare - 28;
+    final quiet = tt.bodySmall?.copyWith(color: cs.onSurfaceVariant);
+    // Only the book that is on gets the filled button; the rest stay quiet.
+    final onAccent = !current
+        ? rowAccent
+        : ThemeData.estimateBrightnessForColor(rowAccent) == Brightness.dark
+        ? Colors.white
+        : Colors.black87;
+    Widget line(String text, TextStyle? style) =>
+        Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    return SizedBox(
+      width: width,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (!PlayerSettings.einkMode)
+                  ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (bounds) => const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x8C000000), Color(0x66000000), Color(0x00000000)],
+                      stops: [0, 0.6, 1],
+                    ).createShader(bounds),
+                    child: ClipRect(
+                      child: ImageFiltered(
+                        imageFilter: ui.ImageFilter.blur(
+                          sigmaX: 22,
+                          sigmaY: 22,
+                          tileMode: TileMode.mirror,
+                        ),
+                        child: cover,
+                      ),
+                    ),
+                  ),
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: Container(
+                      height: coverHeight,
+                      width: widget.rectangleCovers
+                          ? coverHeight * 2 / 3
+                          : coverHeight,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.35),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: CoverOrigin(
+                        item: widget.item,
+                        radius: 10,
+                        cover: cover,
+                        child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          cover,
+                          if (downloaded)
+                            const Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 0,
+                              child: CoverStateBadges(
+                                isDownloaded: true,
+                                isFinished: false,
+                              ),
+                            ),
+                        ],
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-              child: Icon(
-                widget.selected ? Icons.check_rounded : Icons.circle_outlined,
-                size: 17,
-                color: widget.selected ? cs.onPrimary : Colors.white70,
+              ],
+            ),
+          ),
+          SizedBox(
+            height: _ContinueListeningCard._workspaceTextHeight(context),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  line(
+                    title,
+                    tt.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  line(
+                    [
+                      if (author.isNotEmpty) author,
+                      if (series.isNotEmpty) series,
+                    ].join('  \u00b7  '),
+                    quiet,
+                  ),
+                  const Spacer(),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (narrator.isNotEmpty) ...[
+                              line(
+                                l.narratedBy(narrator),
+                                tt.labelSmall?.copyWith(
+                                  color: cs.onSurfaceVariant.withValues(alpha: 0.8),
+                                ),
+                              ),
+                              const SizedBox(height: 7),
+                            ],
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(2),
+                              child: LinearProgressIndicator(
+                                value: progress,
+                                minHeight: 4,
+                                backgroundColor: rowAccent.withValues(alpha: 0.22),
+                                valueColor: AlwaysStoppedAnimation(rowAccent),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text.rich(
+                              TextSpan(
+                                text: '${(progress * 100).round()}%',
+                                style: tt.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: rowAccent,
+                                ),
+                                children: [
+                                  if (remaining > 0)
+                                    TextSpan(
+                                      text: '   ${_fmtRemaining(remaining)}',
+                                      style: tt.labelMedium?.copyWith(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Material(
+                        color: current
+                            ? rowAccent
+                            : rowAccent.withValues(alpha: Tints.strong),
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: onPlay,
+                          child: SizedBox.square(
+                            dimension: 42,
+                            child: _isLoading
+                                ? Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: AdaptiveSpinner(
+                                      strokeWidth: 2,
+                                      color: onAccent,
+                                    ),
+                                  )
+                                : Icon(
+                                    widget.reading
+                                        ? Icons.menu_book_rounded
+                                        : playing
+                                        ? Icons.pause_rounded
+                                        : Icons.play_arrow_rounded,
+                                    size: widget.reading ? 20 : 26,
+                                    color: onAccent,
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
-        ),
-        if (widget.selected)
-          Positioned.fill(
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: cs.primary, width: 3),
-                  color: cs.primary.withValues(alpha: 0.18),
-                ),
-              ),
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1342,12 +1854,13 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
       // Podcast episode — play the recent episode directly
       final l = AppLocalizations.of(context)!;
       final episodeId = recentEpisode['id'] as String? ?? '';
-      final episodeTitle = recentEpisode['title'] as String? ?? l.homeScreenEpisodeFallback;
+      final episodeTitle =
+          recentEpisode['title'] as String? ?? l.homeScreenEpisodeFallback;
       final media = widget.item['media'] as Map<String, dynamic>? ?? {};
       final metadata = media['metadata'] as Map<String, dynamic>? ?? {};
       final showTitle = metadata['title'] as String? ?? '';
       final epDuration = (recentEpisode['duration'] as num?)?.toDouble() ?? 0;
-      final coverUrl = widget.lib.getCoverUrl(itemId);
+      final coverUrl = widget.lib.getCoverUrl(episodeKeyFor(itemId, episodeId));
 
       final error = await widget.player.playItem(
         api: api,
@@ -1369,9 +1882,10 @@ class _ContinueListeningCardState extends State<_ContinueListeningCard> {
       return;
     }
 
-    // An Audiobookshelf EPUB that reads itself aloud plays from the phone, so
-    // its narration is downloaded first.
+    // An Audiobookshelf EPUB that reads itself aloud streams from the server,
+    // so offline it has to be on the phone already.
     if (!auth.isBookOrbit &&
+        widget.lib.isOffline &&
         NarratedBooks.contains(itemId) &&
         !NarrationService.instance.hasLocalAudio(itemId)) {
       setState(() => _isLoading = false);

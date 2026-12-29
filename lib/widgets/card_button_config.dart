@@ -1,8 +1,8 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/chromecast_service.dart';
 import '../services/wording.dart';
+import '../utils/app_platform.dart';
 
 class CardButtonDef {
   final String id;
@@ -44,13 +44,15 @@ String localizedCardButtonLabel(AppLocalizations l, CardButtonDef def) {
     case 'download':
       return l.download;
     case 'ebook':
-      return 'Read';
+      return l.readEbook;
     case 'findinebook':
       return l.findInEbook;
     case 'lyrics':
       return l.lyricsMode;
     case 'sleepspot':
       return l.sleepSpotButton;
+    case 'night':
+      return l.tvNightMode;
   }
   return def.label;
 }
@@ -60,10 +62,28 @@ String localizedCardButtonLabel(AppLocalizations l, CardButtonDef def) {
 /// - F-Droid (GMS-free): Chromecast needs Google Play Services, so the stub
 ///   service reports castSupported=false and the button is dropped entirely.
 final Set<String> _hiddenButtons = {
-  if (Platform.isIOS) 'cast',
+  if (AppPlatform.lacksPhonePlugins || AppPlatform.isIOS) 'cast',
   if (!ChromecastService.castSupported) 'cast',
   // AirPlay is iOS-only (Chromecast covers Android).
-  if (!Platform.isIOS) 'airplay',
+  if (AppPlatform.lacksPhonePlugins || !AppPlatform.isIOS) 'airplay',
+  if (AppPlatform.lacksPhonePlugins) ...{
+    'car',
+    'equalizer',
+    'wake',
+  },
+  if (AppPlatform.lacksDownloads) 'download',
+  if (!AppPlatform.isTv) 'night',
+  // On a TV: no casting from it, no car, nothing to type or read, nowhere
+  // to keep downloads, and night mode stands in for keep screen on.
+  if (AppPlatform.isTv) ...{
+    'cast',
+    'airplay',
+    'car',
+    'download',
+    'notes',
+    'wake',
+    'findinebook',
+  },
 };
 
 const _allCardButtons = [
@@ -85,7 +105,11 @@ const _allCardButtons = [
   CardButtonDef('ebook', 'Read', Icons.menu_book_rounded),
   CardButtonDef('findinebook', 'Find position in ebook', Icons.manage_search_rounded),
   CardButtonDef('lyrics', 'Live transcript', Icons.subtitles_rounded),
+  CardButtonDef('night', 'Night mode', Icons.bedtime_rounded),
 ];
+
+/// Every button there is, the ones this platform does not show included.
+final Set<String> everyCardButtonId = {for (final b in _allCardButtons) b.id};
 
 /// Card buttons filtered for the current platform.
 final List<CardButtonDef> allCardButtons =

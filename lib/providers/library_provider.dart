@@ -5,9 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import '../services/scoped_prefs.dart';
+import '../utils/finished_elsewhere.dart';
 import '../services/audio_player_service.dart';
 import 'auth_provider.dart';
 import '../services/api_service.dart';
+import '../services/bookorbit_notification_socket.dart';
 import '../services/progress_sync_service.dart';
 import '../services/local_session_service.dart';
 import '../services/download_service.dart';
@@ -23,8 +25,10 @@ import '../services/socket_service.dart';
 import '../services/book_search_index.dart';
 import '../services/home_widget_service.dart';
 import '../services/queue_download_policy.dart';
+import '../services/queue_source_cache.dart';
 import '../services/siri_service.dart';
 import '../utils/absorbing_inclusion.dart';
+import '../utils/app_platform.dart';
 import '../l10n/app_localizations.dart';
 import '../main.dart' show rootNavigatorKey;
 import '../widgets/overlay_toast.dart';
@@ -81,6 +85,7 @@ class LibraryProvider extends ChangeNotifier
     AudioPlayerService.setOnPeekNextItemCallback(peekNextQueueItemForPreBuffer);
     AudioPlayerService.setOnPlayStartedCallback((key, duration) async {
       await _prepareAbsorbingForPlayback(key, duration);
+      if (AppPlatform.lacksDownloads) return;
       // Auto-download the book/episode you're listening to kicks off quickly so
       // it doesn't feel broken; the short wait still skips it if you stop or
       // switch right away. Rolling/queue look-ahead stays deferred to keep the
@@ -92,6 +97,7 @@ class LibraryProvider extends ChangeNotifier
             : '${player.currentItemId}-${player.currentEpisodeId}';
         if (!player.isPlaying || currentKey != key) return;
         _checkAutoDownloadOnStream(key);
+        unawaited(_seriesDownloadsOnFirstPlay(key));
       });
       Future.delayed(const Duration(seconds: 30), () {
         final player = AudioPlayerService();
@@ -106,7 +112,7 @@ class LibraryProvider extends ChangeNotifier
     AudioPlayerService.setOnPlaybackStateChangedCallback((playing) {
       if (playing) {
         onPlaybackStarted();
-        unawaited(_clearStaleSourceQueueModeForCurrentPlayback());
+        unawaited(_reconcileSourceQueueModeForCurrentPlayback());
       } else {
         onPlaybackStopped();
       }
@@ -122,7 +128,7 @@ class LibraryProvider extends ChangeNotifier
   }
 
   void updateAuth(AuthProvider auth) {
-    if (!_listeningToDownloads) {
+    if (!AppPlatform.lacksDownloads && !_listeningToDownloads) {
       _listeningToDownloads = true;
       DownloadService().addListener(_onDownloadsChanged);
     }
@@ -175,6 +181,7 @@ class LibraryProvider extends ChangeNotifier
         _selectedLibraryId = null;
         _personalizedSections = [];
         _series = [];
+        _forgetEbookSpotsInMemory();
         _progressMap = {};
         _localProgressOverrides.clear();
         _resetItems.clear();
@@ -206,8 +213,11 @@ class LibraryProvider extends ChangeNotifier
 
       // Refresh the local metadata cover overrides for this account so the
       // grid/card covers reflect them, then repaint once loaded.
-      MetadataOverrideService().loadAll().then((_) {
+      MetadataOverrideService().loadAll().then((_) async {
         if (accountLoadGeneration == _accountLoadGeneration) notifyListeners();
+        if (await MetadataOverrideService().saveMissingCovers()) {
+          AndroidAutoService.coverOverridesChanged();
+        }
       });
 
       restoreOfflineMode().then((_) async {
@@ -229,7 +239,7 @@ class LibraryProvider extends ChangeNotifier
 
         _buildProgressMap(auth);
 
-        if (!auth.serverReachable) {
+        if (!AppPlatform.lacksDownloads && !auth.serverReachable) {
           debugPrint(
               '[Library] Server not reachable — going offline with ${_libraries.length} libraries '
               '(fromCache=$_librariesFromCache selected=$_selectedLibraryId)');
@@ -250,7 +260,7 @@ class LibraryProvider extends ChangeNotifier
           ProgressSyncService().flushPendingSync(api: _api!);
           ProgressSyncService().flushOfflineListeningTime(api: _api!);
           LocalSessionService().flushPending(api: _api!);
-          DownloadService().enrichMetadata(_api!);
+          if (!AppPlatform.lacksDownloads) DownloadService().enrichMetadata(_api!);
           // Start proactive reachability verification so the cloud icon
           // reflects actual server state, not just the initial login result.
           _startHealthCheckTimer();
@@ -258,9 +268,11 @@ class LibraryProvider extends ChangeNotifier
         if (auth.serverUrl != null && auth.token != null) {
           final socket = SocketService();
           socket.onProgressUpdated = _onRemoteProgressUpdated;
-          socket.onAuthenticated = _catchUpRemoteProgress;
+          socket.onAuthenticated = _onSocketAuthenticated;
           socket.onItemUpdated = _onRemoteItemUpdated;
           socket.onItemRemoved = _onRemoteItemRemoved;
+          socket.addItemUpdatedListener(_onServerItemChangedForUpNext);
+          socket.addItemRemovedListener(_onServerItemChangedForUpNext);
           socket.onSeriesUpdated = _onRemoteSeriesUpdated;
           socket.onCollectionUpdated = _onRemoteCollectionUpdated;
           socket.onPlaylistUpdated = _onRemotePlaylistUpdated;
@@ -331,6 +343,7 @@ class LibraryProvider extends ChangeNotifier
       _librariesFromCache = false;
       _personalizedSections = [];
       _series = [];
+      _forgetEbookSpotsInMemory();
       _progressMap = {};
       _localProgressOverrides.clear();
       _itemUpdatedAt.clear();
@@ -350,10 +363,27 @@ class LibraryProvider extends ChangeNotifier
     }
   }
 
-  /// Repaint listeners after a local metadata cover override is saved or
-  /// cleared, so the grid/absorbing card re-resolve [getCoverUrl] (the cache
-  /// is already updated synchronously by MetadataOverrideService).
-  void notifyCoverOverridesChanged() => notifyListeners();
+  /// Repaint listeners after [itemId]'s local metadata cover override is saved
+  /// or cleared, so the grid/absorbing card re-resolve [getCoverUrl] (the cache
+  /// is already updated synchronously by MetadataOverrideService), and pass
+  /// the change on to what is already playing and to the car.
+  Future<void> notifyCoverOverridesChanged(String itemId) async {
+    notifyListeners();
+    final player = AudioPlayerService();
+    player.useCover(itemId, getCoverUrl(itemId));
+    final overrides = MetadataOverrideService();
+    final api = _api;
+    if (overrides.coverUrlFor(itemId) != null) {
+      await overrides.saveCover(itemId);
+    } else if (api != null && !isOffline && !AppPlatform.lacksDownloads) {
+      // Downloads used to save the override as the book's own cover.
+      if (await DownloadService()
+          .refreshCoverIfStale(api, itemId, DateTime.now().millisecondsSinceEpoch)) {
+        player.refreshArtwork(itemId);
+      }
+    }
+    AndroidAutoService.coverOverridesChanged();
+  }
 
   Future<void> loadLibraries() async {
     if (_api == null) return;
@@ -490,8 +520,10 @@ class LibraryProvider extends ChangeNotifier
     await _loadSectionPrefs();
     notifyListeners();
     await loadPersonalizedView(force: true);
-    AndroidAutoService().refresh(force: true);
-    CarPlayService().refreshTemplates();
+    if (!AppPlatform.lacksPhonePlugins) {
+      AndroidAutoService().refresh(force: true);
+      CarPlayService().refreshTemplates();
+    }
   }
 
   /// Library switch for the dedicated Podcasts tab flips. Never stops
@@ -514,8 +546,10 @@ class LibraryProvider extends ChangeNotifier
     unawaited(loadPlaylists());
     unawaited(loadCollections());
     await loadPersonalizedView();
-    AndroidAutoService().refresh(force: true);
-    CarPlayService().refreshTemplates();
+    if (!AppPlatform.lacksPhonePlugins) {
+      AndroidAutoService().refresh(force: true);
+      CarPlayService().refreshTemplates();
+    }
   }
 
   bool isPodcastLibraryId(String libraryId) {
@@ -581,6 +615,7 @@ class LibraryProvider extends ChangeNotifier
           itemId: itemId,
           currentTime: currentTime,
           duration: duration,
+          serverUpdate: (mp['lastUpdate'] as num?)?.toInt() ?? 0,
         );
       }
     }
@@ -657,6 +692,11 @@ class LibraryProvider extends ChangeNotifier
     await _loadSubscribedPodcasts();
     await _loadYearHidden();
     await _loadSectionPrefs();
+    prefsReloaded.value++;
     notifyListeners();
   }
+
+  /// Goes up each time [reloadPrefsBackedState] has run, for pages that keep
+  /// their own copy of something a sync or a restore can change.
+  final ValueNotifier<int> prefsReloaded = ValueNotifier(0);
 }

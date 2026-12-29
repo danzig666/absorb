@@ -1,18 +1,28 @@
+import 'dart:io';
 import 'dart:async';
+import 'expressive.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
+    show ImageRenderMethodForWeb;
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
+import '../services/api_service.dart';
 import '../services/bookorbit_match.dart';
 import '../services/socket_service.dart';
 import '../screens/chapter_editor_screen.dart';
+import '../utils/desktop_workspace.dart';
 import 'bookorbit_match_view.dart';
+import 'metadata_lookup_sheet.dart'
+    show metadataFieldPickerDialogConstraints;
 import 'overlay_toast.dart';
 
 enum _ETab { details, cover, chapters, match, encode, embed }
+
+const double _metadataDetailsWideBreakpoint = 700;
 
 /// The unified per-book editor body: one swipeable tab bar over Details, Cover,
 /// Chapters, Match and Encode (in Audiobookshelf web order). Hosted full-screen
@@ -22,6 +32,7 @@ enum _ETab { details, cover, chapters, match, encode, embed }
 class MetadataEditView extends StatefulWidget {
   static const quickMatchButtonKey = Key('metadataQuickMatchButton');
   static const filePathsSectionKey = Key('metadataFilePathsSection');
+  static const descriptionFieldKey = Key('metadataDescriptionField');
 
   final String itemId;
   final String bookTitle;
@@ -115,6 +126,25 @@ class _MetadataEditViewState extends State<MetadataEditView>
 
   String? _coverFilePath;
   int _coverVersion = 0; // cache-bust the cover preview when it changes
+  // The cover just saved or applied, shown as it is rather than waiting on
+  // the server's copy. Only while nothing else has changed the cover since.
+  String? _shownCoverFile;
+  String? _shownCoverUrl;
+  int _shownCoverVersion = -1;
+
+  void _showChosenCover({String? file, String? url}) {
+    _shownCoverFile = file;
+    _shownCoverUrl = url;
+    _shownCoverVersion = _coverVersion;
+  }
+
+  /// A typed cover link that looks like it could load.
+  String? get _pendingCoverLink {
+    final text = _coverUrlCtrl.text.trim();
+    final uri = Uri.tryParse(text);
+    if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https') || uri.host.isEmpty) return null;
+    return text;
+  }
   List<String> _coverResults = [];
   bool _coverSearching = false;
   String _coverProvider = 'best';
@@ -549,6 +579,8 @@ class _MetadataEditViewState extends State<MetadataEditView>
     add('asin', book['asin']);
     add('isbn', book['isbn']);
     add('language', book['language']);
+    if (selected.contains('explicit') && book['explicit'] is bool) update['explicit'] = book['explicit'];
+    if (selected.contains('abridged') && book['abridged'] is bool) update['abridged'] = book['abridged'];
 
     // Authors/narrators are arrays in ABS
     if (selected.contains('author')) {
@@ -655,6 +687,13 @@ class _MetadataEditViewState extends State<MetadataEditView>
         ? _safeString(book['cover'])
         : _safeString(book['image']);
     if (cover.isNotEmpty) fields['cover'] = cover;
+    // Audible results carry both since Audiobookshelf 2.37.
+    if (book['explicit'] is bool) {
+      fields['explicit'] = book['explicit'] == true ? l.matchExplicitYes : l.matchExplicitNo;
+    }
+    if (book['abridged'] is bool) {
+      fields['abridged'] = book['abridged'] == true ? l.matchAbridgedYes : l.matchAbridgedNo;
+    }
 
     if (fields.isEmpty) return;
 
@@ -673,6 +712,8 @@ class _MetadataEditViewState extends State<MetadataEditView>
       'genres': l.genresLabel,
       'series': l.seriesLabel,
       'cover': l.metadataLookupCover,
+      'explicit': l.explicitContent,
+      'abridged': l.abridged,
     };
 
     showDialog(
@@ -682,6 +723,10 @@ class _MetadataEditViewState extends State<MetadataEditView>
           final cs = Theme.of(ctx).colorScheme;
           final tt = Theme.of(ctx).textTheme;
           return AlertDialog(
+            constraints: metadataFieldPickerDialogConstraints(
+              desktop: isDesktopWorkspace(ctx),
+              viewportHeight: MediaQuery.sizeOf(ctx).height,
+            ),
             title: Text(l.metadataLookupChooseFields),
             content: SizedBox(
               width: double.maxFinite,
@@ -783,6 +828,8 @@ class _MetadataEditViewState extends State<MetadataEditView>
         : <String>[];
 
     bool ok = await api.updateItemMedia(widget.itemId, update, tags: tags);
+    final savedFile = _coverFilePath;
+    final savedLink = _coverFilePath == null ? _pendingCoverLink : null;
 
     if (ok && _coverFilePath != null) {
       ok = await api.uploadItemCover(widget.itemId, _coverFilePath!, coverSlot: _coverSlot);
@@ -796,7 +843,14 @@ class _MetadataEditViewState extends State<MetadataEditView>
     final l = AppLocalizations.of(context)!;
     if (ok) {
       context.read<LibraryProvider>().refresh();
-      _coverVersion++;
+      setState(() {
+        _coverVersion++;
+        if (savedFile != null || savedLink != null) {
+          _showChosenCover(file: savedFile, url: savedLink);
+          _coverFilePath = null;
+          _coverUrlCtrl.clear();
+        }
+      });
       // stays on the edit page
       showOverlayToast(context, l.metadataUpdated,
           icon: Icons.check_circle_outline_rounded);
@@ -956,7 +1010,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
           child: FilledButton.icon(
             onPressed: _encoding ? null : _startEncode,
             icon: _encoding
-                ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
+                ? SizedBox(width: 16, height: 16, child: AdaptiveSpinner(strokeWidth: 2, color: cs.onPrimary))
                 : const Icon(Icons.transform_rounded, size: 18),
             label: Text(_encoding
                 ? (_taskProgress != null ? l.encodeProgress(_taskProgress!.toStringAsFixed(0)) : l.encodeProgressIndeterminate)
@@ -1020,7 +1074,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
           child: FilledButton.icon(
             onPressed: _embedding ? null : _startEmbed,
             icon: _embedding
-                ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
+                ? SizedBox(width: 16, height: 16, child: AdaptiveSpinner(strokeWidth: 2, color: cs.onPrimary))
                 : const Icon(Icons.save_rounded, size: 18),
             label: Text(_embedding
                 ? (_taskProgress != null ? l.embedProgress(_taskProgress!.toStringAsFixed(0)) : l.embedProgressIndeterminate)
@@ -1392,7 +1446,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
               child: FilledButton.icon(
                 onPressed: _isSearching ? null : _doSearch,
                 icon: _isSearching
-                    ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
+                    ? SizedBox(width: 16, height: 16, child: AdaptiveSpinner(strokeWidth: 2, color: cs.onPrimary))
                     : const Icon(Icons.search_rounded, size: 18),
                 label: Text(l.search),
                 style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
@@ -1407,7 +1461,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
         child: _isSearching
             ? ListView(controller: _matchScroll, children: [
                 const SizedBox(height: 80),
-                Center(child: CircularProgressIndicator(strokeWidth: 2, color: cs.onSurfaceVariant)),
+                Center(child: AdaptiveSpinner(strokeWidth: 2, color: cs.onSurfaceVariant)),
               ])
             : _searchResults.isEmpty
                 ? ListView(controller: _matchScroll, children: [
@@ -1482,7 +1536,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
               child: SizedBox(
                 width: 60, height: 60,
                 child: cover.isNotEmpty
-                    ? CachedNetworkImage(imageUrl: cover, fit: BoxFit.cover,
+                    ? CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, imageUrl: cover, fit: BoxFit.cover,
                         placeholder: (_, __) => _placeholder(cs),
                         errorWidget: (_, __, ___) => _placeholder(cs))
                     : _placeholder(cs),
@@ -1547,6 +1601,17 @@ class _MetadataEditViewState extends State<MetadataEditView>
   // ─── Custom Tab ─────────────────────────────────────────────
 
   Widget _buildCustomTab(ColorScheme cs, TextTheme tt, AppLocalizations l) {
+    return LayoutBuilder(
+      builder: (context, constraints) => _buildCustomTabLayout(
+        cs,
+        tt,
+        l,
+        wide: constraints.maxWidth >= _metadataDetailsWideBreakpoint,
+      ),
+    );
+  }
+
+  Widget _buildCustomTabLayout(ColorScheme cs, TextTheme tt, AppLocalizations l, {required bool wide}) {
     final filePaths = fullLibraryFilePaths(widget.libraryFiles);
     final bookOrbit = context.read<AuthProvider>().isBookOrbit;
     return Column(children: [
@@ -1559,7 +1624,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
               key: MetadataEditView.quickMatchButtonKey,
               onPressed: _saving || _quickMatching ? null : _runServerQuickMatch,
               icon: _quickMatching
-                  ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.primary))
+                  ? SizedBox(width: 16, height: 16, child: AdaptiveSpinner(strokeWidth: 2, color: cs.primary))
                   : const Icon(Icons.auto_fix_high_rounded, size: 18),
               label: Text(l.quickMatch),
               style: OutlinedButton.styleFrom(
@@ -1571,7 +1636,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
           FilledButton.icon(
             onPressed: _saving || _quickMatching ? null : _saveCustom,
             icon: _saving
-                ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
+                ? SizedBox(width: 16, height: 16, child: AdaptiveSpinner(strokeWidth: 2, color: cs.onPrimary))
                 : const Icon(Icons.check_rounded, size: 18),
             label: Text(l.save),
             style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
@@ -1583,10 +1648,23 @@ class _MetadataEditViewState extends State<MetadataEditView>
           controller: _detailsScroll,
           padding: EdgeInsets.fromLTRB(20, 8, 20, 32 + MediaQuery.of(context).viewInsets.bottom + MediaQuery.of(context).viewPadding.bottom),
           children: [
-            _field(l.titleLabel, _titleCtrl, tt),
-            _field(l.subtitleLabel, _subtitleCtrl, tt),
-            _field(l.authorLabel, _authorCtrl, tt),
-            _field(l.narratorLabel, _narratorCtrl, tt),
+            if (wide) ...[
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: _field(l.titleLabel, _titleCtrl, tt)),
+                const SizedBox(width: 16),
+                Expanded(child: _field(l.subtitleLabel, _subtitleCtrl, tt)),
+              ]),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: _field(l.authorLabel, _authorCtrl, tt)),
+                const SizedBox(width: 16),
+                Expanded(child: _field(l.narratorLabel, _narratorCtrl, tt)),
+              ]),
+            ] else ...[
+              _field(l.titleLabel, _titleCtrl, tt),
+              _field(l.subtitleLabel, _subtitleCtrl, tt),
+              _field(l.authorLabel, _authorCtrl, tt),
+              _field(l.narratorLabel, _narratorCtrl, tt),
+            ],
             for (int i = 0; i < _seriesRows.length; i++) ...[
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: _field(l.seriesLabel, _seriesRows[i].name, tt)),
@@ -1626,13 +1704,30 @@ class _MetadataEditViewState extends State<MetadataEditView>
                 ),
               ),
             ),
-            _field(l.descriptionLabel, _descCtrl, tt, maxLines: 5),
-            _field(l.publisherLabel, _publisherCtrl, tt),
-            Row(children: [
-              Expanded(child: _field(l.yearLabel, _yearCtrl, tt, keyboardType: TextInputType.number)),
-              const SizedBox(width: 12),
-              Expanded(child: _field(l.languageLabel, _languageCtrl, tt)),
-            ]),
+            _field(
+              l.descriptionLabel,
+              _descCtrl,
+              tt,
+              maxLines: wide ? null : 5,
+              minLines: wide ? 10 : null,
+              fieldKey: MetadataEditView.descriptionFieldKey,
+            ),
+            if (wide)
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(flex: 2, child: _field(l.publisherLabel, _publisherCtrl, tt)),
+                const SizedBox(width: 16),
+                Expanded(child: _field(l.yearLabel, _yearCtrl, tt, keyboardType: TextInputType.number)),
+                const SizedBox(width: 16),
+                Expanded(child: _field(l.languageLabel, _languageCtrl, tt)),
+              ])
+            else ...[
+              _field(l.publisherLabel, _publisherCtrl, tt),
+              Row(children: [
+                Expanded(child: _field(l.yearLabel, _yearCtrl, tt, keyboardType: TextInputType.number)),
+                const SizedBox(width: 12),
+                Expanded(child: _field(l.languageLabel, _languageCtrl, tt)),
+              ]),
+            ],
             _field(l.genresLabel, _genresCtrl, tt, hint: l.commaSeparated),
             _suggestionChips(_genresCtrl, _allGenres, multi: true),
             _field(l.tagsLabel, _tagsCtrl, tt, hint: l.commaSeparated),
@@ -1684,7 +1779,6 @@ class _MetadataEditViewState extends State<MetadataEditView>
                     color: cs.onSurfaceVariant, height: 1.35)),
                 ),
             ],
-
           ],
         ),
       ),
@@ -1708,7 +1802,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
           FilledButton.icon(
             onPressed: _saving ? null : _saveCustom,
             icon: _saving
-                ? SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: cs.onPrimary))
+                ? SizedBox(width: 16, height: 16, child: AdaptiveSpinner(strokeWidth: 2, color: cs.onPrimary))
                 : const Icon(Icons.check_rounded, size: 18),
             label: Text(l.save),
             style: FilledButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
@@ -1742,6 +1836,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
                       : (s) => setState(() {
                             _coverSlot = s.first;
                             _coverResults = [];
+                            _shownCoverVersion = -1;
                           }),
                 ),
               ),
@@ -1752,16 +1847,17 @@ class _MetadataEditViewState extends State<MetadataEditView>
                 borderRadius: BorderRadius.circular(12),
                 child: SizedBox(
                   height: 200,
-                  child: CachedNetworkImage(
-                    imageUrl: coverUrl,
-                    httpHeaders: context.read<AuthProvider>().apiService?.mediaHeaders,
-                    fit: BoxFit.contain,
-                    errorWidget: (_, __, ___) => _placeholder(cs),
-                    placeholder: (_, __) => _placeholder(cs),
-                  ),
+                  child: _coverPreview(cs, coverUrl),
                 ),
               ),
             ),
+            if (_coverFilePath != null || _pendingCoverLink != null) ...[
+              const SizedBox(height: 6),
+              Center(
+                child: Text(l.coverNotSavedYet,
+                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+              ),
+            ],
             if (base.isNotEmpty && !widget.isBookDock) ...[
               const SizedBox(height: 8),
               Center(
@@ -1881,7 +1977,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
               FilledButton.tonalIcon(
                 onPressed: _coverSearching ? null : _searchCovers,
                 icon: _coverSearching
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    ? const SizedBox(width: 16, height: 16, child: AdaptiveSpinner(strokeWidth: 2))
                     : const Icon(Icons.search_rounded, size: 18),
                 label: Text(l.search),
               ),
@@ -1905,7 +2001,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
                           borderRadius: BorderRadius.circular(8),
                         ),
                         clipBehavior: Clip.antiAlias,
-                        child: CachedNetworkImage(
+                        child: CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
                           imageUrl: url,
                           fit: BoxFit.contain,
                           placeholder: (_, __) => _placeholder(cs),
@@ -1918,13 +2014,46 @@ class _MetadataEditViewState extends State<MetadataEditView>
               if (_coverSearching)
                 const Padding(
                   padding: EdgeInsets.only(top: 16),
-                  child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                  child: Center(child: AdaptiveSpinner(strokeWidth: 2)),
                 ),
             ],
           ],
         ),
       ),
     ]);
+  }
+
+  /// The cover as it will be: a picked file or typed link before it is
+  /// saved, the one just saved or applied, else the server's.
+  Widget _coverPreview(ColorScheme cs, String serverUrl) {
+    Widget fromFile(String path) => Image.file(File(path),
+        fit: BoxFit.contain, errorBuilder: (_, __, ___) => _placeholder(cs));
+    Widget fromLink(String url) => CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
+          imageUrl: url,
+          fit: BoxFit.contain,
+          errorWidget: (_, __, ___) => _placeholder(cs),
+          placeholder: (_, __) => _placeholder(cs),
+        );
+    final file = _coverFilePath;
+    if (file != null) return fromFile(file);
+    final link = _pendingCoverLink;
+    if (link != null) return fromLink(link);
+    if (_shownCoverVersion == _coverVersion) {
+      final shownFile = _shownCoverFile;
+      if (shownFile != null) return fromFile(shownFile);
+      final shownUrl = _shownCoverUrl;
+      if (shownUrl != null) return fromLink(shownUrl);
+    }
+    return CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet,
+      imageUrl: serverUrl,
+      // A new name each time the cover changes, or the old image stays
+      // cached under the same address.
+      cacheKey: '$serverUrl#$_coverVersion',
+      httpHeaders: context.read<AuthProvider>().apiService?.mediaHeaders,
+      fit: BoxFit.contain,
+      errorWidget: (_, __, ___) => _placeholder(cs),
+      placeholder: (_, __) => _placeholder(cs),
+    );
   }
 
   String _safeBaseCoverUrl() {
@@ -1986,7 +2115,10 @@ class _MetadataEditViewState extends State<MetadataEditView>
     if (ok) context.read<LibraryProvider>().refresh();
     setState(() {
       _saving = false;
-      if (ok) _coverVersion++;
+      if (ok) {
+        _coverVersion++;
+        _showChosenCover(url: url);
+      }
     });
     showOverlayToast(
       context,
@@ -2001,7 +2133,7 @@ class _MetadataEditViewState extends State<MetadataEditView>
   Future<void> _showCoverPreview(String url) async {
     Size? size;
     try {
-      final provider = CachedNetworkImageProvider(url);
+      final provider = CachedNetworkImageProvider(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, url);
       final completer = Completer<Size>();
       final stream = provider.resolve(ImageConfiguration.empty);
       late final ImageStreamListener listener;
@@ -2033,11 +2165,11 @@ class _MetadataEditViewState extends State<MetadataEditView>
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: InteractiveViewer(
-                    child: CachedNetworkImage(
+                    child: CachedNetworkImage(imageRenderMethodForWeb: ImageRenderMethodForWeb.HttpGet, 
                       imageUrl: url,
                       fit: BoxFit.contain,
                       placeholder: (_, __) => const SizedBox(
-                          height: 200, child: Center(child: CircularProgressIndicator(strokeWidth: 2))),
+                          height: 200, child: Center(child: AdaptiveSpinner(strokeWidth: 2))),
                       errorWidget: (_, __, ___) => const SizedBox(
                           height: 200, child: Center(child: Icon(Icons.broken_image_rounded))),
                     ),
@@ -2069,12 +2201,14 @@ class _MetadataEditViewState extends State<MetadataEditView>
     }
   }
 
-  Widget _field(String label, TextEditingController ctrl, TextTheme tt, {int maxLines = 1, String? hint, TextInputType? keyboardType}) {
+  Widget _field(String label, TextEditingController ctrl, TextTheme tt, {int? maxLines = 1, int? minLines, String? hint, TextInputType? keyboardType, Key? fieldKey}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
+        key: fieldKey,
         controller: ctrl,
         maxLines: maxLines,
+        minLines: minLines,
         keyboardType: keyboardType,
         decoration: InputDecoration(
           labelText: label,
@@ -2091,8 +2225,19 @@ class _MetadataEditViewState extends State<MetadataEditView>
   Future<void> _loadFilterSuggestions() async {
     final api = context.read<AuthProvider>().apiService;
     final libId = widget.libraryId ?? context.read<LibraryProvider>().selectedLibraryId;
-    if (api == null || libId == null) return;
-    final data = await api.getLibraryFilterData(libId);
+    if (api == null) return;
+    Map<String, dynamic>? loaded;
+    if (widget.isBookDock && api is BookOrbitApiService) {
+      // A Book Dock book is in no library yet, so offer names from all of them.
+      try {
+        loaded = await api.allLibrarySuggestions();
+      } catch (e) {
+        debugPrint('[EditMetadata] suggestions from every library: $e');
+      }
+    } else if (libId != null) {
+      loaded = await api.getLibraryFilterData(libId);
+    }
+    final data = loaded;
     if (data == null || !mounted) return;
     List<String> names(String key) {
       final raw = data[key] as List<dynamic>? ?? [];

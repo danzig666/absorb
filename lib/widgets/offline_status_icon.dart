@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'expressive.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
+import '../utils/app_platform.dart';
 import 'overlay_toast.dart';
 import 'sign_in_again.dart';
 
@@ -18,6 +20,7 @@ class OfflineStatusIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (AppPlatform.lacksDownloads) return const SizedBox.shrink();
     final lib = context.watch<LibraryProvider>();
     final auth = context.watch<AuthProvider>();
     final l = AppLocalizations.of(context)!;
@@ -61,7 +64,7 @@ class OfflineStatusIcon extends StatelessWidget {
           child: reconnecting
               ? const Padding(
                   padding: EdgeInsets.all(1),
-                  child: CircularProgressIndicator(
+                  child: AdaptiveSpinner(
                     strokeWidth: 2,
                     color: Colors.orange,
                   ),
