@@ -18,6 +18,8 @@ import 'audio_player_service.dart';
 import 'download_service.dart';
 import 'parakeet_engine.dart';
 import 'remote_audio_slice.dart';
+import 'tinyasr_engine.dart';
+import '../utils/pause_cut.dart';
 import '../utils/whisper_language.dart';
 import '../utils/app_platform.dart';
 
@@ -557,15 +559,36 @@ class TranscriptionService {
     }
   }
 
-  /// The Whisper model to run for one job, or null when the Parakeet engine
-  /// is chosen. Throws modelMissing when the chosen engine has nothing on the
-  /// device.
+  /// The speech engine in use: the one picked in settings, or TinyASR where
+  /// this build has it - unless a Whisper model from before is all there is.
+  Future<String> engine() async {
+    final tiny = TinyAsrEngine.instance;
+    final picked = await PlayerSettings.getTranscriptionEngine();
+    if (picked != null && (picked != 'tinyasr' || tiny.isSupported)) return picked;
+    if (!tiny.isSupported) return 'whisper';
+    return !await tiny.hasAnyPack() && await _hasWhisperModel() ? 'whisper' : 'tinyasr';
+  }
+
+  Future<bool> _hasWhisperModel() async {
+    for (final size in TranscriptionModelSize.values) {
+      if (await isModelDownloaded(size)) return true;
+    }
+    return false;
+  }
+
+  /// The engine of the run under way.
+  String _runningEngine = 'whisper';
+
+  /// The Whisper model to run for one job, or null when another engine is in
+  /// use. Throws modelMissing when the engine has nothing on the device;
+  /// TinyASR finds out later, once it knows the language.
   Future<TranscriptionModelInfo?> _engineFor(
       bool? preferAccuracy, TranscriptionFeature feature) async {
-    if (await PlayerSettings.getTranscriptionEngine() == 'parakeet') {
-      if (!await ParakeetEngine.instance.isDownloaded()) {
-        throw TranscriptionException(TranscriptionError.modelMissing);
-      }
+    _runningEngine = await engine();
+    if (_runningEngine == 'parakeet' && !await ParakeetEngine.instance.isDownloaded()) {
+      throw TranscriptionException(TranscriptionError.modelMissing);
+    }
+    if (_runningEngine != 'whisper') {
       lastModelUsed = null;
       return null;
     }
@@ -575,6 +598,91 @@ class TranscriptionService {
     }
     lastModelUsed = info.size;
     return info;
+  }
+
+  /// Parakeet or TinyASR over a ready WAV.
+  Future<SpeechResult> _runOtherEngine(String wavPath, String? itemId) async {
+    if (_runningEngine == 'parakeet') {
+      return ParakeetEngine.instance.transcribeWav(wavPath, threads: _threads());
+    }
+    final language = await _spokenLanguage(itemId, wavPath);
+    if (!await TinyAsrEngine.instance.ensurePack(TinyAsrEngine.packFor(language)!)) {
+      debugPrint('[Transcribe] no "$language" pack and no Wi-Fi to fetch it on');
+      throw TranscriptionException(TranscriptionError.modelMissing);
+    }
+    return TinyAsrEngine.instance.transcribeWav(wavPath, language);
+  }
+
+  static const _spokenKey = 'spokenLanguages';
+
+  /// The language TinyASR should listen for: the one set in settings, else
+  /// what the book turns out to be read in. That is heard once, at two spots
+  /// well inside the book, past any music and credits (LibriVox reads those
+  /// in English whatever the book), and remembered. The book's own language
+  /// tag settles it when the ear is unsure.
+  Future<String> _spokenLanguage(String? itemId, String wavPath) async {
+    bool known(String? l) => l != null && TinyAsrEngine.packFor(l) != null;
+    final fixed = await PlayerSettings.getTranscriptionLanguage();
+    if (known(fixed)) return fixed!;
+
+    final prefs = await SharedPreferences.getInstance();
+    var saved = <String, dynamic>{};
+    try {
+      saved = jsonDecode(prefs.getString(_spokenKey) ?? '{}') as Map<String, dynamic>;
+    } catch (_) {}
+    if (itemId != null && known(saved[itemId] as String?)) return saved[itemId] as String;
+
+    final tagged = _langFor(itemId);
+    final heard = <({String language, double confidence})>[];
+    Future<void> listen(String wav) async {
+      final h = await TinyAsrEngine.instance.detectLanguage(wav);
+      if (h == null) return;
+      debugPrint('[Transcribe] sounds like "${h.language}" '
+          '(${h.confidence.toStringAsFixed(2)}, tagged "$tagged")');
+      heard.add(h);
+    }
+
+    final total = itemId == null ? null : await bookDurationSeconds(itemId);
+    if (total != null && total > 600) {
+      for (final part in const [0.15, 0.55]) {
+        String? wav;
+        try {
+          final at = await _locate(itemId!, total * part);
+          wav = await _decodeOrStream(itemId, total * part, at, 40);
+          if (wav != null) await listen(wav);
+        } catch (e) {
+          debugPrint('[Transcribe] language check failed: ${_withoutUrl(e)}');
+        } finally {
+          if (wav != null) {
+            try {
+              await File(wav).delete();
+            } catch (_) {}
+          }
+        }
+        if (heard.length == 1 &&
+            heard.first.confidence >= 0.8 &&
+            heard.first.language == tagged) {
+          break;
+        }
+      }
+    }
+    if (heard.isEmpty) await listen(wavPath);
+
+    heard.sort((a, b) => b.confidence.compareTo(a.confidence));
+    final best = heard.firstOrNull;
+    final agreed = heard.length > 1 && heard.every((h) => h.language == best!.language);
+    final sure = best != null &&
+        (best.language == tagged || (agreed && best.confidence >= 0.5) || best.confidence >= 0.85);
+    final language = sure
+        ? best.language
+        : known(tagged)
+            ? tagged
+            : best?.language ?? 'en';
+    if (itemId != null && sure) {
+      saved[itemId] = language;
+      await prefs.setString(_spokenKey, jsonEncode(saved));
+    }
+    return language;
   }
 
   /// Which model to run for one job.
@@ -633,7 +741,7 @@ class TranscriptionService {
     if (_busy) throw TranscriptionException(TranscriptionError.busy);
 
     final info = await _engineFor(preferAccuracy, feature);
-    final modelName = info?.fileName ?? 'parakeet-redux';
+    final modelName = info?.fileName ?? _runningEngine;
 
     final double gStart = (positionSeconds - leadSeconds).clamp(0.0, double.infinity);
     final at = await _locate(itemId, gStart);
@@ -671,8 +779,7 @@ class TranscriptionService {
       try {
         _markStep('audio decoded, running $modelName');
         if (info == null) {
-          text = (await ParakeetEngine.instance
-                  .transcribeWav(wavPath, threads: _threads()))
+          text = (await _runOtherEngine(wavPath, itemId))
               .text;
         } else {
           final result = await _whisper.transcribe(
@@ -719,6 +826,9 @@ class TranscriptionService {
 
   bool get isBusy => _busy;
 
+  /// How far into the last window the next one should start.
+  double nextWindowOffset = 0;
+
   /// The whole book's length in seconds, from the downloaded session or the
   /// server's track list. Null when neither can be had.
   Future<double?> bookDurationSeconds(String itemId) async {
@@ -761,12 +871,17 @@ class TranscriptionService {
   /// and return the segments with timestamps relative to the window start.
   /// For audio-to-text alignment (Find in audiobook) - the extracted clip is
   /// deleted before returning. Same guards and exceptions as [transcribeAt].
+  ///
+  /// With [endAtPause] the words after the last good pause are left out, for
+  /// callers that work through a book window by window: carry on from
+  /// [nextWindowOffset] and no word is ever cut in two.
   Future<List<({double start, double end, String text})>> transcribeWindowSegments({
     required String itemId,
     required double startSeconds,
     required double windowSeconds,
     bool? preferAccuracy,
     TranscriptionFeature feature = TranscriptionFeature.readAlong,
+    bool endAtPause = false,
   }) async {
     if (!await PlayerSettings.getTranscriptionEnabled()) {
       throw TranscriptionException(TranscriptionError.disabled);
@@ -774,7 +889,7 @@ class TranscriptionService {
     if (_busy) throw TranscriptionException(TranscriptionError.busy);
 
     final info = await _engineFor(preferAccuracy, feature);
-    final modelName = info?.fileName ?? 'parakeet-redux';
+    final modelName = info?.fileName ?? _runningEngine;
 
     final double gStart = startSeconds.clamp(0.0, double.infinity);
     final at = await _locate(itemId, gStart);
@@ -807,8 +922,7 @@ class TranscriptionService {
         _markStep('audio decoded, running $modelName');
         if (info == null) {
           // Word by word, like Whisper's splitOnWord below.
-          segments = (await ParakeetEngine.instance
-                  .transcribeWav(wavPath, threads: _threads()))
+          segments = (await _runOtherEngine(wavPath, itemId))
               .words;
         } else {
           final result = await _whisper.transcribe(
@@ -848,7 +962,14 @@ class TranscriptionService {
           'whisper=${watch.elapsedMilliseconds - extractMs}ms '
           'threads=${_threads()} engine=${Whisper.usesCompatEngine ? 'compat' : 'fast'} '
           'segments=${segments.length}');
+      nextWindowOffset = window;
       if (segments.isEmpty) throw TranscriptionException(TranscriptionError.empty);
+      // A window that ends with its file already stops where the audio does.
+      if (endAtPause && available > window + 0.5) {
+        final cut = cutAtPause(segments, window);
+        nextWindowOffset = cut.next;
+        return segments.sublist(0, cut.keep);
+      }
       return segments;
     } finally {
       _busy = false;
@@ -868,23 +989,16 @@ class TranscriptionService {
     TranscriptionFeature feature = TranscriptionFeature.readAlong,
   }) async {
     if (!await PlayerSettings.getTranscriptionEnabled()) return false;
-    if (await PlayerSettings.getTranscriptionEngine() == 'parakeet') {
-      return ParakeetEngine.instance.isDownloaded();
-    }
-    final info = await _modelFor(null, feature);
-    return isModelDownloaded(info.size);
+    return hasAnyModel();
   }
 
-  /// Some model for the chosen engine is on the device.
-  Future<bool> hasAnyModel() async {
-    if (await PlayerSettings.getTranscriptionEngine() == 'parakeet') {
-      return ParakeetEngine.instance.isDownloaded();
-    }
-    for (final size in TranscriptionModelSize.values) {
-      if (await isModelDownloaded(size)) return true;
-    }
-    return false;
-  }
+  /// The engine in use has a model to run. TinyASR fetches its own as books
+  /// need them, so it is always ready.
+  Future<bool> hasAnyModel() async => switch (await engine()) {
+        'tinyasr' => true,
+        'parakeet' => ParakeetEngine.instance.isDownloaded(),
+        _ => _hasWhisperModel(),
+      };
 
   /// Decode [durationSeconds] of [source] from [startSeconds] (seconds into
   /// that file, not the book) into a 16kHz mono WAV and hand back its path.
@@ -915,7 +1029,7 @@ class TranscriptionService {
     }
     if (_busy) throw TranscriptionException(TranscriptionError.busy);
     final info = await _engineFor(preferAccuracy, feature);
-    final modelName = info?.fileName ?? 'parakeet-redux';
+    final modelName = info?.fileName ?? _runningEngine;
     _busy = true;
     final watch = Stopwatch()..start();
     try {
@@ -924,8 +1038,7 @@ class TranscriptionService {
       try {
         _markStep('audio decoded, running $modelName');
         if (info == null) {
-          text = (await ParakeetEngine.instance
-                  .transcribeWav(wavPath, threads: _threads()))
+          text = (await _runOtherEngine(wavPath, itemId))
               .text;
         } else {
           final result = await _whisper.transcribe(
@@ -967,7 +1080,7 @@ class TranscriptionService {
     }
     if (_busy) throw TranscriptionException(TranscriptionError.busy);
     final info = await _engineFor(null, feature);
-    final modelName = info?.fileName ?? 'parakeet-redux';
+    final modelName = info?.fileName ?? _runningEngine;
     _busy = true;
     try {
       final lang = _langFor(itemId);
@@ -975,8 +1088,7 @@ class TranscriptionService {
       try {
         _markStep('audio decoded, running $modelName');
         if (info == null) {
-          segments = (await ParakeetEngine.instance
-                  .transcribeWav(wavPath, threads: _threads()))
+          segments = (await _runOtherEngine(wavPath, itemId))
               .sentences;
         } else {
           final result = await _whisper.transcribe(

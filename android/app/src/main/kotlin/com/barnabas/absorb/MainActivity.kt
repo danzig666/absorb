@@ -41,6 +41,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : AudioServiceActivity() {
     private val TAG = "AbsorbEQ"
+    private val HEALTH_PERMISSION_REQUEST = 7341
     private val CHANNEL = "com.absorb.equalizer"
 
     // Ebook reader: volume keys turn pages while watching is on. The keys are
@@ -477,6 +478,36 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
 
+        // Sleep from a watch, by way of Health Connect.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.barnabas.absorb/health")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "state" -> result.success(HealthSleep.state(this))
+                    "request" -> {
+                        if (HealthSleep.state(this) != "denied" || healthPermissionResult != null) {
+                            result.success(HealthSleep.state(this))
+                        } else {
+                            healthPermissionResult = result
+                            requestPermissions(arrayOf(HealthSleep.PERMISSION), HEALTH_PERMISSION_REQUEST)
+                        }
+                    }
+                    "sleep" -> {
+                        if (Build.VERSION.SDK_INT < 34 || HealthSleep.state(this) != "granted") {
+                            result.success(null)
+                        } else {
+                            HealthSleep.read(
+                                this,
+                                call.argument<Number>("from")!!.toLong(),
+                                call.argument<Number>("to")!!.toLong(),
+                            ) { records, error ->
+                                if (error != null) result.error("HEALTH", error, null) else result.success(records)
+                            }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
         volumeKeysChannel = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger, "com.absorb.volume_keys")
         volumeKeysChannel?.setMethodCallHandler { call, result ->
@@ -490,6 +521,16 @@ class MainActivity : AudioServiceActivity() {
         // GMS-backed channels (cast foreground service, wear bridges).
         // Resolves to the real impl in github/playstore, no-op in fdroid.
         PlatformIntegration.registerChannels(this, flutterEngine)
+    }
+
+    private var healthPermissionResult: MethodChannel.Result? = null
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == HEALTH_PERMISSION_REQUEST) {
+            healthPermissionResult?.success(HealthSleep.state(this))
+            healthPermissionResult = null
+        }
     }
 
     private var transcribeWakeLock: android.os.PowerManager.WakeLock? = null

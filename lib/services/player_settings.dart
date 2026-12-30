@@ -317,15 +317,31 @@ class PlayerSettings {
     _notify();
   }
 
-  /// Which speech engine transcribes: 'whisper' or 'parakeet'.
-  static Future<String> getTranscriptionEngine() async {
+  /// The speech engine picked in settings: 'tinyasr', 'parakeet' or
+  /// 'whisper', or null while nobody has. TranscriptionService.engine() is
+  /// the one in use.
+  static Future<String?> getTranscriptionEngine() async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getString('transcriptionEngine') ?? 'whisper';
+    return prefs.getString('transcriptionEngine');
   }
   static Future<void> setTranscriptionEngine(String value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('transcriptionEngine', value);
     _notify();
+  }
+
+  /// The language TinyASR listens for, or null to work it out per book.
+  static Future<String?> getTranscriptionLanguage() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('transcriptionLanguage');
+  }
+  static Future<void> setTranscriptionLanguage(String? value) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (value == null) {
+      await prefs.remove('transcriptionLanguage');
+    } else {
+      await prefs.setString('transcriptionLanguage', value);
+    }
   }
 
   /// How much audio a bookmark transcription covers, in seconds.

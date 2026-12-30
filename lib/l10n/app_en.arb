@@ -8951,13 +8951,10 @@
   "sleepSpotTextHint": "Tap the last line you remember to listen from there.",
   "sleepSpotNoText": "There's no transcript of this part yet.",
   "sleepSpotTranscribe": "Transcribe this part",
-  "sleepSpotTranscribing": "Transcribing {done} of {total}...",
+  "sleepSpotTranscribing": "Transcribing... {done} so far",
   "@sleepSpotTranscribing": {
     "placeholders": {
       "done": {
-        "type": "String"
-      },
-      "total": {
         "type": "String"
       }
     }
@@ -8967,7 +8964,7 @@
   "transcriptionEngineSection": "Engine",
   "transcriptionEngineWhisper": "Whisper",
   "transcriptionEngineParakeet": "Parakeet",
-  "transcriptionEngineHint": "Parakeet (NVIDIA Parakeet TDT v3 in Moondream's 1.58-bit Redux form) is far more accurate than Whisper outside English and writes punctuation, in 25 European languages. It needs about 1 GB of free memory while it works.",
+  "transcriptionEngineHint": "Parakeet covers 25 European languages with one 260 MB model and writes punctuation. It needs about 1 GB of free memory while it works.",
   "transcriptionParakeetNeedsModel": "Download the Parakeet model below to use it.",
   "transcriptionModelParakeet": "Parakeet Redux",
   "transcriptionModelParakeetDesc": "25 European languages, with punctuation. About 260 MB.",
@@ -9098,5 +9095,44 @@
     }
   },
   "sleepSpotGoBack": "Go back",
-  "sleepSpotKeep": "Stay here"
+  "sleepSpotKeep": "Stay here",
+  "transcriptionEngineTiny": "TinyASR",
+  "transcriptionTinyHint": "By Telegram. Quick and light, with punctuation, in over 70 languages. It works out which language a book is read in, and fetches that language (30 to 40 MB) by itself on Wi-Fi.",
+  "transcriptionWhisperHint": "The original engine. One model for most languages, but slower and much weaker outside English.",
+  "transcriptionLanguage": "Book language",
+  "transcriptionLanguageAuto": "Automatic",
+  "transcriptionLanguageHint": "Leave this on Automatic unless it guesses wrong.",
+  "transcriptionLanguagesSection": "Languages",
+  "transcriptionPackSize": "{size} MB",
+  "@transcriptionPackSize": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "watchSleepTitle": "Sleep from your watch",
+  "watchSleepSubtitle": "Reads your sleep from Health Connect to show when you fell asleep. It stays on this phone.",
+  "watchSleepDenied": "No access to sleep in Health Connect. Allow it under Settings, Health Connect, App permissions, Absorb Dev.",
+  "watchSleepNone": "Your watch shows no sleep in this stretch. If last night is missing, open the watch's app so it can sync.",
+  "watchFellAsleep": "Watch: asleep from {time}, at {position}",
+  "@watchFellAsleep": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "watchSleptThrough": "Watch: you were asleep the whole time",
+  "watchAsleepChip": "Asleep {time}",
+  "@watchAsleepChip": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  }
 }

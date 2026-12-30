@@ -7,6 +7,7 @@ import '../services/progress_sync_service.dart';
 import '../services/sleep_spot_finder.dart';
 import '../services/transcript_line_store.dart';
 import '../services/transcription_service.dart';
+import '../services/watch_sleep.dart';
 import 'absorbing_shared.dart';
 import 'overlay_toast.dart';
 import 'play_from_position.dart';
@@ -79,6 +80,8 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
   SleepSpotFinder? _finder;
   List<ListeningSession> _sessions = const [];
   ListeningSession? _selected;
+  WatchSleepAccess _watch = WatchSleepAccess.unavailable;
+  Map<ListeningSession, WatchVerdict> _verdicts = const {};
   bool _showAllSessions = false;
   bool _showShortPlays = false;
   SleepSpot? _clockSpot;
@@ -93,12 +96,11 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
   double _textTo = 0;
   List<TranscriptLine> _lines = const [];
   bool _transcribing = false;
-  int _done = 0;
-  int _total = 0;
+  double _transcribed = 0;
   bool _disposed = false;
-  // Windows already tried this visit. Music and silence never fill in, so
+  // Stretches already tried this visit. Music and silence never fill in, so
   // without this they would be offered for transcribing forever.
-  final Set<double> _tried = {};
+  final List<(double, double)> _tried = [];
 
   // Listening in: the spot being tried, and where the book was before the
   // first try, to go back to.
@@ -154,21 +156,61 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
       livePosition: _isActive ? _livePosition : null,
       livePlaying: _isCasting || (_isActive && widget.player.isPlaying),
     );
+    final sessions = finder.sessions();
+    final watch = await WatchSleep.access();
+    final verdicts = await _askWatch(finder, sessions, watch);
     if (!mounted) return;
     setState(() {
+      _watch = watch;
+      _verdicts = verdicts;
       _finder = finder;
       _speed = speed;
       _speedAdjusted = adjusted;
-      _sessions = finder.sessions();
-      _selected = SleepSpotFinder.likelySleepSession(_sessions);
+      _sessions = sessions;
+      _selected = SleepSpotFinder.likelySleepSession(sessions, verdicts);
     });
-    final start = _selected?.spot;
-    if (start != null) await _showTextFor(start);
+    final start = _selected;
+    if (start != null) await _showTextForSession(start);
+  }
+
+  static Future<Map<ListeningSession, WatchVerdict>> _askWatch(
+      SleepSpotFinder finder, List<ListeningSession> sessions, WatchSleepAccess access) async {
+    if (access != WatchSleepAccess.granted || sessions.isEmpty) return const {};
+    const margin = Duration(hours: 12);
+    final asleep = await WatchSleep.read(
+        sessions.last.start.subtract(margin), sessions.first.end.add(margin));
+    return {
+      for (final s in sessions)
+        if (finder.watchVerdict(s, asleep) case final v?) s: v,
+    };
+  }
+
+  Future<void> _connectWatch() async {
+    final l = AppLocalizations.of(context)!;
+    final access = await WatchSleep.request();
+    if (!mounted) return;
+    if (access != WatchSleepAccess.granted) {
+      showOverlayToast(context, l.watchSleepDenied, icon: Icons.watch_rounded);
+      return;
+    }
+    await _load();
+  }
+
+  /// The text around where they dozed off if the watch knows, reaching
+  /// further back since what they remember came before it; else from the last
+  /// sign of them on.
+  Future<void> _showTextForSession(ListeningSession s) async {
+    final onset = _verdicts[s]?.onset;
+    if (onset == null) return _showTextFor(s.spot);
+    _textSpot = onset;
+    _textFrom = (onset.positionSeconds - _textAfter).clamp(0.0, double.infinity);
+    _textTo = onset.positionSeconds + _textBefore;
+    await _refreshLines();
   }
 
   Future<void> _select(ListeningSession s) async {
     setState(() => _selected = s);
-    await _showTextFor(s.spot);
+    await _showTextForSession(s);
   }
 
   String _clock(DateTime t) {
@@ -262,17 +304,21 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
     await _refreshLines();
   }
 
-  /// The 30 second windows in the shown stretch nothing has transcribed yet.
-  List<double> _missingWindows() {
-    final store = TranscriptLineStore.instance;
-    final out = <double>[];
-    for (var s = _textFrom; s < _textTo; s += _window) {
-      if (!_tried.contains(s) &&
-          store.coveredUntil(_key, s) < s + _window - 2) {
-        out.add(s);
+  /// Where the first untranscribed part of [from]..[to] starts, or null.
+  double? _nextGap(double from, double to) {
+    var at = from;
+    while (at < to - 2) {
+      final covered = TranscriptLineStore.instance.coveredUntil(_key, at);
+      final tried = _tried.where((t) => t.$1 <= at + 0.5 && t.$2 > at + 0.5).firstOrNull;
+      if (covered > at + 1) {
+        at = covered;
+      } else if (tried != null) {
+        at = tried.$2;
+      } else {
+        return at;
       }
     }
-    return out;
+    return null;
   }
 
   Future<void> _transcribe() async {
@@ -282,44 +328,49 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
       if (mounted) showOverlayToast(context, l.transcriptionDisabledHint);
       return;
     }
-    // Start next to the spot and work outwards, so the lines that matter
-    // most show up first.
-    final centre = _textSpot?.positionSeconds ?? _textFrom;
-    final windows = _missingWindows()
-      ..sort((a, b) => (a - centre).abs().compareTo((b - centre).abs()));
-    if (windows.isEmpty) return;
+    if (!mounted) return;
     setState(() {
       _transcribing = true;
-      _done = 0;
-      _total = windows.length;
+      _transcribed = 0;
     });
+    // On from the spot first, since that is what matters most, then the lead
+    // up to it.
+    final centre = ((_textSpot?.positionSeconds ?? _textFrom) - 5)
+        .clamp(_textFrom, _textTo);
+    final parts = [(centre, _textTo), (_textFrom, centre)];
     String? error;
-    for (final start in windows) {
-      if (_disposed) return;
-      try {
-        final words = await svc.transcribeWindowSegments(
-          itemId: _key,
-          startSeconds: start,
-          windowSeconds: _window,
-          feature: TranscriptionFeature.bookmarks,
-        );
-        await TranscriptLineStore.instance
-            .addLines(_key, transcriptLinesFromWords(words, start));
-      } on TranscriptionException catch (e) {
-        if (e.kind == TranscriptionError.empty) {
-          // Music or silence - nothing to show, carry on.
-        } else {
-          error = _errorText(l, e.kind);
-          break;
+    outer:
+    for (final (from, to) in parts) {
+      while (true) {
+        final at = _nextGap(from, to);
+        if (at == null) break;
+        var end = at + _window;
+        try {
+          final words = await svc.transcribeWindowSegments(
+            itemId: _key,
+            startSeconds: at,
+            windowSeconds: _window,
+            feature: TranscriptionFeature.bookmarks,
+            endAtPause: true,
+          );
+          end = at + svc.nextWindowOffset.clamp(1.0, _window);
+          await TranscriptLineStore.instance
+              .addLines(_key, transcriptLinesFromWords(words, at));
+        } on TranscriptionException catch (e) {
+          // Music or silence has nothing to show; carry on past it.
+          if (e.kind != TranscriptionError.empty) {
+            error = _errorText(l, e.kind);
+            break outer;
+          }
+        } catch (_) {
+          error = l.transcriptionFailedMsg;
+          break outer;
         }
-      } catch (_) {
-        error = l.transcriptionFailedMsg;
-        break;
+        if (_disposed) return;
+        _tried.add((at, end));
+        _transcribed += end - at;
+        await _refreshLines();
       }
-      if (_disposed) return;
-      _tried.add(start);
-      _done++;
-      await _refreshLines();
     }
     if (!mounted) return;
     setState(() => _transcribing = false);
@@ -383,7 +434,28 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
                     textAlign: TextAlign.center,
                     style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
                 const SizedBox(height: 16),
+                if (_watch == WatchSleepAccess.denied) ...[
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: ListTile(
+                      leading: Icon(Icons.watch_rounded, color: widget.accent),
+                      title: Text(l.watchSleepTitle),
+                      subtitle: Text(l.watchSleepSubtitle),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: _connectWatch,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 _sessionsCard(l, cs, tt),
+                if (_watch == WatchSleepAccess.granted &&
+                    _selected != null &&
+                    _verdicts[_selected] == null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+                    child: Text(l.watchSleepNone,
+                        style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                  ),
                 const SizedBox(height: 12),
                 if (_selected != null) ...[
                   _listenCard(l, cs, tt, _selected!),
@@ -473,6 +545,24 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
             _showTextFor(p);
           },
         );
+    // The watch's moment goes in among them, in its place.
+    final onset = _verdicts[s]?.onset;
+    final nextAfterOnset = onset == null
+        ? null
+        : points.where((p) => p.at.isAfter(onset.at)).firstOrNull;
+    final onsetChip = onset == null
+        ? null
+        : ChoiceChip(
+            avatar: Icon(Icons.watch_rounded, size: 18, color: widget.accent),
+            label: Text(l.watchAsleepChip(_clock(onset.at))),
+            showCheckmark: false,
+            selected: _listeningFrom == onset.positionSeconds,
+            selectedColor: widget.accent.withValues(alpha: 0.25),
+            onSelected: (_) {
+              _listen(onset.positionSeconds);
+              _showTextForSession(s);
+            },
+          );
     return _card(cs, [
       _cardTitle(Icons.hearing_rounded, l.sleepSpotListenTitle, tt),
       const SizedBox(height: 4),
@@ -480,7 +570,11 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
           style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
       const SizedBox(height: 8),
       Wrap(spacing: 8, children: [
-        for (final p in points) chip(_clock(p.at), p),
+        for (final p in points) ...[
+          if (onset != null && identical(p, nextAfterOnset)) onsetChip!,
+          chip(_clock(p.at), p),
+        ],
+        if (onset != null && nextAfterOnset == null) onsetChip!,
         chip('${l.sleepSpotEnd} ${_clock(s.end)}', SleepSpot(s.end, s.endPosition)),
       ]),
     ]);
@@ -513,6 +607,7 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
   Widget _sessionTile(AppLocalizations l, ColorScheme cs, TextTheme tt,
       ListeningSession s, bool selected) {
     final small = tt.bodySmall?.copyWith(color: cs.onSurfaceVariant);
+    final verdict = _verdicts[s];
     final IconData icon;
     final String ended;
     if (s.stillPlaying) {
@@ -559,6 +654,13 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
                       _clock(s.spot.at), _pos(s.spot.positionSeconds)),
                   style: small),
               Text(ended, style: small),
+              if (verdict != null)
+                Text(
+                    verdict.onset == null
+                        ? l.watchSleptThrough
+                        : l.watchFellAsleep(_clock(verdict.onset!.at),
+                            _pos(verdict.onset!.positionSeconds)),
+                    style: small?.copyWith(color: widget.accent)),
               if (s.isShort) Text(l.sleepSpotSessionShort, style: small),
               if (s.fromMediaButton)
                 Text(l.sleepSpotSessionFromButton, style: small),
@@ -609,7 +711,7 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
     final spot = _textSpot;
     if (spot == null) return const [];
     final finder = _finder!;
-    final missing = _missingWindows();
+    final missing = _nextGap(_textFrom, _textTo) != null;
     final out = <Widget>[
       _cardTitle(Icons.subtitles_rounded, l.sleepSpotTextTitle(_clock(spot.at)), tt),
       const SizedBox(height: 4),
@@ -673,11 +775,11 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
           const SizedBox.square(
               dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
           const SizedBox(width: 10),
-          Text(l.sleepSpotTranscribing('${_done + 1}', '$_total'),
+          Text(l.sleepSpotTranscribing(fmtDur(_transcribed)),
               style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         ]),
       ));
-    } else if (missing.isNotEmpty) {
+    } else if (missing) {
       out.add(Padding(
         padding: const EdgeInsets.only(top: 8),
         child: Center(

@@ -1,5 +1,6 @@
 import 'package:absorb/services/playback_history_service.dart';
 import 'package:absorb/services/sleep_spot_finder.dart';
+import 'package:absorb/services/watch_sleep.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final _base = DateTime(2026, 10, 23, 23, 0);
@@ -162,5 +163,52 @@ void main() {
     final all = _s(_f([_e(play, 0, 0), ..._syncs(0, 58, 0)], live: 3600, playing: true, now: 60), 60);
     expect(all.single.stillPlaying, isTrue);
     expect(all.single.end, _t(60));
+  });
+
+  group('watch', () {
+    Asleep z(num a, num b) => (from: _t(a), to: _t(b));
+    final night = _f([
+      ...evening, _e(play, 330, 3100), ..._syncs(330, 360, 3100),
+      _e(timer, 360, 4900), _e(pause, 360, 4900),
+    ]);
+    Map<ListeningSession, WatchVerdict> ask(List<Asleep> asleep) => {
+          for (final s in _s(night))
+            if (night.watchVerdict(s, asleep) case final v?) s: v,
+        };
+
+    test('dozed off in the evening, pressed play in their sleep later', () {
+      final v = ask([z(33, 420)]);
+      final all = _s(night);
+      final pick = SleepSpotFinder.likelySleepSession(v.keys.toList(), v)!;
+      expect(all.length, 2);
+      expect(pick.start, _t(0));
+      expect(v[pick]!.onset!.at, _t(33));
+      expect(v[pick]!.onset!.positionSeconds, closeTo(2980, 2));
+      expect(v.values.where((x) => x.sleptThrough).length, 1);
+    });
+
+    test('woke up, listened again and dozed off again', () {
+      final v = ask([z(33, 325), z(341, 480)]);
+      final pick = SleepSpotFinder.likelySleepSession(v.keys.toList(), v)!;
+      expect(pick.start, _t(330));
+      expect(v[pick]!.onset!.at, _t(341));
+    });
+
+    test('lying still before the last shake is not sleep', () {
+      final v = ask([z(10, 14), z(20, 300)]);
+      expect(v.values.first.onset!.at, _t(25));
+    });
+
+    test('no data, no verdict', () => expect(ask([]), isEmpty));
+  });
+
+  test('raw sleep records', () {
+    int ms(num m) => _t(m).millisecondsSinceEpoch;
+    final a = WatchSleep.asleepFrom([
+      {'start': ms(0), 'end': ms(100), 'stages': [
+        [ms(0), ms(10), 1], [ms(10), ms(40), 4], [ms(40), ms(60), 5], [ms(60), ms(70), 7], [ms(70), ms(100), 6]]},
+      {'start': ms(200), 'end': ms(220), 'stages': <dynamic>[]},
+    ]);
+    expect(a, [(from: _t(10), to: _t(60)), (from: _t(70), to: _t(100)), (from: _t(200), to: _t(220))]);
   });
 }

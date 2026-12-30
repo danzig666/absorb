@@ -87,3 +87,7 @@ packages/whisper_ggml_plus/pubspec.lock
 
 # Kotlin build session caches
 **/android/.kotlin/
+
+# Built by scripts/build-tinyasr
+/android/app/src/main/jniLibs/arm64-v8a/libtinyasr.so
+/packages/tinyasr/target/

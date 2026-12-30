@@ -69,3 +69,17 @@ String? whisperLanguageCode(String? raw) {
   final tag = RegExp(r'^([a-z]{2,3})[-_][a-z0-9]{2,8}$').firstMatch(s);
   return tag == null ? null : known(tag.group(1)!);
 }
+
+/// The English name of a language code, or the code when it isn't known.
+String languageName(String code) {
+  final name = code == 'yue'
+      ? 'cantonese'
+      : code == 'or'
+          ? 'odia'
+          : code == 'ky'
+              ? 'kyrgyz'
+              : code == 'ku'
+                  ? 'kurdish'
+                  : _whisperLanguages[code] ?? code;
+  return name[0].toUpperCase() + name.substring(1);
+}

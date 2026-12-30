@@ -1,0 +1,20 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- "Where did I fall asleep?" reads when a watch saw its wearer asleep.
+         Only in this flavor: health permissions need a Play declaration. -->
+    <uses-permission android:name="android.permission.health.READ_SLEEP"/>
+
+    <application>
+        <!-- Health Connect won't offer the permission to an app that has
+             nowhere to explain what it is for. -->
+        <activity-alias
+            android:name=".HealthPermissionUsage"
+            android:exported="true"
+            android:targetActivity=".MainActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/>
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

@@ -6,13 +6,17 @@ Based on upstream Absorb 1.16.5 Beta 1 (build 323).
 
 ## 30 December 2026
 
+- **TinyASR** by Telegram is the new default for transcription: about three times as fast as Parakeet, a tenth of the memory, over 70 languages
+- TinyASR works out which language a book is read in and fetches that language by itself on Wi-Fi (30 to 40 MB); you can also set the language yourself
+- Fixed: transcripts no longer cut words in half every 30 seconds, with any engine
+- Fell asleep: connect your watch's sleep through Health Connect to see when you dozed off, and which plays you slept right through (Amazfit, by way of the Zepp app)
 - Brought in everything from upstream Absorb 1.12.1 to 1.16.5 Beta 1, 492 changes, including:
 - A paused book no longer starts by itself when headphones connect or disconnect
 - No extra rewind after jumping somewhere while paused
 - Playback History is a timeline for each day
 - New player looks and card layouts
 - Live transcript loads only the part of the book it needs
-- Sleep detection with the Absorb app for Wear OS watches (not Amazfit)
+- Sleep detection with the Absorb app for Wear OS watches (for Amazfit, see above)
 - **Transcribe whole book** is now the **Transcribe** tile in the book details
 
 ## 29 December 2026
@@ -54,4 +58,5 @@ Based on upstream Absorb 1.16.5 Beta 1 (build 323).
 - Installs as **Absorb Dev**, beside the regular app; Android arm64 only
 - Updates over builds from 2 November 2026 (`a9679987`) on; for older ones back up your settings and uninstall Absorb Dev first
 - The signing key is public, so only install Absorb Dev from this repository
+- TinyASR: Telegram, Apache 2.0
 - Parakeet: NVIDIA Parakeet TDT 0.6B v3, made smaller by Moondream, CC BY 4.0

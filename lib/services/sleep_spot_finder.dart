@@ -1,4 +1,5 @@
 import 'playback_history_service.dart';
+import 'watch_sleep.dart' show Asleep;
 
 /// A moment in the book tied to the wall clock: "at 23:41 you were here".
 class SleepSpot {
@@ -49,6 +50,15 @@ class ListeningSession {
   /// simply died.
   bool get endedUnattended =>
       endedBySleepTimer || (endEvent == null && !stillPlaying);
+}
+
+/// What a watch says about a listening session: the wearer dozed off at
+/// [onset], or slept right through it.
+class WatchVerdict {
+  final SleepSpot? onset;
+  const WatchVerdict.fellAsleep(SleepSpot this.onset);
+  const WatchVerdict.sleptThrough() : onset = null;
+  bool get sleptThrough => onset == null;
 }
 
 /// One stretch of the timeline between two history entries. While playing
@@ -412,18 +422,51 @@ class SleepSpotFinder {
     );
   }
 
-  /// The session to offer first: the latest real one that ended with nobody
-  /// there to end it, as long as it was within a day of the last listening
-  /// (the book may be picked up again only days later), else the newest real
-  /// one.
-  static ListeningSession? likelySleepSession(List<ListeningSession> sessions) {
+  /// The session to offer first, out of the real ones within a day of the
+  /// last listening (the book may be picked up again only days later): the
+  /// latest one the watch saw them doze off in, else the latest that ended
+  /// with nobody there to end it, else the newest. One they slept right
+  /// through was a button pressed in their sleep, so never that.
+  static ListeningSession? likelySleepSession(
+    List<ListeningSession> sessions, [
+    Map<ListeningSession, WatchVerdict> watch = const {},
+  ]) {
     final real = [for (final s in sessions) if (!s.isShort) s];
     if (real.isEmpty) return null;
     final cutoff = real.first.end.subtract(const Duration(hours: 24));
-    return real
-            .where((s) => s.endedUnattended && s.end.isAfter(cutoff))
-            .firstOrNull ??
+    final recent = [for (final s in real) if (s.end.isAfter(cutoff)) s];
+    final heard = [for (final s in recent) if (watch[s]?.sleptThrough != true) s];
+    return heard.where((s) => watch[s]?.onset != null).firstOrNull ??
+        heard.where((s) => s.endedUnattended).firstOrNull ??
+        heard.firstOrNull ??
         real.first;
+  }
+
+  // Shorter than this, the watch may have taken lying still for sleep.
+  static const _realSleep = Duration(minutes: 5);
+  // The watch and the listener can disagree by a little about when a button
+  // was pressed awake.
+  static const _watchSlack = Duration(minutes: 2);
+
+  /// When the wearer dozed off during [s], from the stretches the watch saw
+  /// them [asleep]. Null when it has nothing to say: no data for that night,
+  /// or awake throughout.
+  WatchVerdict? watchVerdict(ListeningSession s, List<Asleep> asleep) {
+    final real = asleep.where((a) => a.to.difference(a.from) >= _realSleep);
+    if (real.any((a) =>
+        a.from.isBefore(s.start.subtract(_watchSlack)) &&
+        a.to.isAfter(s.end.subtract(_watchSlack)))) {
+      return const WatchVerdict.sleptThrough();
+    }
+    for (final a in real) {
+      if (a.from.isAfter(s.untouchedUntil) || !a.to.isAfter(s.spot.at)) continue;
+      // Asleep already at the last button press: the watch was early, and
+      // they went right after it.
+      final at = a.from.isBefore(s.spot.at) ? s.spot.at : a.from;
+      final p = positionAt(at);
+      if (p != null) return WatchVerdict.fellAsleep(SleepSpot(at, p));
+    }
+    return null;
   }
 
   /// Moments to try across the stretch where they fell asleep, evenly spaced

@@ -105,6 +105,7 @@ class TranscriptChunker {
       startSeconds: start,
       windowSeconds: windowSeconds,
       preferAccuracy: preferAccuracy && epub == null,
+      endAtPause: true,
     );
     final wall = watch.elapsedMilliseconds / 1000.0;
     final audio = TranscriptionService.instance.lastAudioSeconds;

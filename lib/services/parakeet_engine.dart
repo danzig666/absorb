@@ -8,13 +8,13 @@ import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 typedef TimedText = ({double start, double end, String text});
 
-/// What one Parakeet run heard: the full text, each word with its timing,
+/// What one engine run heard: the full text, each word with its timing,
 /// and the words gathered into sentences. Times are seconds into the clip.
-class ParakeetResult {
+class SpeechResult {
   final String text;
   final List<TimedText> words;
   final List<TimedText> sentences;
-  const ParakeetResult(this.text, this.words, this.sentences);
+  const SpeechResult(this.text, this.words, this.sentences);
 }
 
 /// NVIDIA Parakeet TDT 0.6B v3 in Moondream's 1.58-bit "Redux" form, run
@@ -200,7 +200,7 @@ class ParakeetEngine {
   }
 
   /// Recognise a 16kHz mono WAV.
-  Future<ParakeetResult> transcribeWav(String wavPath, {int threads = 4}) async {
+  Future<SpeechResult> transcribeWav(String wavPath, {int threads = 4}) async {
     _idleTimer?.cancel();
     final worker = await _ensureWorker(threads);
     final reply = ReceivePort();
@@ -213,7 +213,7 @@ class ParakeetEngine {
     final stamps = (msg['timestamps'] as List).cast<double>();
     final duration = msg['duration'] as double;
     final words = wordsFromTokens(tokens, stamps, duration);
-    return ParakeetResult(
+    return SpeechResult(
       (msg['text'] as String).trim(),
       words,
       sentencesFromWords(words),
@@ -259,7 +259,6 @@ class ParakeetEngine {
 
   /// Sentence-sized lines: a break after closing punctuation, at a pause, or
   /// once a line gets long.
-  @visibleForTesting
   static List<TimedText> sentencesFromWords(List<TimedText> words) {
     final out = <TimedText>[];
     final buf = <String>[];

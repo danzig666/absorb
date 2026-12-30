@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Builds TinyASR's native library for arm64 Android phones into the app's
+# jniLibs. Needs Rust and the Android NDK (ANDROID_NDK_HOME). Without it the
+# app still builds; TinyASR just isn't offered as an engine.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+NDK="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:?Set ANDROID_NDK_HOME}}"
+BIN=$(echo "$NDK"/toolchains/llvm/prebuilt/*/bin)
+TARGET=aarch64-linux-android
+OUT=android/app/src/main/jniLibs/arm64-v8a
+
+rustup target add "$TARGET"
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$BIN/${TARGET}24-clang"
+# Newer phones use 16 KB memory pages and refuse libraries aligned for 4 KB.
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-soname,libtinyasr.so"
+cargo build --release --target "$TARGET" --manifest-path packages/tinyasr/Cargo.toml --target-dir build/tinyasr
+
+mkdir -p "$OUT"
+cp "build/tinyasr/$TARGET/release/libtinyasr.so" "$OUT/"
+"$BIN/llvm-strip" --strip-unneeded "$OUT/libtinyasr.so"
+"$BIN/llvm-nm" -D --defined-only "$OUT/libtinyasr.so" | grep -q absorb_tinyasr_run
+ls -l "$OUT/libtinyasr.so"

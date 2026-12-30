@@ -29960,8 +29960,8 @@ abstract class AppLocalizations {
   /// No description provided for @sleepSpotTranscribing.
   ///
   /// In en, this message translates to:
-  /// **'Transcribing {done} of {total}...'**
-  String sleepSpotTranscribing(String done, String total);
+  /// **'Transcribing... {done} so far'**
+  String sleepSpotTranscribing(String done);
 
   /// No description provided for @sleepSpotEarlier.
   ///
@@ -29996,7 +29996,7 @@ abstract class AppLocalizations {
   /// No description provided for @transcriptionEngineHint.
   ///
   /// In en, this message translates to:
-  /// **'Parakeet (NVIDIA Parakeet TDT v3 in Moondream\'s 1.58-bit Redux form) is far more accurate than Whisper outside English and writes punctuation, in 25 European languages. It needs about 1 GB of free memory while it works.'**
+  /// **'Parakeet covers 25 European languages with one 260 MB model and writes punctuation. It needs about 1 GB of free memory while it works.'**
   String get transcriptionEngineHint;
 
   /// No description provided for @transcriptionParakeetNeedsModel.
@@ -30244,6 +30244,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Stay here'**
   String get sleepSpotKeep;
+
+  /// No description provided for @transcriptionEngineTiny.
+  ///
+  /// In en, this message translates to:
+  /// **'TinyASR'**
+  String get transcriptionEngineTiny;
+
+  /// No description provided for @transcriptionTinyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'By Telegram. Quick and light, with punctuation, in over 70 languages. It works out which language a book is read in, and fetches that language (30 to 40 MB) by itself on Wi-Fi.'**
+  String get transcriptionTinyHint;
+
+  /// No description provided for @transcriptionWhisperHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The original engine. One model for most languages, but slower and much weaker outside English.'**
+  String get transcriptionWhisperHint;
+
+  /// No description provided for @transcriptionLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'Book language'**
+  String get transcriptionLanguage;
+
+  /// No description provided for @transcriptionLanguageAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get transcriptionLanguageAuto;
+
+  /// No description provided for @transcriptionLanguageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave this on Automatic unless it guesses wrong.'**
+  String get transcriptionLanguageHint;
+
+  /// No description provided for @transcriptionLanguagesSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Languages'**
+  String get transcriptionLanguagesSection;
+
+  /// No description provided for @transcriptionPackSize.
+  ///
+  /// In en, this message translates to:
+  /// **'{size} MB'**
+  String transcriptionPackSize(int size);
+
+  /// No description provided for @watchSleepTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep from your watch'**
+  String get watchSleepTitle;
+
+  /// No description provided for @watchSleepSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Reads your sleep from Health Connect to show when you fell asleep. It stays on this phone.'**
+  String get watchSleepSubtitle;
+
+  /// No description provided for @watchSleepDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'No access to sleep in Health Connect. Allow it under Settings, Health Connect, App permissions, Absorb Dev.'**
+  String get watchSleepDenied;
+
+  /// No description provided for @watchSleepNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your watch shows no sleep in this stretch. If last night is missing, open the watch\'s app so it can sync.'**
+  String get watchSleepNone;
+
+  /// No description provided for @watchFellAsleep.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch: asleep from {time}, at {position}'**
+  String watchFellAsleep(String time, String position);
+
+  /// No description provided for @watchSleptThrough.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch: you were asleep the whole time'**
+  String get watchSleptThrough;
+
+  /// No description provided for @watchAsleepChip.
+  ///
+  /// In en, this message translates to:
+  /// **'Asleep {time}'**
+  String watchAsleepChip(String time);
 }
 
 class _AppLocalizationsDelegate

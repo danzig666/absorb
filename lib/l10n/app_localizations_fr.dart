@@ -17959,8 +17959,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sleepSpotTranscribe => 'Transcribe this part';
 
   @override
-  String sleepSpotTranscribing(String done, String total) {
-    return 'Transcribing $done of $total...';
+  String sleepSpotTranscribing(String done) {
+    return 'Transcribing... $done so far';
   }
 
   @override
@@ -17980,7 +17980,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get transcriptionEngineHint =>
-      'Parakeet (NVIDIA Parakeet TDT v3 in Moondream\'s 1.58-bit Redux form) is far more accurate than Whisper outside English and writes punctuation, in 25 European languages. It needs about 1 GB of free memory while it works.';
+      'Parakeet covers 25 European languages with one 260 MB model and writes punctuation. It needs about 1 GB of free memory while it works.';
 
   @override
   String get transcriptionParakeetNeedsModel =>
@@ -18142,4 +18142,61 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sleepSpotKeep => 'Stay here';
+
+  @override
+  String get transcriptionEngineTiny => 'TinyASR';
+
+  @override
+  String get transcriptionTinyHint =>
+      'By Telegram. Quick and light, with punctuation, in over 70 languages. It works out which language a book is read in, and fetches that language (30 to 40 MB) by itself on Wi-Fi.';
+
+  @override
+  String get transcriptionWhisperHint =>
+      'The original engine. One model for most languages, but slower and much weaker outside English.';
+
+  @override
+  String get transcriptionLanguage => 'Book language';
+
+  @override
+  String get transcriptionLanguageAuto => 'Automatic';
+
+  @override
+  String get transcriptionLanguageHint =>
+      'Leave this on Automatic unless it guesses wrong.';
+
+  @override
+  String get transcriptionLanguagesSection => 'Languages';
+
+  @override
+  String transcriptionPackSize(int size) {
+    return '$size MB';
+  }
+
+  @override
+  String get watchSleepTitle => 'Sleep from your watch';
+
+  @override
+  String get watchSleepSubtitle =>
+      'Reads your sleep from Health Connect to show when you fell asleep. It stays on this phone.';
+
+  @override
+  String get watchSleepDenied =>
+      'No access to sleep in Health Connect. Allow it under Settings, Health Connect, App permissions, Absorb Dev.';
+
+  @override
+  String get watchSleepNone =>
+      'Your watch shows no sleep in this stretch. If last night is missing, open the watch\'s app so it can sync.';
+
+  @override
+  String watchFellAsleep(String time, String position) {
+    return 'Watch: asleep from $time, at $position';
+  }
+
+  @override
+  String get watchSleptThrough => 'Watch: you were asleep the whole time';
+
+  @override
+  String watchAsleepChip(String time) {
+    return 'Asleep $time';
+  }
 }

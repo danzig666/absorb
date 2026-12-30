@@ -24,6 +24,8 @@ class BookTranscriber extends ChangeNotifier {
   static final BookTranscriber instance = BookTranscriber._();
 
   static const _window = 30.0;
+  // TinyASR works through long audio by itself, in constant memory.
+  static const _longWindow = 120.0;
   static const _notifId = 7342;
   static const _channelId = 'absorb_book_transcription';
   // Below this, off the charger, the run stops rather than drain the phone.
@@ -125,6 +127,7 @@ class BookTranscriber extends ChangeNotifier {
     var failures = 0;
     var lastBatteryCheck = DateTime(2000);
     _position = 0;
+    final longWindow = await svc.engine() == 'tinyasr' ? _longWindow : _window;
     try {
       while (_position < _total - 0.5) {
         if (_stopRequested) {
@@ -146,21 +149,24 @@ class BookTranscriber extends ChangeNotifier {
           }
         }
         // Windows never cross a file boundary.
-        var window = min(_window, _total - _position);
+        var window = min(longWindow, _total - _position);
         final boundary = svc.trackBoundaryBetween(itemId, _position, _position + window);
         if (boundary != null) window = boundary - _position;
         if (window < 0.5) {
           _position += max(window, 0.5);
           continue;
         }
+        var heard = false;
         try {
           final words = await svc.transcribeWindowSegments(
             itemId: itemId,
             startSeconds: _position,
             windowSeconds: window,
             feature: TranscriptionFeature.bookmarks,
+            endAtPause: true,
           );
           await store.addLines(itemId, transcriptLinesFromWords(words, _position));
+          heard = true;
           failures = 0;
         } on TranscriptionException catch (e) {
           if (e.kind == TranscriptionError.busy) {
@@ -184,8 +190,9 @@ class BookTranscriber extends ChangeNotifier {
             break;
           }
         }
-        _audioDone += window;
-        _position += window;
+        final step = heard ? max(svc.nextWindowOffset, 1.0) : window;
+        _audioDone += step;
+        _position += step;
         _covered = store.preparedSeconds(itemId);
         notifyListeners();
         await _notify();

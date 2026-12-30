@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/book_transcriber.dart';
-import '../services/player_settings.dart';
 import '../services/transcription_service.dart';
 import 'absorbing_shared.dart';
 import 'overlay_toast.dart';
@@ -51,7 +50,7 @@ class _BookTranscribeBodyState extends State<_BookTranscribeBody> {
     _job.coverage(widget.itemId).then((c) {
       if (mounted) setState(() => _coverage = c);
     });
-    PlayerSettings.getTranscriptionEngine().then((e) {
+    TranscriptionService.instance.engine().then((e) {
       if (mounted) setState(() => _engine = e);
     });
   }
@@ -176,9 +175,11 @@ class _BookTranscribeBodyState extends State<_BookTranscribeBody> {
           ],
           const SizedBox(height: 12),
           Text(
-            l.bookTranscribeHint(_engine == 'parakeet'
-                ? l.transcriptionEngineParakeet
-                : l.transcriptionEngineWhisper),
+            l.bookTranscribeHint(switch (_engine) {
+              'tinyasr' => l.transcriptionEngineTiny,
+              'parakeet' => l.transcriptionEngineParakeet,
+              _ => l.transcriptionEngineWhisper,
+            }),
             style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant, height: 1.35),
           ),
           const SizedBox(height: 16),

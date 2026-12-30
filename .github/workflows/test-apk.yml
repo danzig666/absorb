@@ -79,6 +79,9 @@ jobs:
           EOF
           fi
 
+      - name: Build TinyASR
+        run: scripts/build-tinyasr
+
       - name: Build APK
         # arm64 only: what current phones run, and it keeps the two
         # speech engines' native libraries from multiplying by four ABIs.
