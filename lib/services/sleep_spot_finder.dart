@@ -1,4 +1,5 @@
 import 'playback_history_service.dart';
+import 'sleep_spot_jumps.dart';
 import 'watch_sleep.dart' show Asleep;
 
 /// A moment in the book tied to the wall clock: "at 23:41 you were here".
@@ -44,6 +45,8 @@ class ListeningSession {
   /// Under three minutes of actual playback: a button pressed by accident or
   /// a fumble in the night, not listening.
   bool get isShort => played < const Duration(minutes: 3) && !stillPlaying;
+  /// Left by a jump from the sheet itself, which played on from elsewhere.
+  bool get endedByJump => endEvent?.type == PlaybackEventType.seek;
   bool get endedBySleepTimer => endEvent?.type == PlaybackEventType.sleepTimer;
 
   /// Ended with nobody there to end it: the sleep timer ran out, playback
@@ -339,8 +342,11 @@ class SleepSpotFinder {
   static const _rejoinDistance = 60.0;
 
   /// Listening sessions, newest first, going back [within]: each unbroken
-  /// run of playback on the timeline, however it started or stopped.
+  /// run of playback on the timeline, however it started or stopped. A jump
+  /// from the sheet ends one too: without that, a book still playing in the
+  /// morning would bury the night under the listening after it.
   List<ListeningSession> sessions({
+    List<SleepSpotJump> jumps = const [],
     Duration within = const Duration(days: 7),
     DateTime? now,
   }) {
@@ -353,6 +359,17 @@ class SleepSpotFinder {
       if (i == 0 || before == null || !before.playing) starts.add(e);
     }
 
+    final cuts = <PlaybackEvent>{
+      for (final j in jumps)
+        ...events
+            .where((e) =>
+                e.type == PlaybackEventType.seek &&
+                !_isServerJump(e) &&
+                e.timestamp.difference(j.at) > const Duration(seconds: -1) &&
+                e.timestamp.difference(j.at) < const Duration(seconds: 10))
+            .take(1),
+    };
+
     final out = <ListeningSession>[];
     var i = 0;
     while (i < segs.length) {
@@ -363,6 +380,7 @@ class SleepSpotFinder {
       var k = i;
       var played = segs[i].length;
       for (var m = i + 1; m < segs.length; m++) {
+        if (cuts.contains(segs[m - 1].to)) break;
         if (!segs[m].playing) continue;
         // A pause is several entries long (the pause, a sync, a rewind...).
         if (m > k + 1 &&
@@ -374,7 +392,8 @@ class SleepSpotFinder {
         played += segs[m].length;
       }
       if (!segs[i].t0.isBefore(cutoff)) {
-        out.add(_session(segs[i], segs[k], k == segs.length - 1, played, starts));
+        out.add(_session(segs[i], segs[k], k == segs.length - 1, played,
+            starts, cuts));
       }
       i = k + 1;
     }
@@ -382,11 +401,11 @@ class SleepSpotFinder {
   }
 
   ListeningSession _session(_Segment first, _Segment last, bool isLatest,
-      Duration played, Set<PlaybackEvent> starts) {
+      Duration played, Set<PlaybackEvent> starts, Set<PlaybackEvent> cuts) {
     final start = first.t0;
     final end = last.t1;
     final to = last.to;
-    final stopper = to != null && _stops(to) ? to : null;
+    final stopper = to != null && (_stops(to) || cuts.contains(to)) ? to : null;
     final still = to == null && isLatest && _livePlaying;
 
     var fromButton = false;
@@ -399,7 +418,7 @@ class SleepSpotFinder {
           e.timestamp.difference(start).inSeconds <= 3) {
         fromButton = true;
       }
-      if (_isSign(e, starts) && e.timestamp.isAfter(start)) {
+      if (_isSign(e, starts) && e.timestamp.isAfter(start) && !identical(e, stopper)) {
         signs.add(e.timestamp);
       }
     }
@@ -445,11 +464,32 @@ class SleepSpotFinder {
   /// latest one the watch saw them doze off in, else the latest that ended
   /// with nobody there to end it, else the newest. One they slept right
   /// through was a button pressed in their sleep, so never that.
+  ///
+  /// After a [jump] from the sheet it is still that night: what they heard
+  /// since is them checking the spot or carrying on from it, until they fall
+  /// asleep again.
   static ListeningSession? likelySleepSession(
     List<ListeningSession> sessions, [
     Map<ListeningSession, WatchVerdict> watch = const {},
+    SleepSpotJump? jump,
   ]) {
-    final real = [for (final s in sessions) if (!s.isShort) s];
+    var real = [for (final s in sessions) if (!s.isShort) s];
+    if (jump != null) {
+      final night = real.where((s) => s.start == jump.night).firstOrNull;
+      bool since(ListeningSession s) =>
+          s.start.isAfter(jump.at.subtract(const Duration(seconds: 5)));
+      if (night != null) {
+        real = [
+          for (final s in real)
+            if (!since(s) ||
+                s.start.difference(jump.at) > const Duration(hours: 12) ||
+                s.endedUnattended ||
+                watch[s]?.onset != null)
+              s,
+        ];
+        if (!real.any(since)) return night;
+      }
+    }
     if (real.isEmpty) return null;
     final cutoff = real.first.end.subtract(const Duration(hours: 24));
     final recent = [for (final s in real) if (s.end.isAfter(cutoff)) s];

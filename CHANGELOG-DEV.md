@@ -6,6 +6,10 @@ Based on upstream Absorb 1.16.5 Beta 1 (build 323).
 
 ## 30 December 2026
 
+- Fell asleep: picked the wrong spot? Open it again any time in the next week: it still shows that night, and one button takes you back to where the book was before you jumped
+- Fell asleep: the night no longer disappears into the morning's listening when the book was still playing as you woke up
+- Fell asleep: shows what has arrived from your watch (the latest night, the times, and which app sent it), or says that nothing has and what to turn on
+- Fell asleep: also says when you only dozed off after the book had stopped
 - **TinyASR** by Telegram is the new default for transcription: about three times as fast as Parakeet, a tenth of the memory, over 70 languages
 - TinyASR works out which language a book is read in and fetches that language by itself on Wi-Fi (30 to 40 MB); you can also set the language yourself
 - Fixed: TinyASR languages now download (they were wrongly rejected as damaged)

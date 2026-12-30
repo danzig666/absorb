@@ -9114,7 +9114,87 @@
   "watchSleepTitle": "Sleep from your watch",
   "watchSleepSubtitle": "Reads your sleep from Health Connect to show when you fell asleep. It stays on this phone.",
   "watchSleepDenied": "No access to sleep in Health Connect. Allow it under Settings, Health Connect, App permissions, Absorb Dev.",
-  "watchSleepNone": "Your watch shows no sleep in this stretch. If last night is missing, open the watch's app so it can sync.",
+  "watchSleepNone": "No sleep seen while this one played.",
+  "watchSleepNotYet": "Nothing from your watch for this one yet. Open the watch's app so it can sync.",
+  "watchSleepAfter": "Fell asleep at {time}, after this one stopped.",
+  "@watchSleepAfter": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "watchSleepNight": "{day} {from}–{to}, from {app}",
+  "@watchSleepNight": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      },
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "watchSleepEmpty": "Absorb is allowed to read your sleep, but Health Connect has none from the past week. Turn on sharing sleep with Health Connect in your watch's app (in Zepp: Profile, 3rd-party account linking, Health Connect), then let the watch sync.",
+  "watchSleepError": "Health Connect couldn't be read: {error}",
+  "@watchSleepError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "watchSleepRefresh": "Check again",
+  "watchSleepOpen": "Open Health Connect",
+  "watchSleepAll": "{count, plural, one{Show 1 record} other{Show all {count} records}}",
+  "@watchSleepAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sleepSpotJumped": "You jumped here from {from}",
+  "@sleepSpotJumped": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      }
+    }
+  },
+  "sleepSpotJumpedHint": "{when}, to {to}. Not the right spot? Try another one below, or go back to where the book was.",
+  "@sleepSpotJumpedHint": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "sleepSpotReturn": "Go back to {position}",
+  "@sleepSpotReturn": {
+    "placeholders": {
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "sleepSpotSessionJumped": "You jumped away at {position}",
+  "@sleepSpotSessionJumped": {
+    "placeholders": {
+      "position": {
+        "type": "String"
+      }
+    }
+  },
   "watchFellAsleep": "Watch: asleep from {time}, at {position}",
   "@watchFellAsleep": {
     "placeholders": {

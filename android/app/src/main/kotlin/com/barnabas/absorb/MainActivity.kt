@@ -491,6 +491,22 @@ class MainActivity : AudioServiceActivity() {
                             requestPermissions(arrayOf(HealthSleep.PERMISSION), HEALTH_PERMISSION_REQUEST)
                         }
                     }
+                    "open" -> {
+                        // Its home page; some phones only have the list of
+                        // apps and their permissions.
+                        val opened = listOf(
+                            "android.health.connect.action.HEALTH_HOME_SETTINGS",
+                            "android.health.connect.action.MANAGE_HEALTH_PERMISSIONS",
+                        ).any { action ->
+                            try {
+                                startActivity(Intent(action))
+                                true
+                            } catch (e: Exception) {
+                                false
+                            }
+                        }
+                        result.success(opened)
+                    }
                     "sleep" -> {
                         if (Build.VERSION.SDK_INT < 34 || HealthSleep.state(this) != "granted") {
                             result.success(null)

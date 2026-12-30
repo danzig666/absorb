@@ -18252,8 +18252,67 @@ class AppLocalizationsRu extends AppLocalizations {
       'No access to sleep in Health Connect. Allow it under Settings, Health Connect, App permissions, Absorb Dev.';
 
   @override
-  String get watchSleepNone =>
-      'Your watch shows no sleep in this stretch. If last night is missing, open the watch\'s app so it can sync.';
+  String get watchSleepNone => 'No sleep seen while this one played.';
+
+  @override
+  String get watchSleepNotYet =>
+      'Nothing from your watch for this one yet. Open the watch\'s app so it can sync.';
+
+  @override
+  String watchSleepAfter(String time) {
+    return 'Fell asleep at $time, after this one stopped.';
+  }
+
+  @override
+  String watchSleepNight(String day, String from, String to, String app) {
+    return '$day $from–$to, from $app';
+  }
+
+  @override
+  String get watchSleepEmpty =>
+      'Absorb is allowed to read your sleep, but Health Connect has none from the past week. Turn on sharing sleep with Health Connect in your watch\'s app (in Zepp: Profile, 3rd-party account linking, Health Connect), then let the watch sync.';
+
+  @override
+  String watchSleepError(String error) {
+    return 'Health Connect couldn\'t be read: $error';
+  }
+
+  @override
+  String get watchSleepRefresh => 'Check again';
+
+  @override
+  String get watchSleepOpen => 'Open Health Connect';
+
+  @override
+  String watchSleepAll(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show all $count records',
+      one: 'Show 1 record',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sleepSpotJumped(String from) {
+    return 'You jumped here from $from';
+  }
+
+  @override
+  String sleepSpotJumpedHint(String when, String to) {
+    return '$when, to $to. Not the right spot? Try another one below, or go back to where the book was.';
+  }
+
+  @override
+  String sleepSpotReturn(String position) {
+    return 'Go back to $position';
+  }
+
+  @override
+  String sleepSpotSessionJumped(String position) {
+    return 'You jumped away at $position';
+  }
 
   @override
   String watchFellAsleep(String time, String position) {

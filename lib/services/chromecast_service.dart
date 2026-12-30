@@ -1498,6 +1498,7 @@ class ChromecastService extends ChangeNotifier {
 
   Future<void> seekTo(Duration position) async {
     if (!isConnected) return;
+    final from = _castPosition;
     try {
       if (_queueOffsets != null) {
         await _queueSeekAbsolute(position);
@@ -1506,6 +1507,7 @@ class ChromecastService extends ChangeNotifier {
       } else {
         await GoogleCastRemoteMediaClient.instance.seek(GoogleCastMediaSeekOption(position: position));
       }
+      logHistory(PlaybackEventType.seek, '${_hms(from)} → ${_hms(position)}', from);
       _castPosition = position;
       notifyListeners();
     } catch (e) {
@@ -1689,7 +1691,7 @@ class ChromecastService extends ChangeNotifier {
   // ── Sync ──
 
   /// Note something in the playback history of what is being cast.
-  void logHistory(PlaybackEventType type, [String? detail]) {
+  void logHistory(PlaybackEventType type, [String? detail, Duration? at]) {
     final itemId = _castingItemId;
     if (itemId == null) return;
     if (type == PlaybackEventType.syncLocal) {
@@ -1699,13 +1701,18 @@ class ChromecastService extends ChangeNotifier {
     PlaybackHistoryService().log(
       itemId: itemId,
       type: type,
-      positionSeconds: _castPosition.inMilliseconds / 1000.0,
+      positionSeconds: (at ?? _castPosition).inMilliseconds / 1000.0,
       detail: detail,
       episodeId: _castingEpisodeId,
     );
   }
 
   DateTime _lastHistoryBeat = DateTime(2000);
+
+  static String _hms(Duration d) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${d.inHours}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
+  }
 
   Future<void> _saveProgressLocal() async {
     if (_castingItemId == null) return;

@@ -30314,8 +30314,80 @@ abstract class AppLocalizations {
   /// No description provided for @watchSleepNone.
   ///
   /// In en, this message translates to:
-  /// **'Your watch shows no sleep in this stretch. If last night is missing, open the watch\'s app so it can sync.'**
+  /// **'No sleep seen while this one played.'**
   String get watchSleepNone;
+
+  /// No description provided for @watchSleepNotYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing from your watch for this one yet. Open the watch\'s app so it can sync.'**
+  String get watchSleepNotYet;
+
+  /// No description provided for @watchSleepAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Fell asleep at {time}, after this one stopped.'**
+  String watchSleepAfter(String time);
+
+  /// No description provided for @watchSleepNight.
+  ///
+  /// In en, this message translates to:
+  /// **'{day} {from}–{to}, from {app}'**
+  String watchSleepNight(String day, String from, String to, String app);
+
+  /// No description provided for @watchSleepEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Absorb is allowed to read your sleep, but Health Connect has none from the past week. Turn on sharing sleep with Health Connect in your watch\'s app (in Zepp: Profile, 3rd-party account linking, Health Connect), then let the watch sync.'**
+  String get watchSleepEmpty;
+
+  /// No description provided for @watchSleepError.
+  ///
+  /// In en, this message translates to:
+  /// **'Health Connect couldn\'t be read: {error}'**
+  String watchSleepError(String error);
+
+  /// No description provided for @watchSleepRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Check again'**
+  String get watchSleepRefresh;
+
+  /// No description provided for @watchSleepOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Health Connect'**
+  String get watchSleepOpen;
+
+  /// No description provided for @watchSleepAll.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{Show 1 record} other{Show all {count} records}}'**
+  String watchSleepAll(int count);
+
+  /// No description provided for @sleepSpotJumped.
+  ///
+  /// In en, this message translates to:
+  /// **'You jumped here from {from}'**
+  String sleepSpotJumped(String from);
+
+  /// No description provided for @sleepSpotJumpedHint.
+  ///
+  /// In en, this message translates to:
+  /// **'{when}, to {to}. Not the right spot? Try another one below, or go back to where the book was.'**
+  String sleepSpotJumpedHint(String when, String to);
+
+  /// No description provided for @sleepSpotReturn.
+  ///
+  /// In en, this message translates to:
+  /// **'Go back to {position}'**
+  String sleepSpotReturn(String position);
+
+  /// No description provided for @sleepSpotSessionJumped.
+  ///
+  /// In en, this message translates to:
+  /// **'You jumped away at {position}'**
+  String sleepSpotSessionJumped(String position);
 
   /// No description provided for @watchFellAsleep.
   ///

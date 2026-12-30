@@ -1,5 +1,6 @@
 import 'package:absorb/services/playback_history_service.dart';
 import 'package:absorb/services/sleep_spot_finder.dart';
+import 'package:absorb/services/sleep_spot_jumps.dart';
 import 'package:absorb/services/watch_sleep.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -266,6 +267,52 @@ void main() {
       {'start': ms(55), 'end': ms(480), 'stages': [[ms(55), ms(480), 4]]},
     ]);
     expect(a, [(from: _t(55), to: _t(480))]);
+  });
+
+  test('after a jump the sheet still opens on that night', () {
+    final night = [_e(play, 0, 1000), ..._syncs(0, 60, 1000), _e(pause, 60, 4600)];
+    final jump = SleepSpotJump(at: _t(541), night: _t(0), from: 4600, to: 2500);
+    final morning = [
+      ...night, _e(seek, 541, 4600, '1:16:40 → 41:40'), _e(play, 541, 2500),
+      ..._syncs(541, 561, 2500), _e(pause, 561, 3700),
+    ];
+    ListeningSession? pick(List<PlaybackEvent> ev, num now) {
+      final s = _f(ev, now: now).sessions(now: _t(now), jumps: [jump]);
+      return SleepSpotFinder.likelySleepSession(s, const {}, jump);
+    }
+    expect(pick(morning, 900)!.start, _t(0));
+    // Asleep again the next evening: that is the one now.
+    final next = [
+      ...morning, _e(play, 1440, 3700), ..._syncs(1440, 1470, 3700),
+      _e(timer, 1470, 5500), _e(pause, 1470, 5500),
+    ];
+    expect(pick(next, 2000)!.start, _t(1440));
+  });
+
+  test('a jump while it still plays leaves the night whole', () {
+    final jump = SleepSpotJump(at: _t(120), night: _t(0), from: 8200, to: 2500);
+    final f = _f([
+      _e(play, 0, 1000), ..._syncs(0, 120, 1000),
+      _e(seek, 120.02, 8201, '2:16:41 → 41:40'),
+      ..._syncs(120.02, 420, 2500), _e(pause, 420, 20500),
+    ]);
+    final s = f.sessions(now: _t(600), jumps: [jump]);
+    expect(s.length, 2);
+    final night = SleepSpotFinder.likelySleepSession(s, const {}, jump)!;
+    expect(night.start, _t(0));
+    expect(night.endedByJump, isTrue);
+    expect(night.endedUnattended, isFalse);
+    expect(night.spot.at, _t(0));
+    expect(s.first.startPosition, closeTo(2500, 2));
+  });
+
+  test('a record with only unknown stages counts as sleep', () {
+    int ms(num m) => _t(m).millisecondsSinceEpoch;
+    expect(
+        WatchSleep.asleepFrom([
+          {'start': ms(55), 'end': ms(480), 'stages': [[ms(55), ms(480), 0]]},
+        ]),
+        [(from: _t(55), to: _t(480))]);
   });
 
   test('raw sleep records', () {
