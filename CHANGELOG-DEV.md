@@ -8,6 +8,7 @@ Based on upstream Absorb 1.16.5 Beta 1 (build 323).
 
 - **TinyASR** by Telegram is the new default for transcription: about three times as fast as Parakeet, a tenth of the memory, over 70 languages
 - TinyASR works out which language a book is read in and fetches that language by itself on Wi-Fi (30 to 40 MB); you can also set the language yourself
+- Fixed: TinyASR languages now download (they were wrongly rejected as damaged)
 - Fixed: transcripts no longer cut words in half every 30 seconds, with any engine
 - Fell asleep: connect your watch's sleep through Health Connect to see when you dozed off, and which plays you slept right through (Amazfit, by way of the Zepp app)
 - Brought in everything from upstream Absorb 1.12.1 to 1.16.5 Beta 1, 492 changes, including:

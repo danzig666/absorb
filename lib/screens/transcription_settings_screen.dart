@@ -127,7 +127,7 @@ class _TranscriptionSettingsScreenState
   void _cancelDownload() {
     TranscriptionService.instance.cancelActiveDownload();
     ParakeetEngine.instance.cancelActiveDownload();
-    _tiny.cancelActiveDownload();
+    if (_tinyDownloading != null) _tiny.cancelActiveDownload();
   }
 
   Future<void> _setEngine(String engine) async {
@@ -149,7 +149,8 @@ class _TranscriptionSettingsScreenState
       await _tiny.download(pack, onProgress: (p) {
         if (mounted) setState(() => _progress = p);
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[TinyAsr] ${pack.name} download failed: $e');
       ok = await _tiny.isDownloaded(pack);
     }
     if (!mounted) return;
