@@ -20,6 +20,9 @@ typedef ChunkOutcome = ({
   int lines,
   bool exact,
 
+  /// How far into the window the next one should start.
+  double next,
+
   /// The words filed, the book's own when they matched.
   String text,
 });
@@ -99,15 +102,24 @@ class TranscriptChunker {
     required bool preferAccuracy,
   }) async {
     final epub = await cachedEpubPath();
+    // Stop where something is transcribed already: a line running into it
+    // would be dropped whole.
+    final nextLine = TranscriptLineStore.instance.nextLineAfter(key, start);
+    final meets = nextLine != null && nextLine < start + windowSeconds;
+    if (meets) windowSeconds = (nextLine - start).clamp(0.6, windowSeconds);
     final watch = Stopwatch()..start();
     final rawSegs = await TranscriptionService.instance.transcribeWindowSegments(
       itemId: key,
       startSeconds: start,
       windowSeconds: windowSeconds,
       preferAccuracy: preferAccuracy && epub == null,
-      endAtPause: true,
+      endAtPause: !meets,
     );
-    final wall = watch.elapsedMilliseconds / 1000.0;
+    final next = TranscriptionService.instance.nextWindowOffset;
+    // Waiting for a turn or fetching a model says nothing about how fast the
+    // device transcribes.
+    final wall = watch.elapsedMilliseconds / 1000.0 -
+        TranscriptionService.instance.lastSetupSeconds;
     final audio = TranscriptionService.instance.lastAudioSeconds;
     // Whisper sometimes stamps a segment well past the clip it was given (a
     // 30s window came back ending at 59s). Believed, that stretches the last
@@ -186,6 +198,7 @@ class TranscriptChunker {
       audio: audio,
       lines: lines.length,
       exact: exact,
+      next: next,
       text: words.map((w) => w.text).join(' '),
     );
   }

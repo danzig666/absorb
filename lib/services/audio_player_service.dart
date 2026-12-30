@@ -2025,6 +2025,11 @@ class AudioPlayerService extends ChangeNotifier {
     );
   }
 
+  /// Audio has started on a freshly loaded item - by itself when a stream
+  /// that dropped out is being picked up again.
+  void _logStarted() => _logEvent(PlaybackEventType.play,
+      detail: _retryInProgress ? 'Reconnected' : 'Started playing');
+
   DateTime _lastHistoryBeat = DateTime(2000);
 
   /// Offline and downloaded playback has no server syncs to mark time with,
@@ -4135,6 +4140,14 @@ class AudioPlayerService extends ChangeNotifier {
 
     final playbackGeneration = ++_playbackGeneration;
 
+    // Moving on to something else ends the old one as surely as a pause does.
+    if ((_player?.playing ?? false) &&
+        _player?.processingState != ProcessingState.completed &&
+        _currentItemId != null &&
+        (_currentItemId != itemId || _currentEpisodeId != episodeId)) {
+      _logEvent(PlaybackEventType.pause);
+    }
+
     // Stop old audio immediately so it doesn't keep playing while the new
     // source is loading (avoids briefly hearing the previous book).
     await _player?.pause();
@@ -5101,7 +5114,7 @@ class AudioPlayerService extends ChangeNotifier {
         return _abandonStart(null, null, 'local, before play');
       }
       _player!.play();
-      _logEvent(PlaybackEventType.play, detail: 'Started playing');
+      _logStarted();
       _scheduleAudioDiagnostics('local');
       notifyListeners();
       _setupSync();
@@ -5340,7 +5353,7 @@ class AudioPlayerService extends ChangeNotifier {
       }
       _cachedStartReconcileGeneration = playbackGeneration;
       _player!.play();
-      _logEvent(PlaybackEventType.play, detail: 'Started playing');
+      _logStarted();
       _scheduleAudioDiagnostics('cached-session');
       notifyListeners();
       _setupSync();
@@ -5818,7 +5831,7 @@ class AudioPlayerService extends ChangeNotifier {
         return _abandonStart(api, ownSessionId, 'before play');
       }
       _player!.play();
-      _logEvent(PlaybackEventType.play, detail: 'Started playing');
+      _logStarted();
       _scheduleAudioDiagnostics('stream');
       notifyListeners();
       _setupSync();
@@ -6135,7 +6148,7 @@ class AudioPlayerService extends ChangeNotifier {
         return;
       }
       _player!.play();
-      _logEvent(PlaybackEventType.play, detail: 'Started playing');
+      _logStarted();
       _scheduleAudioDiagnostics('transcoded');
       notifyListeners();
       _setupSync();
@@ -9344,6 +9357,9 @@ class AudioPlayerService extends ChangeNotifier {
     _pauseStopTimer = null;
     _endAdvanceBuffering();
     final wasPlaying = _player?.playing ?? false;
+    if (wasPlaying && _player?.processingState != ProcessingState.completed) {
+      _logEvent(PlaybackEventType.pause);
+    }
     // Save final position locally
     if (_currentItemId != null) {
       final pos = position;

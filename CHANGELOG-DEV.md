@@ -9,6 +9,16 @@ Based on upstream Absorb 1.16.5 Beta 1 (build 323).
 - **TinyASR** by Telegram is the new default for transcription: about three times as fast as Parakeet, a tenth of the memory, over 70 languages
 - TinyASR works out which language a book is read in and fetches that language by itself on Wi-Fi (30 to 40 MB); you can also set the language yourself
 - Fixed: TinyASR languages now download (they were wrongly rejected as damaged)
+- Went through everything this fork adds, looking for bugs, and fixed:
+- Transcribe whole book: skipped up to two minutes at the start of a file in books with several files, and after a hiccup in the connection
+- Transcribe whole book: streamed books stopped once the sign-in expired, runs over six hours could be killed by Android, and a double tap started two at once
+- Bookmarks and the live transcript no longer have to wait for the whole-book job to finish
+- Transcripts lost a sentence where new text met old, and a whole transcript if the app was killed while saving it
+- A model download that stalls now gives up after 30 seconds, and Cancel works right away
+- Fell asleep: Go back now also saves the place it returns to, picks the newest one if you listened on another device, and never touches another book
+- Fell asleep: a dropped connection no longer counts as you being awake, and jumping back a chapter no longer splits the night in two
+- Fell asleep: also right after starting another book, when the book ran out overnight, and when a bedtime app and the watch both record sleep
+- Fell asleep: works for nights on a Chromecast
 - Fixed: transcripts no longer cut words in half every 30 seconds, with any engine
 - Fell asleep: connect your watch's sleep through Health Connect to see when you dozed off, and which plays you slept right through (Amazfit, by way of the Zepp app)
 - Brought in everything from upstream Absorb 1.12.1 to 1.16.5 Beta 1, 492 changes, including:

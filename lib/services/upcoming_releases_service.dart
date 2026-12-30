@@ -6,6 +6,7 @@ import 'api_service.dart';
 import 'companion_series.dart';
 import 'companion_service.dart';
 import 'player_settings.dart';
+import 'book_transcriber.dart';
 import 'scoped_prefs.dart';
 import 'server_backend.dart';
 import '../l10n/app_localizations.dart';
@@ -2254,7 +2255,8 @@ class UpcomingReleasesService extends ChangeNotifier {
         final androidPlugin = FlutterLocalNotificationsPlugin()
             .resolvePlatformSpecificImplementation<
                 AndroidFlutterLocalNotificationsPlugin>();
-        if (androidPlugin != null) {
+        // The whole-book transcription runs under the same service.
+        if (androidPlugin != null && !BookTranscriber.instance.running) {
           await androidPlugin.stopForegroundService();
           debugPrint('[Upcoming] Foreground service stopped');
         }

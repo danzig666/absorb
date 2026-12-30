@@ -84,18 +84,26 @@ class BookTranscriber extends ChangeNotifier {
   /// begin: another book is running, or the book's length is unknown.
   Future<bool> start(String itemId, String title) async {
     if (_running) return _itemId == itemId;
+    // Claimed before looking anything up, or a second tap starts a second run.
+    _running = true;
+    _itemId = itemId;
     final svc = TranscriptionService.instance;
-    final total = await svc.bookDurationSeconds(itemId);
+    double? total;
+    try {
+      total = await svc.bookDurationSeconds(itemId);
+      await TranscriptLineStore.instance.hydrate(itemId);
+    } catch (e) {
+      debugPrint('[BookTranscribe] could not start: $e');
+    }
     if (total == null) {
+      _running = false;
       _lastStop = BookTranscribeStop.unavailable;
       _lastStopItem = itemId;
       notifyListeners();
       return false;
     }
-    _itemId = itemId;
     _title = title;
     _total = total;
-    _running = true;
     _stopRequested = false;
     _finished = false;
     _lastStop = null;
@@ -104,7 +112,6 @@ class BookTranscriber extends ChangeNotifier {
     _clock
       ..reset()
       ..start();
-    await TranscriptLineStore.instance.hydrate(itemId);
     _covered = TranscriptLineStore.instance.preparedSeconds(itemId);
     notifyListeners();
     unawaited(_run());
@@ -121,14 +128,15 @@ class BookTranscriber extends ChangeNotifier {
     final itemId = _itemId!;
     final svc = TranscriptionService.instance;
     final store = TranscriptLineStore.instance;
-    await svc.setCpuWakeLock(true);
-    await _notify(force: true);
-    BookTranscribeStop? reason;
+    BookTranscribeStop? reason = BookTranscribeStop.failed;
     var failures = 0;
     var lastBatteryCheck = DateTime(2000);
     _position = 0;
-    final longWindow = await svc.engine() == 'tinyasr' ? _longWindow : _window;
     try {
+      await svc.setCpuWakeLock(true);
+      await _notify(force: true);
+      final longWindow = await svc.engine() == 'tinyasr' ? _longWindow : _window;
+      reason = null;
       while (_position < _total - 0.5) {
         if (_stopRequested) {
           reason = BookTranscribeStop.user;
@@ -142,6 +150,8 @@ class BookTranscriber extends ChangeNotifier {
         }
         if (DateTime.now().difference(lastBatteryCheck).inMinutes >= 2) {
           lastBatteryCheck = DateTime.now();
+          // The lock lets go by itself after a while; keep it going.
+          await svc.setCpuWakeLock(true);
           final b = await svc.batteryStatus();
           if (b != null && !b.charging && b.level < _minBattery) {
             reason = BookTranscribeStop.battery;
@@ -153,20 +163,25 @@ class BookTranscriber extends ChangeNotifier {
         final boundary = svc.trackBoundaryBetween(itemId, _position, _position + window);
         if (boundary != null) window = boundary - _position;
         if (window < 0.5) {
-          _position += max(window, 0.5);
+          _position += window + 0.01;
           continue;
         }
-        var heard = false;
+        // Nor run into what is transcribed already.
+        final next = store.nextLineAfter(itemId, _position);
+        final meets = next != null && next < _position + window;
+        if (meets) window = max(next - _position, 0.6);
+        var step = window;
         try {
           final words = await svc.transcribeWindowSegments(
             itemId: itemId,
             startSeconds: _position,
             windowSeconds: window,
             feature: TranscriptionFeature.bookmarks,
-            endAtPause: true,
+            endAtPause: !meets,
+            background: true,
           );
+          step = max(svc.nextWindowOffset, 1.0);
           await store.addLines(itemId, transcriptLinesFromWords(words, _position));
-          heard = true;
           failures = 0;
         } on TranscriptionException catch (e) {
           if (e.kind == TranscriptionError.busy) {
@@ -182,6 +197,7 @@ class BookTranscriber extends ChangeNotifier {
               reason = BookTranscribeStop.failed;
               break;
             }
+            if (await _retry(failures)) continue;
           }
         } catch (e) {
           debugPrint('[BookTranscribe] window at ${_position.toStringAsFixed(0)}s failed: $e');
@@ -189,8 +205,8 @@ class BookTranscriber extends ChangeNotifier {
             reason = BookTranscribeStop.failed;
             break;
           }
+          if (await _retry(failures)) continue;
         }
-        final step = heard ? max(svc.nextWindowOffset, 1.0) : window;
         _audioDone += step;
         _position += step;
         _covered = store.preparedSeconds(itemId);
@@ -211,6 +227,14 @@ class BookTranscriber extends ChangeNotifier {
           'speed ${speed?.toStringAsFixed(1) ?? '-'}x)');
       notifyListeners();
     }
+  }
+
+  /// After a failed window: wait a moment and try it again, twice, before
+  /// giving that stretch up. A server that hiccups shouldn't leave a hole.
+  static Future<bool> _retry(int failures) async {
+    if (failures % 3 == 0) return false;
+    await Future.delayed(Duration(seconds: failures * 2));
+    return true;
   }
 
   // Notification
@@ -256,7 +280,14 @@ class BookTranscriber extends ChangeNotifier {
           AndroidFlutterLocalNotificationsPlugin>();
       final title = _l()?.bookTranscribeNotifTitle(_title ?? '') ?? 'Transcribing $_title';
       final details = _details(ongoing: true, progress: (fraction * 1000).round());
-      if (android != null && !_foreground) {
+      // Android 15 allows this kind of service six hours, then kills the app.
+      // Past that, carry on under a plain notification and the wake lock.
+      final spent = _clock.elapsed > const Duration(hours: 5, minutes: 30);
+      if (spent && _foreground) {
+        await android?.stopForegroundService();
+        _foreground = false;
+      }
+      if (android != null && !_foreground && !spent) {
         await android.createNotificationChannel(AndroidNotificationChannel(
           _channelId,
           _l()?.bookTranscribeChannel ?? 'Book transcription',

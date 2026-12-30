@@ -127,7 +127,9 @@ class TranscriptionException implements Exception {
   for (var i = 0; i < trackDurations.length; i++) {
     final d = trackDurations[i];
     final isLast = i == trackDurations.length - 1;
-    if (remaining < d || isLast) {
+    // Adding the lengths up to get here loses a hair: a moment that close to
+    // the end of a file is the start of the next one.
+    if (remaining < d - 0.05 || isLast) {
       final maxOffset = d > 0 ? d : remaining;
       return (index: i, offset: remaining.clamp(0.0, maxOffset).toDouble());
     }
@@ -150,6 +152,46 @@ class TranscriptionService {
   static const double _leadSeconds = 3.0;
 
   bool _busy = false;
+
+  // Whether what has the engine is the whole-book job, which gives way to
+  // everything else between its windows, and how many are waiting for that.
+  bool _background = false;
+  int _waiting = 0;
+  Completer<void>? _freed;
+
+  /// Seconds the last run spent before it could start: waiting for its turn,
+  /// telling the language, fetching its model.
+  double lastSetupSeconds = 0;
+
+  /// Run [job] with the engine to itself. Throws busy when something else has
+  /// it - except the whole-book job, whose window is waited out.
+  @visibleForTesting
+  Future<T> exclusive<T>(Future<T> Function() job, {bool background = false}) async {
+    final waited = Stopwatch()..start();
+    if (background && (_busy || _waiting > 0)) {
+      throw TranscriptionException(TranscriptionError.busy);
+    }
+    while (_busy) {
+      if (!_background) throw TranscriptionException(TranscriptionError.busy);
+      _waiting++;
+      try {
+        await (_freed ??= Completer<void>()).future;
+      } finally {
+        _waiting--;
+      }
+    }
+    _busy = true;
+    _background = background;
+    lastSetupSeconds = waited.elapsedMilliseconds / 1000.0;
+    try {
+      return await job();
+    } finally {
+      _busy = false;
+      _background = false;
+      _freed?.complete();
+      _freed = null;
+    }
+  }
   bool _cancelDownload = false;
 
   // A native crash in the audio decode or in whisper takes the app down with
@@ -353,9 +395,12 @@ class TranscriptionService {
 
   Future<List<RemoteTrack>?> _streamTracksFor(String itemId) async {
     final cached = _streamTracks[itemId];
-    if (cached != null) return cached;
     final api = _streamingApi();
-    if (api == null) return null;
+    if (api == null) return cached;
+    // The sign-in is part of the address and runs out within the hours a
+    // whole book takes; look the tracks up again once it has been renewed.
+    final headers = await api.renewedMediaHeaders();
+    if (cached != null && mapEquals(cached.first.headers, headers)) return cached;
     final isEpisode = itemId.length > 36;
     final apiItemId = isEpisode ? itemId.substring(0, 36) : itemId;
     final item = await api.getLibraryItem(apiItemId);
@@ -396,7 +441,7 @@ class TranscriptionService {
       if (contentUrl == null) return null;
       tracks.add(RemoteTrack(
         url: api.buildTrackUrl(contentUrl),
-        headers: api.mediaHeaders,
+        headers: headers,
         durationSeconds: (t['duration'] as num?)?.toDouble() ?? 0,
         mimeType: t['mimeType'] as String?,
       ));
@@ -605,15 +650,20 @@ class TranscriptionService {
     if (_runningEngine == 'parakeet') {
       return ParakeetEngine.instance.transcribeWav(wavPath, threads: _threads());
     }
+    final setup = Stopwatch()..start();
     final language = await _spokenLanguage(itemId, wavPath);
     if (!await TinyAsrEngine.instance.ensurePack(TinyAsrEngine.packFor(language)!)) {
       debugPrint('[Transcribe] no "$language" pack and no Wi-Fi to fetch it on');
       throw TranscriptionException(TranscriptionError.modelMissing);
     }
+    lastSetupSeconds += setup.elapsedMilliseconds / 1000.0;
     return TinyAsrEngine.instance.transcribeWav(wavPath, language);
   }
 
   static const _spokenKey = 'spokenLanguages';
+  // Best guesses for books it couldn't be sure about, kept until the app
+  // restarts rather than working them out again for every window.
+  final Map<String, String> _guessedLanguage = {};
 
   /// The language TinyASR should listen for: the one set in settings, else
   /// what the book turns out to be read in. That is heard once, at two spots
@@ -631,6 +681,7 @@ class TranscriptionService {
       saved = jsonDecode(prefs.getString(_spokenKey) ?? '{}') as Map<String, dynamic>;
     } catch (_) {}
     if (itemId != null && known(saved[itemId] as String?)) return saved[itemId] as String;
+    if (_guessedLanguage[itemId] case final guess?) return guess;
 
     final tagged = _langFor(itemId);
     final heard = <({String language, double confidence})>[];
@@ -681,6 +732,8 @@ class TranscriptionService {
     if (itemId != null && sure) {
       saved[itemId] = language;
       await prefs.setString(_spokenKey, jsonEncode(saved));
+    } else if (itemId != null && best != null) {
+      _guessedLanguage[itemId] = language;
     }
     return language;
   }
@@ -738,93 +791,92 @@ class TranscriptionService {
     if (!await PlayerSettings.getTranscriptionEnabled()) {
       throw TranscriptionException(TranscriptionError.disabled);
     }
-    if (_busy) throw TranscriptionException(TranscriptionError.busy);
+    return exclusive(() async {
+      final info = await _engineFor(preferAccuracy, feature);
+      final modelName = info?.fileName ?? _runningEngine;
 
-    final info = await _engineFor(preferAccuracy, feature);
-    final modelName = info?.fileName ?? _runningEngine;
+      final double gStart = (positionSeconds - leadSeconds).clamp(0.0, double.infinity);
+      final at = await _locate(itemId, gStart);
+      final sourcePath = at.source;
+      final localOffset = at.localOffset;
+      final trackDuration = at.trackDuration;
 
-    final double gStart = (positionSeconds - leadSeconds).clamp(0.0, double.infinity);
-    final at = await _locate(itemId, gStart);
-    final sourcePath = at.source;
-    final localOffset = at.localOffset;
-    final trackDuration = at.trackDuration;
-
-    // Clamp the window so it never runs past the end of this track (v1 doesn't
-    // span file boundaries - a bookmark in the last few seconds of a track just
-    // gets a shorter clip).
-    final available = trackDuration.isFinite ? trackDuration - localOffset : windowSeconds;
-    final window = available < windowSeconds ? available : windowSeconds;
-    if (window <= 0.5) {
-      throw TranscriptionException(TranscriptionError.extractFailed, 'window too short');
-    }
-
-    _busy = true;
-    String? wavPath;
-    final watch = Stopwatch()..start();
-    try {
-      _markStep('decoding ${at.stream != null ? 'streamed' : sourcePath.split('.').last} audio '
-          '(${localOffset.toStringAsFixed(0)}s +${window.toStringAsFixed(0)}s)');
-      wavPath = await _decodeOrStream(itemId, gStart, at, window);
-      final extractMs = watch.elapsedMilliseconds;
-      lastAudioSeconds = extractMs / 1000.0;
-      if (wavPath == null || !File(wavPath).existsSync()) {
-        throw TranscriptionException(TranscriptionError.extractFailed);
+      // Clamp the window so it never runs past the end of this track (v1 doesn't
+      // span file boundaries - a bookmark in the last few seconds of a track just
+      // gets a shorter clip).
+      final available = trackDuration.isFinite ? trackDuration - localOffset : windowSeconds;
+      final window = available < windowSeconds ? available : windowSeconds;
+      if (window <= 0.5) {
+        throw TranscriptionException(TranscriptionError.extractFailed, 'window too short');
       }
 
-      // NB: TranscribeResult isn't exported by the package, so let the type be
-      // inferred rather than naming it. `.transcription` is a (exported)
-      // WhisperTranscribeResponse whose `.text` is the full transcript.
-      final String text;
-      final lang = _langFor(itemId);
+      String? wavPath;
+      final watch = Stopwatch()..start();
       try {
-        _markStep('audio decoded, running $modelName');
-        if (info == null) {
-          text = (await _runOtherEngine(wavPath, itemId))
-              .text;
-        } else {
-          final result = await _whisper.transcribe(
-            model: info.whisperModel,
-            audioPath: wavPath,
-            lang: lang,
-            convert: false, // we always hand it a ready 16kHz WAV
-            withTimestamps: false,
-            // Audiobooks are wall-to-wall speech, and Silero turned out to cost
-            // more per window than the transcription itself.
-            vadMode: WhisperVadMode.disabled,
-            threads: _threads(),
-          );
-          text = (result?.transcription.text ?? '').trim();
-          _noteEngine(result);
-          _cacheLanguage(itemId, result?.language, text.isNotEmpty);
+        _markStep('decoding ${at.stream != null ? 'streamed' : sourcePath.split('.').last} audio '
+            '(${localOffset.toStringAsFixed(0)}s +${window.toStringAsFixed(0)}s)');
+        wavPath = await _decodeOrStream(itemId, gStart, at, window);
+        final extractMs = watch.elapsedMilliseconds;
+        lastAudioSeconds = extractMs / 1000.0;
+        if (wavPath == null || !File(wavPath).existsSync()) {
+          throw TranscriptionException(TranscriptionError.extractFailed);
         }
-      } catch (e) {
-        if (e is TranscriptionException) rethrow;
-        throw TranscriptionException(TranscriptionError.transcribeFailed, e);
-      }
-      debugPrint('[Transcribe] window=${window.toStringAsFixed(1)}s '
-          'model=$modelName lang=$lang extract=${extractMs}ms '
-          'whisper=${watch.elapsedMilliseconds - extractMs}ms '
-          'engine=${Whisper.usesCompatEngine ? 'compat' : 'fast'} '
-          'chars=${text.length}');
-      if (text.isEmpty) throw TranscriptionException(TranscriptionError.empty);
-      // Hand the extracted clip to the caller (for review playback). Ownership
-      // transfers, so null out wavPath to skip the finally-delete below.
-      final out = (text: text, audioPath: wavPath);
-      wavPath = null;
-      return out;
-    } finally {
-      _busy = false;
-      unawaited(_clearStepMarker());
-      if (wavPath != null) {
+
+        // NB: TranscribeResult isn't exported by the package, so let the type be
+        // inferred rather than naming it. `.transcription` is a (exported)
+        // WhisperTranscribeResponse whose `.text` is the full transcript.
+        final String text;
+        final lang = _langFor(itemId);
         try {
-          final f = File(wavPath);
-          if (f.existsSync()) await f.delete();
-        } catch (_) {}
+          _markStep('audio decoded, running $modelName');
+          if (info == null) {
+            text = (await _runOtherEngine(wavPath, itemId))
+                .text;
+          } else {
+            final result = await _whisper.transcribe(
+              model: info.whisperModel,
+              audioPath: wavPath,
+              lang: lang,
+              convert: false, // we always hand it a ready 16kHz WAV
+              withTimestamps: false,
+              // Audiobooks are wall-to-wall speech, and Silero turned out to cost
+              // more per window than the transcription itself.
+              vadMode: WhisperVadMode.disabled,
+              threads: _threads(),
+            );
+            text = (result?.transcription.text ?? '').trim();
+            _noteEngine(result);
+            _cacheLanguage(itemId, result?.language, text.isNotEmpty);
+          }
+        } catch (e) {
+          if (e is TranscriptionException) rethrow;
+          throw TranscriptionException(TranscriptionError.transcribeFailed, e);
+        }
+        debugPrint('[Transcribe] window=${window.toStringAsFixed(1)}s '
+            'model=$modelName lang=$lang extract=${extractMs}ms '
+            'whisper=${watch.elapsedMilliseconds - extractMs}ms '
+            'engine=${Whisper.usesCompatEngine ? 'compat' : 'fast'} '
+            'chars=${text.length}');
+        if (text.isEmpty) throw TranscriptionException(TranscriptionError.empty);
+        // Hand the extracted clip to the caller (for review playback). Ownership
+        // transfers, so null out wavPath to skip the finally-delete below.
+        final out = (text: text, audioPath: wavPath);
+        wavPath = null;
+        return out;
+      } finally {
+        unawaited(_clearStepMarker());
+        if (wavPath != null) {
+          try {
+            final f = File(wavPath);
+            if (f.existsSync()) await f.delete();
+          } catch (_) {}
+        }
       }
-    }
+    });
   }
 
-  bool get isBusy => _busy;
+  /// Something has the engine that won't give way.
+  bool get isBusy => _busy && !_background;
 
   /// How far into the last window the next one should start.
   double nextWindowOffset = 0;
@@ -874,7 +926,8 @@ class TranscriptionService {
   ///
   /// With [endAtPause] the words after the last good pause are left out, for
   /// callers that work through a book window by window: carry on from
-  /// [nextWindowOffset] and no word is ever cut in two.
+  /// [nextWindowOffset] - read it before awaiting anything else - and no word
+  /// is ever cut in two. A [background] run gives way to any other.
   Future<List<({double start, double end, String text})>> transcribeWindowSegments({
     required String itemId,
     required double startSeconds,
@@ -882,105 +935,104 @@ class TranscriptionService {
     bool? preferAccuracy,
     TranscriptionFeature feature = TranscriptionFeature.readAlong,
     bool endAtPause = false,
+    bool background = false,
   }) async {
     if (!await PlayerSettings.getTranscriptionEnabled()) {
       throw TranscriptionException(TranscriptionError.disabled);
     }
-    if (_busy) throw TranscriptionException(TranscriptionError.busy);
+    return exclusive(() async {
+      final info = await _engineFor(preferAccuracy, feature);
+      final modelName = info?.fileName ?? _runningEngine;
 
-    final info = await _engineFor(preferAccuracy, feature);
-    final modelName = info?.fileName ?? _runningEngine;
+      final double gStart = startSeconds.clamp(0.0, double.infinity);
+      final at = await _locate(itemId, gStart);
+      final sourcePath = at.source;
+      final localOffset = at.localOffset;
+      final trackDuration = at.trackDuration;
 
-    final double gStart = startSeconds.clamp(0.0, double.infinity);
-    final at = await _locate(itemId, gStart);
-    final sourcePath = at.source;
-    final localOffset = at.localOffset;
-    final trackDuration = at.trackDuration;
-
-    final available = trackDuration.isFinite ? trackDuration - localOffset : windowSeconds;
-    final window = available < windowSeconds ? available : windowSeconds;
-    if (window <= 0.5) {
-      throw TranscriptionException(TranscriptionError.extractFailed, 'window too short');
-    }
-
-    _busy = true;
-    String? wavPath;
-    final watch = Stopwatch()..start();
-    try {
-      _markStep('decoding ${at.stream != null ? 'streamed' : sourcePath.split('.').last} audio '
-          '(${localOffset.toStringAsFixed(0)}s +${window.toStringAsFixed(0)}s)');
-      wavPath = await _decodeOrStream(itemId, gStart, at, window);
-      final extractMs = watch.elapsedMilliseconds;
-      lastAudioSeconds = extractMs / 1000.0;
-      if (wavPath == null || !File(wavPath).existsSync()) {
-        throw TranscriptionException(TranscriptionError.extractFailed);
+      final available = trackDuration.isFinite ? trackDuration - localOffset : windowSeconds;
+      final window = available < windowSeconds ? available : windowSeconds;
+      if (window <= 0.5) {
+        throw TranscriptionException(TranscriptionError.extractFailed, 'window too short');
       }
 
-      final List<({double start, double end, String text})> segments;
-      final lang = _langFor(itemId);
+      String? wavPath;
+      final watch = Stopwatch()..start();
       try {
-        _markStep('audio decoded, running $modelName');
-        if (info == null) {
-          // Word by word, like Whisper's splitOnWord below.
-          segments = (await _runOtherEngine(wavPath, itemId))
-              .words;
-        } else {
-          final result = await _whisper.transcribe(
-            model: info.whisperModel,
-            audioPath: wavPath,
-            lang: lang,
-            convert: false,
-            withTimestamps: true,
-            // See transcribeAt - Silero cost more per window than whisper.
-            vadMode: WhisperVadMode.disabled,
-            // This path feeds the live transcript, where a late answer is as
-            // bad as a wrong one. A failed window just gets skipped over.
-            noFallback: true,
-            // One word per segment with real token timestamps. Without this,
-            // word timing is interpolated across multi-second segments and the
-            // read-along highlight drifts between anchors.
-            splitOnWord: true,
-            threads: _threads(),
-          );
-          segments = (result?.transcription.segments ?? const [])
-              .map((s) => (
-                    start: s.fromTs.inMilliseconds / 1000.0,
-                    end: s.toTs.inMilliseconds / 1000.0,
-                    text: s.text.trim(),
-                  ))
-              .where((s) => s.text.isNotEmpty)
-              .toList();
-          _noteEngine(result);
-          _cacheLanguage(itemId, result?.language, segments.isNotEmpty);
+        _markStep('decoding ${at.stream != null ? 'streamed' : sourcePath.split('.').last} audio '
+            '(${localOffset.toStringAsFixed(0)}s +${window.toStringAsFixed(0)}s)');
+        wavPath = await _decodeOrStream(itemId, gStart, at, window);
+        final extractMs = watch.elapsedMilliseconds;
+        lastAudioSeconds = extractMs / 1000.0;
+        if (wavPath == null || !File(wavPath).existsSync()) {
+          throw TranscriptionException(TranscriptionError.extractFailed);
         }
-      } catch (e) {
-        if (e is TranscriptionException) rethrow;
-        throw TranscriptionException(TranscriptionError.transcribeFailed, e);
-      }
-      debugPrint('[Transcribe] segments window=${window.toStringAsFixed(1)}s '
-          'model=$modelName lang=$lang extract=${extractMs}ms '
-          'whisper=${watch.elapsedMilliseconds - extractMs}ms '
-          'threads=${_threads()} engine=${Whisper.usesCompatEngine ? 'compat' : 'fast'} '
-          'segments=${segments.length}');
-      nextWindowOffset = window;
-      if (segments.isEmpty) throw TranscriptionException(TranscriptionError.empty);
-      // A window that ends with its file already stops where the audio does.
-      if (endAtPause && available > window + 0.5) {
-        final cut = cutAtPause(segments, window);
-        nextWindowOffset = cut.next;
-        return segments.sublist(0, cut.keep);
-      }
-      return segments;
-    } finally {
-      _busy = false;
-      unawaited(_clearStepMarker());
-      if (wavPath != null) {
+
+        final List<({double start, double end, String text})> segments;
+        final lang = _langFor(itemId);
         try {
-          final f = File(wavPath);
-          if (f.existsSync()) await f.delete();
-        } catch (_) {}
+          _markStep('audio decoded, running $modelName');
+          if (info == null) {
+            // Word by word, like Whisper's splitOnWord below.
+            segments = (await _runOtherEngine(wavPath, itemId))
+                .words;
+          } else {
+            final result = await _whisper.transcribe(
+              model: info.whisperModel,
+              audioPath: wavPath,
+              lang: lang,
+              convert: false,
+              withTimestamps: true,
+              // See transcribeAt - Silero cost more per window than whisper.
+              vadMode: WhisperVadMode.disabled,
+              // This path feeds the live transcript, where a late answer is as
+              // bad as a wrong one. A failed window just gets skipped over.
+              noFallback: true,
+              // One word per segment with real token timestamps. Without this,
+              // word timing is interpolated across multi-second segments and the
+              // read-along highlight drifts between anchors.
+              splitOnWord: true,
+              threads: _threads(),
+            );
+            segments = (result?.transcription.segments ?? const [])
+                .map((s) => (
+                      start: s.fromTs.inMilliseconds / 1000.0,
+                      end: s.toTs.inMilliseconds / 1000.0,
+                      text: s.text.trim(),
+                    ))
+                .where((s) => s.text.isNotEmpty)
+                .toList();
+            _noteEngine(result);
+            _cacheLanguage(itemId, result?.language, segments.isNotEmpty);
+          }
+        } catch (e) {
+          if (e is TranscriptionException) rethrow;
+          throw TranscriptionException(TranscriptionError.transcribeFailed, e);
+        }
+        debugPrint('[Transcribe] segments window=${window.toStringAsFixed(1)}s '
+            'model=$modelName lang=$lang extract=${extractMs}ms '
+            'whisper=${watch.elapsedMilliseconds - extractMs}ms '
+            'threads=${_threads()} engine=${Whisper.usesCompatEngine ? 'compat' : 'fast'} '
+            'segments=${segments.length}');
+        nextWindowOffset = window;
+        if (segments.isEmpty) throw TranscriptionException(TranscriptionError.empty);
+        // A window that ends with its file already stops where the audio does.
+        if (endAtPause && available > window + 0.5) {
+          final cut = cutAtPause(segments, window);
+          nextWindowOffset = cut.next;
+          return segments.sublist(0, cut.keep);
+        }
+        return segments;
+      } finally {
+        unawaited(_clearStepMarker());
+        if (wavPath != null) {
+          try {
+            final f = File(wavPath);
+            if (f.existsSync()) await f.delete();
+          } catch (_) {}
+        }
       }
-    }
+    }, background: background);
   }
 
   /// Transcription is switched on and a model for [feature] is on the device,
@@ -1027,45 +1079,44 @@ class TranscriptionService {
     if (!await PlayerSettings.getTranscriptionEnabled()) {
       throw TranscriptionException(TranscriptionError.disabled);
     }
-    if (_busy) throw TranscriptionException(TranscriptionError.busy);
-    final info = await _engineFor(preferAccuracy, feature);
-    final modelName = info?.fileName ?? _runningEngine;
-    _busy = true;
-    final watch = Stopwatch()..start();
-    try {
-      final lang = _langFor(itemId);
-      final String text;
+    return exclusive(() async {
+      final info = await _engineFor(preferAccuracy, feature);
+      final modelName = info?.fileName ?? _runningEngine;
+      final watch = Stopwatch()..start();
       try {
-        _markStep('audio decoded, running $modelName');
-        if (info == null) {
-          text = (await _runOtherEngine(wavPath, itemId))
-              .text;
-        } else {
-          final result = await _whisper.transcribe(
-            model: info.whisperModel,
-            audioPath: wavPath,
-            lang: lang,
-            convert: false,
-            withTimestamps: false,
-            vadMode: WhisperVadMode.disabled,
-            threads: _threads(),
-          );
-          text = (result?.transcription.text ?? '').trim();
-          _noteEngine(result);
-          if (itemId != null) _cacheLanguage(itemId, result?.language, text.isNotEmpty);
+        final lang = _langFor(itemId);
+        final String text;
+        try {
+          _markStep('audio decoded, running $modelName');
+          if (info == null) {
+            text = (await _runOtherEngine(wavPath, itemId))
+                .text;
+          } else {
+            final result = await _whisper.transcribe(
+              model: info.whisperModel,
+              audioPath: wavPath,
+              lang: lang,
+              convert: false,
+              withTimestamps: false,
+              vadMode: WhisperVadMode.disabled,
+              threads: _threads(),
+            );
+            text = (result?.transcription.text ?? '').trim();
+            _noteEngine(result);
+            if (itemId != null) _cacheLanguage(itemId, result?.language, text.isNotEmpty);
+          }
+        } catch (e) {
+          if (e is TranscriptionException) rethrow;
+          throw TranscriptionException(TranscriptionError.transcribeFailed, e);
         }
-      } catch (e) {
-        if (e is TranscriptionException) rethrow;
-        throw TranscriptionException(TranscriptionError.transcribeFailed, e);
+        debugPrint('[Transcribe] wav model=$modelName lang=$lang '
+            'whisper=${watch.elapsedMilliseconds}ms chars=${text.length}');
+        if (text.isEmpty) throw TranscriptionException(TranscriptionError.empty);
+        return text;
+      } finally {
+        unawaited(_clearStepMarker());
       }
-      debugPrint('[Transcribe] wav model=$modelName lang=$lang '
-          'whisper=${watch.elapsedMilliseconds}ms chars=${text.length}');
-      if (text.isEmpty) throw TranscriptionException(TranscriptionError.empty);
-      return text;
-    } finally {
-      _busy = false;
-      unawaited(_clearStepMarker());
-    }
+    });
   }
 
   /// Like [transcribeWav] but keeps Whisper's segments and their timing, for
@@ -1078,49 +1129,48 @@ class TranscriptionService {
     if (!await PlayerSettings.getTranscriptionEnabled()) {
       throw TranscriptionException(TranscriptionError.disabled);
     }
-    if (_busy) throw TranscriptionException(TranscriptionError.busy);
-    final info = await _engineFor(null, feature);
-    final modelName = info?.fileName ?? _runningEngine;
-    _busy = true;
-    try {
-      final lang = _langFor(itemId);
-      final List<({double start, double end, String text})> segments;
+    return exclusive(() async {
+      final info = await _engineFor(null, feature);
+      final modelName = info?.fileName ?? _runningEngine;
       try {
-        _markStep('audio decoded, running $modelName');
-        if (info == null) {
-          segments = (await _runOtherEngine(wavPath, itemId))
-              .sentences;
-        } else {
-          final result = await _whisper.transcribe(
-            model: info.whisperModel,
-            audioPath: wavPath,
-            lang: lang,
-            convert: false,
-            withTimestamps: true,
-            vadMode: WhisperVadMode.disabled,
-            threads: _threads(),
-          );
-          segments = (result?.transcription.segments ?? const [])
-              .map((s) => (
-                    start: s.fromTs.inMilliseconds / 1000.0,
-                    end: s.toTs.inMilliseconds / 1000.0,
-                    text: s.text.trim(),
-                  ))
-              .where((s) => s.text.isNotEmpty)
-              .toList();
-          _noteEngine(result);
-          if (itemId != null) _cacheLanguage(itemId, result?.language, segments.isNotEmpty);
+        final lang = _langFor(itemId);
+        final List<({double start, double end, String text})> segments;
+        try {
+          _markStep('audio decoded, running $modelName');
+          if (info == null) {
+            segments = (await _runOtherEngine(wavPath, itemId))
+                .sentences;
+          } else {
+            final result = await _whisper.transcribe(
+              model: info.whisperModel,
+              audioPath: wavPath,
+              lang: lang,
+              convert: false,
+              withTimestamps: true,
+              vadMode: WhisperVadMode.disabled,
+              threads: _threads(),
+            );
+            segments = (result?.transcription.segments ?? const [])
+                .map((s) => (
+                      start: s.fromTs.inMilliseconds / 1000.0,
+                      end: s.toTs.inMilliseconds / 1000.0,
+                      text: s.text.trim(),
+                    ))
+                .where((s) => s.text.isNotEmpty)
+                .toList();
+            _noteEngine(result);
+            if (itemId != null) _cacheLanguage(itemId, result?.language, segments.isNotEmpty);
+          }
+        } catch (e) {
+          if (e is TranscriptionException) rethrow;
+          throw TranscriptionException(TranscriptionError.transcribeFailed, e);
         }
-      } catch (e) {
-        if (e is TranscriptionException) rethrow;
-        throw TranscriptionException(TranscriptionError.transcribeFailed, e);
+        if (segments.isEmpty) throw TranscriptionException(TranscriptionError.empty);
+        return segments;
+      } finally {
+        unawaited(_clearStepMarker());
       }
-      if (segments.isEmpty) throw TranscriptionException(TranscriptionError.empty);
-      return segments;
-    } finally {
-      _busy = false;
-      unawaited(_clearStepMarker());
-    }
+    });
   }
 
   // Internals

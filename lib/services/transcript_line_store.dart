@@ -250,6 +250,16 @@ class TranscriptLineStore {
     return covered;
   }
 
+  /// Where the first real line after [from] starts, or null. A window that
+  /// stops there meets it cleanly; one that runs into it loses its last
+  /// sentence, since [addLines] drops lines overlapping an existing one.
+  double? nextLineAfter(String key, double from) {
+    for (final l in _cache[key] ?? const <TranscriptLine>[]) {
+      if (!l.approx && l.start > from + 0.5) return l.start;
+    }
+    return null;
+  }
+
   /// Merge [fresh] into the cache. Lines overlapping an existing one are
   /// dropped unless they're exact and the existing one isn't - an ebook
   /// correction may upgrade a line, but a re-transcription never downgrades.
@@ -331,10 +341,18 @@ class TranscriptLineStore {
         if (lines == null) continue;
         try {
           final f = await _fileFor(key);
-          await f.writeAsString(jsonEncode({
+          // Into place in one go: killed halfway through writing, the file
+          // would read as empty and the whole transcript be lost.
+          final part = File('${f.path}.part');
+          await part.writeAsString(jsonEncode({
             'v': 1,
             'lines': [for (final l in lines) l.toJson()],
-          }));
+          }), flush: true);
+          if (!identical(_cache[key], lines)) {
+            await part.delete();
+            continue;
+          }
+          await part.rename(f.path);
         } catch (e) {
           debugPrint('[Lyrics] store write failed for $key: $e');
         }

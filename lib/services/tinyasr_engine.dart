@@ -175,8 +175,16 @@ class TinyAsrEngine {
 
   // Downloads
 
-  bool _cancelled = false;
-  void cancelActiveDownload() => _cancelled = true;
+  // Packs whose download was called off, and what is being fetched for whom.
+  final Set<String> _cancelled = {};
+  HttpClient? _client;
+  String? _fetchingFor;
+
+  /// Call off the download of [p], under way or still in line.
+  void cancelDownload(TinyAsrPack p) {
+    _cancelled.add(p.name);
+    if (_fetchingFor == p.name) _client?.close(force: true);
+  }
 
   /// A download fetched without being asked for goes over Wi-Fi only.
   Future<bool> _onWifi() async {
@@ -191,10 +199,10 @@ class TinyAsrEngine {
 
   /// The detectors are on the device, fetching them if need be. They are
   /// 6 MB, so any connection will do.
-  Future<void> _ensureCore() async {
+  Future<void> _ensureCore([String? wantedFor]) async {
     for (final (name, bytes, hash) in _core) {
       if (File('${await _dir()}/$name').existsSync()) continue;
-      await _fetch('$name.gz', name, bytes, hash, null);
+      await _fetch('$name.gz', name, bytes, hash, null, wantedFor);
     }
   }
 
@@ -211,8 +219,10 @@ class TinyAsrEngine {
 
   /// Fetch [p] and the detectors, one download at a time: the live transcript
   /// may want a pack while settings is fetching it, into the same files.
-  Future<void> download(TinyAsrPack p, {void Function(double)? onProgress}) =>
-      _queued(() => _download(p, onProgress));
+  Future<void> download(TinyAsrPack p, {void Function(double)? onProgress}) {
+    _cancelled.remove(p.name);
+    return _queued(() => _download(p, onProgress));
+  }
 
   Future<void> _queued(Future<void> Function() job) {
     final run = _downloads.then((_) => job());
@@ -221,10 +231,10 @@ class TinyAsrEngine {
   }
 
   Future<void> _download(TinyAsrPack p, void Function(double)? onProgress) async {
-    _cancelled = false;
-    await _ensureCore();
+    if (_cancelled.contains(p.name)) throw const _Cancelled();
+    await _ensureCore(p.name);
     if (!await isDownloaded(p)) {
-      await _fetch('${p.name}.tzf.gz', '${p.name}.tzf', p.bytes, p.sha256, onProgress);
+      await _fetch('${p.name}.tzf.gz', '${p.name}.tzf', p.bytes, p.sha256, onProgress, p.name);
     }
     onProgress?.call(1);
   }
@@ -232,23 +242,28 @@ class TinyAsrEngine {
   /// Fetch [remote], check it against [hash] and unpack it to [local]. Only a
   /// complete, verified file ever carries the final name.
   Future<void> _fetch(String remote, String local, int bytes, String hash,
-      void Function(double)? onProgress) async {
+      void Function(double)? onProgress, String? wantedFor) async {
     final dir = await _dir();
     await Directory(dir).create(recursive: true);
     final gz = File('$dir/$local.gz.part');
     final raw = File('$dir/$local.part');
-    final client = HttpClient();
+    // A server or network that goes quiet ends it: everything after waits in
+    // line behind it, and so may a transcription.
+    const quiet = Duration(seconds: 30);
+    final client = _client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 20);
+    _fetchingFor = wantedFor;
     try {
-      final response =
-          await (await client.getUrl(Uri.parse('$_baseUrl$remote'))).close();
+      final request = await client.getUrl(Uri.parse('$_baseUrl$remote'));
+      final response = await request.close().timeout(quiet);
       if (response.statusCode != 200) {
         throw HttpException('HTTP ${response.statusCode} for $remote');
       }
       final sink = gz.openWrite();
       var received = 0;
       try {
-        await for (final chunk in response) {
-          if (_cancelled) throw const _Cancelled();
+        await for (final chunk in response.timeout(quiet)) {
+          if (_cancelled.contains(wantedFor)) throw const _Cancelled();
           received += chunk.length;
           sink.add(chunk);
           onProgress?.call((received / bytes).clamp(0.0, 0.99));
@@ -265,7 +280,9 @@ class TinyAsrEngine {
       await raw.rename('$dir/$local');
       debugPrint('[TinyAsr] $local downloaded (${bytes ~/ 1048576} MB)');
     } finally {
-      client.close();
+      client.close(force: true);
+      _client = null;
+      _fetchingFor = null;
       for (final f in [gz, raw]) {
         if (f.existsSync()) await f.delete();
       }
@@ -282,6 +299,7 @@ class TinyAsrEngine {
 
   static const _idleUnload = Duration(minutes: 3);
   SendPort? _worker;
+  Isolate? _isolate;
   Future<SendPort>? _starting;
   Timer? _idle;
 
@@ -289,8 +307,11 @@ class TinyAsrEngine {
       _worker ??
       await (_starting ??= () async {
         final ready = ReceivePort();
-        await Isolate.spawn(_workerMain, (ready.sendPort, debugLibrary), debugName: 'tinyasr');
-        return _worker = await ready.first as SendPort;
+        _isolate = await Isolate.spawn(_workerMain, (ready.sendPort, debugLibrary),
+            debugName: 'tinyasr', onExit: ready.sendPort);
+        final port = await ready.first;
+        if (port is! SendPort) throw Exception('TinyASR did not start');
+        return _worker = port;
       }()
           .whenComplete(() => _starting = null));
 
@@ -298,10 +319,18 @@ class TinyAsrEngine {
     _idle?.cancel();
     final worker = await _ensureWorker();
     final reply = ReceivePort();
+    // Answers with null should the worker die instead of answering.
+    final isolate = _isolate;
+    isolate?.addOnExitListener(reply.sendPort);
     worker.send((request, reply.sendPort));
     final answer = await reply.first;
+    isolate?.removeOnExitListener(reply.sendPort);
     _idle?.cancel();
     _idle = Timer(_idleUnload, unload);
+    if (answer == null) {
+      _worker = null;
+      throw Exception('TinyASR stopped unexpectedly');
+    }
     if (answer is _Failure) throw Exception('TinyASR: ${answer.message}');
     return answer;
   }
@@ -338,10 +367,7 @@ class TinyAsrEngine {
   /// speaks in it.
   Future<({String language, double confidence})?> detectLanguage(String wavPath) async {
     if (!await _hasCore()) {
-      await _queued(() {
-        _cancelled = false;
-        return _ensureCore();
-      });
+      await _queued(_ensureCore);
     }
     final (code, p) = await _ask({
       'wav': wavPath,
@@ -368,8 +394,8 @@ DynamicLibrary _open(String? path) => DynamicLibrary.open(path ?? 'libtinyasr.so
 void _workerMain((SendPort, String?) args) {
   final (ready, library) = args;
   final inbox = ReceivePort();
-  ready.send(inbox.sendPort);
   final native = _Native(_open(library));
+  ready.send(inbox.sendPort);
   inbox.listen((message) {
     if (message == null) {
       native.close();

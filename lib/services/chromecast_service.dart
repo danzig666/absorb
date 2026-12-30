@@ -13,6 +13,7 @@ import 'download_service.dart';
 import 'local_session_service.dart';
 import 'narrated_books.dart';
 import 'narration_stream.dart';
+import 'playback_history_service.dart';
 import 'progress_sync_service.dart';
 import '../utils/app_platform.dart';
 
@@ -686,6 +687,7 @@ class ChromecastService extends ChangeNotifier {
         // Explicit pause/play/stop paths still call _syncProgressToServer
         // directly to flush pending listening time around state changes.
         if (isPlaying) {
+          logHistory(PlaybackEventType.syncLocal);
           _syncProgressToServer();
         } else {
           // Advance the sync baseline so a direct sync later (disconnect,
@@ -1449,6 +1451,7 @@ class ChromecastService extends ChangeNotifier {
       else await GoogleCastRemoteMediaClient.instance.play();
       if (!isConnected || command != _playbackCommand) return;
       _requestPlayIntent();
+      logHistory(PlaybackEventType.play);
       _scheduleBufferingLivenessNotification();
       notifyListeners();
     } catch (e) {
@@ -1476,6 +1479,7 @@ class ChromecastService extends ChangeNotifier {
       _requestPauseIntent();
       _playbackStateBeforePause = playbackStateBeforePause;
       _playbackState = CastPlaybackState.paused;
+      logHistory(PlaybackEventType.pause);
       _scheduleBufferingLivenessNotification();
       notifyListeners();
     } catch (e) {
@@ -1683,6 +1687,25 @@ class ChromecastService extends ChangeNotifier {
   }
 
   // ── Sync ──
+
+  /// Note something in the playback history of what is being cast.
+  void logHistory(PlaybackEventType type, [String? detail]) {
+    final itemId = _castingItemId;
+    if (itemId == null) return;
+    if (type == PlaybackEventType.syncLocal) {
+      if (_now().difference(_lastHistoryBeat).inSeconds < 55) return;
+      _lastHistoryBeat = _now();
+    }
+    PlaybackHistoryService().log(
+      itemId: itemId,
+      type: type,
+      positionSeconds: _castPosition.inMilliseconds / 1000.0,
+      detail: detail,
+      episodeId: _castingEpisodeId,
+    );
+  }
+
+  DateTime _lastHistoryBeat = DateTime(2000);
 
   Future<void> _saveProgressLocal() async {
     if (_castingItemId == null) return;

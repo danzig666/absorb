@@ -805,7 +805,9 @@ class LyricsService extends ChangeNotifier {
         debugPrint('[Lyrics] chunk at ${start.toStringAsFixed(1)}s: '
             '${out.lines} lines, exact=${out.exact}');
       }
-      if (_coveredUntil(key, start) < start + 1) _markHole(key, start, window);
+      if (_coveredUntil(key, start) < start + 1) {
+        _markHole(key, start, out.next);
+      }
     } on TranscriptionException catch (e) {
       if (!_on || key != _key) return;
       if (e.kind == TranscriptionError.empty) {

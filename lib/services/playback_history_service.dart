@@ -238,7 +238,9 @@ class PlaybackHistoryService {
   }
 
   /// Clear history for a book.
-  Future<void> clearHistory(String itemId) async {
-    await ScopedPrefs.remove('playback_history_$itemId');
+  Future<void> clearHistory(String itemId) {
+    final next = _queue.then((_) => ScopedPrefs.remove('playback_history_$itemId'));
+    _queue = next.then((_) {}, onError: (_) {});
+    return next;
   }
 }

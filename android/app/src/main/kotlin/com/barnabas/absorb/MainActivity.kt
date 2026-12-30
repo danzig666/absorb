@@ -533,23 +533,24 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
-    private var transcribeWakeLock: android.os.PowerManager.WakeLock? = null
-
     private fun setTranscribeWakeLock(on: Boolean) {
         if (on) {
-            if (transcribeWakeLock?.isHeld == true) return
-            val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-            transcribeWakeLock = pm.newWakeLock(
-                android.os.PowerManager.PARTIAL_WAKE_LOCK, "absorb:transcribe-book"
-            ).apply {
-                setReferenceCounted(false)
-                // Safety net: let go on its own if Dart never says stop.
-                acquire(6 * 60 * 60 * 1000L)
-            }
+            val lock = transcribeWakeLock ?: (getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
+                .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "absorb:transcribe-book")
+                .apply { setReferenceCounted(false) }
+                .also { transcribeWakeLock = it }
+            // Lets go on its own if Dart never says stop; asked for again
+            // every few minutes while the job runs.
+            lock.acquire(30 * 60 * 1000L)
         } else {
             transcribeWakeLock?.let { if (it.isHeld) it.release() }
             transcribeWakeLock = null
         }
+    }
+
+    private companion object {
+        // Outlives the activity, as the job does.
+        var transcribeWakeLock: android.os.PowerManager.WakeLock? = null
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

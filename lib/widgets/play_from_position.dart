@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
+import '../services/chromecast_service.dart';
 
 /// Load a book or episode that isn't in the player and play it from
 /// [positionSeconds]. False when it couldn't be looked up or started.
@@ -13,6 +14,8 @@ Future<bool> playFromPosition(
   String? episodeId,
   required double positionSeconds,
 }) async {
+  // The player leaves its own audio alone while something is casting.
+  if (ChromecastService().holdsCast) return false;
   final api = context.read<AuthProvider>().apiService;
   if (api == null) return false;
   final lib = context.read<LibraryProvider>();

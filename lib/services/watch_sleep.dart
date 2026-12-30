@@ -52,7 +52,9 @@ class WatchSleep {
   static const _asleepStages = {2, 4, 5, 6};
 
   /// The stretches asleep in raw sleep records, joined up and in order. A
-  /// record without stages counts as asleep throughout.
+  /// record without stages counts as asleep throughout, unless another app
+  /// has stages for that night: a phone's bedtime mode writes the hours in
+  /// bed, the watch the sleep.
   @visibleForTesting
   static List<Asleep> asleepFrom(List<Map<dynamic, dynamic>> records) {
     DateTime at(Object? ms) => DateTime.fromMillisecondsSinceEpoch((ms as num).toInt());
@@ -60,6 +62,11 @@ class WatchSleep {
     for (final r in records) {
       final stages = (r['stages'] as List<dynamic>? ?? const []).cast<List<dynamic>>();
       if (stages.isEmpty) {
+        final watched = records.any((o) =>
+            (o['stages'] as List<dynamic>? ?? const []).isNotEmpty &&
+            (o['start'] as num) < (r['end'] as num) &&
+            (o['end'] as num) > (r['start'] as num));
+        if (watched) continue;
         parts.add((from: at(r['start']), to: at(r['end'])));
       }
       for (final s in stages) {

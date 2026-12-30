@@ -46,10 +46,12 @@ class ListeningSession {
   bool get isShort => played < const Duration(minutes: 3) && !stillPlaying;
   bool get endedBySleepTimer => endEvent?.type == PlaybackEventType.sleepTimer;
 
-  /// Ended with nobody there to end it: the sleep timer ran out, or playback
-  /// simply died.
+  /// Ended with nobody there to end it: the sleep timer ran out, playback
+  /// simply died, or the book played out.
   bool get endedUnattended =>
-      endedBySleepTimer || (endEvent == null && !stillPlaying);
+      endedBySleepTimer ||
+      (endEvent == null && !stillPlaying) ||
+      SleepSpotFinder._isBookEnd(endEvent);
 }
 
 /// What a watch says about a listening session: the wearer dozed off at
@@ -153,9 +155,21 @@ class SleepSpotFinder {
   static bool _isServerJump(PlaybackEvent e) =>
       (e.detail ?? '').contains('adopted server position');
 
+  static bool _isBookEnd(PlaybackEvent? e) =>
+      e?.type == PlaybackEventType.bookFinished ||
+      (e?.type == PlaybackEventType.sessionEnd &&
+          (e!.detail ?? '').contains('book finished'));
+
+  /// Chapter jumps are logged as seeks, but like skips where they landed.
+  static bool _isChapterJump(PlaybackEvent e) =>
+      e.type == PlaybackEventType.seek &&
+      (e.detail == 'next chapter' || e.detail == 'prev chapter');
+
+  /// Entries that log where they landed rather than where they left from.
   static bool _isSkip(PlaybackEvent? e) =>
       e?.type == PlaybackEventType.skipForward ||
-      e?.type == PlaybackEventType.skipBackward;
+      e?.type == PlaybackEventType.skipBackward ||
+      (e != null && _isChapterJump(e));
 
   static double? _parseSpeed(String? detail) {
     final m = RegExp(r'([0-9]+(?:\.[0-9]+)?)x').firstMatch(detail ?? '');
@@ -169,7 +183,8 @@ class SleepSpotFinder {
   /// where they landed is in the detail ("10:00 → 30:00") or, failing that,
   /// only shows in the next entry - null here.
   static double? _positionAfter(PlaybackEvent e) {
-    if (e.type != PlaybackEventType.seek && e.type != PlaybackEventType.autoRewind) {
+    if ((e.type != PlaybackEventType.seek && e.type != PlaybackEventType.autoRewind) ||
+        _isChapterJump(e)) {
       return e.positionSeconds;
     }
     final m = _seekTarget.firstMatch(e.detail ?? '');
@@ -310,7 +325,9 @@ class SleepSpotFinder {
         return !_isServerJump(e);
       case PlaybackEventType.play:
         return starts.contains(e) &&
-            !(d.contains('Auto-resumed') || d.contains('Switched'));
+            !(d.contains('Auto-resumed') ||
+                d.contains('Switched') ||
+                d.contains('Reconnected'));
       default:
         return false;
     }
@@ -391,8 +408,9 @@ class SleepSpotFinder {
     // last sign. If someone did (woke up and pressed pause, or is here now),
     // the sleep is the longest stretch without a sign.
     var pick = signs.length - 1;
-    final unattended =
-        stopper?.type == PlaybackEventType.sleepTimer || (stopper == null && !still);
+    final unattended = stopper?.type == PlaybackEventType.sleepTimer ||
+        _isBookEnd(stopper) ||
+        (stopper == null && !still);
     DateTime until(int n) => n + 1 < signs.length ? signs[n + 1] : end;
     if (!unattended) {
       for (var n = signs.length - 2; n >= 0; n--) {
@@ -447,15 +465,23 @@ class SleepSpotFinder {
   // The watch and the listener can disagree by a little about when a button
   // was pressed awake.
   static const _watchSlack = Duration(minutes: 2);
+  // Asleep this long into a session that began asleep: they never woke for
+  // it, even if the watch saw them stir later on.
+  static const _asleepInto = Duration(minutes: 10);
 
   /// When the wearer dozed off during [s], from the stretches the watch saw
   /// them [asleep]. Null when it has nothing to say: no data for that night,
   /// or awake throughout.
   WatchVerdict? watchVerdict(ListeningSession s, List<Asleep> asleep) {
     final real = asleep.where((a) => a.to.difference(a.from) >= _realSleep);
-    if (real.any((a) =>
-        a.from.isBefore(s.start.subtract(_watchSlack)) &&
-        a.to.isAfter(s.end.subtract(_watchSlack)))) {
+    // A skip or a shake after the start says they were awake, whatever the
+    // watch thought.
+    final touched = s.spot.at.isAfter(s.start);
+    if (!touched &&
+        real.any((a) =>
+            a.from.isBefore(s.start.subtract(_watchSlack)) &&
+            (a.to.isAfter(s.end.subtract(_watchSlack)) ||
+                a.to.isAfter(s.start.add(_asleepInto))))) {
       return const WatchVerdict.sleptThrough();
     }
     for (final a in real) {

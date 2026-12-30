@@ -583,6 +583,11 @@ class SleepTimerService extends ChangeNotifier {
   void noteAwake(String detail) => _logHistory(PlaybackEventType.awake, detail);
 
   void _logHistory(PlaybackEventType type, [String? detail]) {
+    // While casting, the phone's own player is empty.
+    if (_cast.isCastEngaged) {
+      _cast.logHistory(type, detail);
+      return;
+    }
     final itemId = _player.currentItemId;
     if (itemId == null) return;
     PlaybackHistoryService().log(

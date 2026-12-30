@@ -86,7 +86,7 @@ class ParakeetEngine {
     await dir.create(recursive: true);
     final total = approxBytes;
     var done = 0;
-    final client = HttpClient();
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
     try {
       for (final (name, size) in _files) {
         final file = File('${dir.path}${Platform.pathSeparator}$name');
@@ -97,14 +97,15 @@ class ParakeetEngine {
         }
         final part = File('${file.path}.part');
         final request = await client.getUrl(Uri.parse('$_baseUrl$name'));
-        final response = await request.close();
+        // A server or network that goes quiet ends it, rather than hang.
+        final response = await request.close().timeout(const Duration(seconds: 30));
         if (response.statusCode != 200) {
           throw HttpException('HTTP ${response.statusCode} for $name');
         }
         final sink = part.openWrite();
         var received = 0;
         try {
-          await for (final chunk in response) {
+          await for (final chunk in response.timeout(const Duration(seconds: 30))) {
             if (_cancelDownload) throw const _Cancelled();
             received += chunk.length;
             sink.add(chunk);
@@ -184,13 +185,10 @@ class ParakeetEngine {
     _idleTimer?.cancel();
     _idleTimer = null;
     final worker = _worker;
-    final isolate = _isolate;
     _worker = null;
     _isolate = null;
     if (worker == null) return;
     worker.send('stop');
-    // Belt and braces: if the worker is stuck mid-decode it goes anyway.
-    Timer(const Duration(seconds: 5), () => isolate?.kill());
     debugPrint('[Parakeet] model unloaded');
   }
 
@@ -204,9 +202,14 @@ class ParakeetEngine {
     _idleTimer?.cancel();
     final worker = await _ensureWorker(threads);
     final reply = ReceivePort();
+    // Answers with null should the worker die instead of answering.
+    _isolate?.addOnExitListener(reply.sendPort);
     worker.send([wavPath, reply.sendPort]);
+    final isolate = _isolate;
     final msg = await reply.first;
+    isolate?.removeOnExitListener(reply.sendPort);
     reply.close();
+    if (msg == null) _worker = null;
     _armIdle();
     if (msg is! Map) throw Exception('Parakeet failed: $msg');
     final tokens = (msg['tokens'] as List).cast<String>();

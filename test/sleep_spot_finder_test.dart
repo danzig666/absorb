@@ -202,6 +202,72 @@ void main() {
     test('no data, no verdict', () => expect(ask([]), isEmpty));
   });
 
+  test('a stream picked up again is not a sign of being awake', () {
+    final f = _f([
+      _e(play, 0, 1000), ..._syncs(0, 20, 1000), _e(PlaybackEventType.awake, 20, 2200),
+      ..._syncs(20, 200, 2200),
+      _e(play, 200.1, 13000, 'Reconnected'),
+      ..._syncs(200.1, 230, 13000), _e(timer, 230, 14794), _e(pause, 230, 14794),
+    ]);
+    expect(_s(f).first.spot.at, _t(20));
+  });
+
+  test('previous chapter does not break a session in two', () {
+    final f = _f([
+      _e(play, 0, 1000), ..._syncs(0, 20, 1000),
+      _e(PlaybackEventType.seek, 20, 1300, 'prev chapter'),
+      ..._syncs(20, 60, 1300), _e(pause, 60, 3700),
+    ]);
+    final all = _s(f);
+    expect(all.length, 1);
+    expect(all.first.endedUnattended, isFalse);
+    expect(all.first.spot.at, _t(20));
+    expect(all.first.spot.positionSeconds, closeTo(1300, 3));
+  });
+
+  test('a short jump to the next chapter is not fast playback', () {
+    final f = _f([
+      _e(play, 0, 1000), ..._syncs(0, 20, 1000),
+      _e(PlaybackEventType.seek, 21, 2400, 'next chapter'),
+      ..._syncs(21, 60, 2400), _e(timer, 60, 4740), _e(pause, 60, 4740),
+    ]);
+    expect(f.positionAt(_t(20.9))!, closeTo(2254, 5));
+    expect(_s(f).single.spot.positionSeconds, closeTo(2400, 3));
+  });
+
+  test('a book that played out overnight is the one to look at', () {
+    final f = _f([
+      _e(play, 0, 1000), ..._syncs(0, 90, 1000),
+      _e(PlaybackEventType.bookFinished, 90, 6400),
+      _e(play, 600, 1000), ..._syncs(600, 620, 1000), _e(pause, 620, 2200),
+    ]);
+    expect(SleepSpotFinder.likelySleepSession(_s(f))!.start, _t(0));
+  });
+
+  test('stirring during a play they slept through', () {
+    final f = _f([
+      _e(play, 0, 1000), ..._syncs(0, 60, 1000), _e(timer, 60, 4600), _e(pause, 60, 4600),
+      _e(play, 240, 4600), ..._syncs(240, 280, 4600), _e(timer, 280, 7000), _e(pause, 280, 7000),
+    ]);
+    final asleep = [(from: _t(25), to: _t(262)), (from: _t(265), to: _t(480))];
+    final v = {
+      for (final s in _s(f))
+        if (f.watchVerdict(s, asleep) case final x?) s: x,
+    };
+    expect(v[_s(f).first] ?? v.entries.firstWhere((e) => e.key.start == _t(240)).value,
+        isA<WatchVerdict>().having((x) => x.sleptThrough, 'sleptThrough', isTrue));
+    expect(SleepSpotFinder.likelySleepSession(v.keys.toList(), v)!.start, _t(0));
+  });
+
+  test('bedtime hours from another app give way to the watch', () {
+    int ms(num m) => _t(m).millisecondsSinceEpoch;
+    final a = WatchSleep.asleepFrom([
+      {'start': ms(0), 'end': ms(500), 'stages': <dynamic>[]},
+      {'start': ms(55), 'end': ms(480), 'stages': [[ms(55), ms(480), 4]]},
+    ]);
+    expect(a, [(from: _t(55), to: _t(480))]);
+  });
+
   test('raw sleep records', () {
     int ms(num m) => _t(m).millisecondsSinceEpoch;
     final a = WatchSleep.asleepFrom([

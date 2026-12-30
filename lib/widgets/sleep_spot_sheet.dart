@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
+import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
 import '../services/playback_history_service.dart';
@@ -107,6 +109,7 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
   double? _listeningFrom;
   double? _origin;
   bool _originPlaying = false;
+  bool _loadingBook = false;
 
   bool get _isActive =>
       widget.player.currentItemId == widget.itemId &&
@@ -153,8 +156,10 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
     final finder = SleepSpotFinder(
       history,
       speed: speed,
-      livePosition: _isActive ? _livePosition : null,
-      livePlaying: _isCasting || (_isActive && widget.player.isPlaying),
+      livePosition: _isActive || _isCasting ? _livePosition : null,
+      livePlaying: _isCasting
+          ? ChromecastService().isPlaying
+          : _isActive && widget.player.isPlaying,
     );
     final sessions = finder.sessions();
     final watch = await WatchSleep.access();
@@ -233,22 +238,33 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
     if (_listeningFrom == null) {
       _origin = _isActive || _isCasting
           ? _livePosition
-          : await ProgressSyncService().getSavedPosition(_key);
-      _originPlaying = _isActive && widget.player.isPlaying;
+          : await _savedPosition();
+      _originPlaying = _isCasting
+          ? ChromecastService().isPlaying
+          : _isActive && widget.player.isPlaying;
     }
     if (!mounted) return;
     setState(() => _listeningFrom = seconds);
     if (_isCasting) {
       await _seek(seconds);
+      if (!ChromecastService().isPlaying) await ChromecastService().play();
     } else if (_isActive) {
       await _seek(seconds);
       if (!widget.player.isPlaying) await widget.player.play(fromUi: true);
     } else {
-      final ok = await playFromPosition(context, widget.player,
-          itemId: widget.itemId,
-          episodeId: widget.episodeId,
-          positionSeconds: seconds);
-      if (!ok && mounted) {
+      setState(() => _loadingBook = true);
+      var ok = false;
+      try {
+        ok = await playFromPosition(context, widget.player,
+            itemId: widget.itemId,
+            episodeId: widget.episodeId,
+            positionSeconds: seconds);
+      } catch (e) {
+        debugPrint('[SleepSpot] could not play from here: $e');
+      }
+      if (!mounted) return;
+      setState(() => _loadingBook = false);
+      if (!ok) {
         setState(() => _listeningFrom = null);
         showOverlayToast(context, l.sleepSpotCantPlay,
             icon: Icons.error_outline_rounded);
@@ -259,8 +275,29 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
   Future<void> _goBack() async {
     final origin = _origin;
     setState(() => _listeningFrom = null);
-    if (!_isCasting && !_originPlaying) await widget.player.pause();
-    if (origin != null) await _seek(origin);
+    // The queue may have moved on to something else; leave that alone.
+    if (origin == null || !(_isActive || _isCasting)) return;
+    // Seek first: pausing is what saves the position, here and on the server.
+    await _seek(origin);
+    if (_originPlaying) return;
+    if (_isCasting) {
+      await ChromecastService().pause();
+    } else {
+      await widget.player.pause();
+    }
+  }
+
+  /// Where the book was left when it isn't loaded: on this phone or on
+  /// another device, whichever is newer. Null when it has no progress.
+  Future<double?> _savedPosition() async {
+    final server = context.read<LibraryProvider>().getProgressData(_key);
+    final local = await ProgressSyncService().getLocal(_key);
+    int at(Object? v) => (v as num?)?.toInt() ?? 0;
+    final newest = local == null ||
+            (server != null && at(server['lastUpdate']) > at(local['timestamp']))
+        ? server
+        : local;
+    return (newest?['currentTime'] as num?)?.toDouble();
   }
 
   Future<void> _pickTime() async {
@@ -333,6 +370,7 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
       _transcribing = true;
       _transcribed = 0;
     });
+    final length = await svc.bookDurationSeconds(_key);
     // On from the spot first, since that is what matters most, then the lead
     // up to it.
     final centre = ((_textSpot?.positionSeconds ?? _textFrom) - 5)
@@ -340,18 +378,23 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
     final parts = [(centre, _textTo), (_textFrom, centre)];
     String? error;
     outer:
-    for (final (from, to) in parts) {
+    for (final (from, until) in parts) {
+      final to = length == null ? until : until.clamp(0.0, length);
       while (true) {
         final at = _nextGap(from, to);
         if (at == null) break;
-        var end = at + _window;
+        // Stop where something is transcribed already.
+        final next = TranscriptLineStore.instance.nextLineAfter(_key, at);
+        final meets = next != null && next < at + _window;
+        final window = meets ? (next - at).clamp(0.6, _window) : _window;
+        var end = at + window;
         try {
           final words = await svc.transcribeWindowSegments(
             itemId: _key,
             startSeconds: at,
-            windowSeconds: _window,
+            windowSeconds: window,
             feature: TranscriptionFeature.bookmarks,
-            endAtPause: true,
+            endAtPause: !meets,
           );
           end = at + svc.nextWindowOffset.clamp(1.0, _window);
           await TranscriptLineStore.instance
@@ -593,7 +636,8 @@ class _SleepSpotBodyState extends State<_SleepSpotBody> {
                   style: tt.bodyMedium),
             ),
             if (_origin != null)
-              TextButton(onPressed: _goBack, child: Text(l.sleepSpotGoBack)),
+              TextButton(
+                  onPressed: _loadingBook ? null : _goBack, child: Text(l.sleepSpotGoBack)),
             const SizedBox(width: 4),
             FilledButton(
               onPressed: () => Navigator.pop(context),

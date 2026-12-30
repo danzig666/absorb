@@ -124,10 +124,16 @@ class _TranscriptionSettingsScreenState
     }
   }
 
+  // The one downloading was called off, which is no failure to report.
+  bool _calledOff = false;
+
   void _cancelDownload() {
+    _calledOff = true;
     TranscriptionService.instance.cancelActiveDownload();
     ParakeetEngine.instance.cancelActiveDownload();
-    if (_tinyDownloading != null) _tiny.cancelActiveDownload();
+    for (final p in TinyAsrEngine.packs) {
+      if (p.name == _tinyDownloading) _tiny.cancelDownload(p);
+    }
   }
 
   Future<void> _setEngine(String engine) async {
@@ -141,6 +147,7 @@ class _TranscriptionSettingsScreenState
   Future<void> _downloadPack(TinyAsrPack pack) async {
     final l = AppLocalizations.of(context)!;
     setState(() {
+      _calledOff = false;
       _tinyDownloading = pack.name;
       _progress = 0;
     });
@@ -158,7 +165,7 @@ class _TranscriptionSettingsScreenState
       _tinyDownloading = null;
       if (ok) _tinyPacks.add(pack.name);
     });
-    if (!ok) {
+    if (!ok && !_calledOff) {
       showOverlayToast(context, l.transcriptionDownloadFailed,
           icon: Icons.error_outline_rounded);
     }
