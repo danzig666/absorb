@@ -9160,6 +9160,27 @@
       }
     }
   },
+  "sleepSpotListenFrom": "Listen from {position}",
+  "@sleepSpotListenFrom": {
+    "placeholders": {
+      "position": {
+        "type": "String"
+      }
+    }
+  },
+  "sleepSpotOnlyShort": "Only short plays of this one in the past week.",
+  "sleepSpotOthersTitle": "In your other books",
+  "sleepSpotOthersHint": "Tap one to find the spot in it.",
+  "sleepSpotOtherUnknown": "Another book",
+  "sleepSpotFromServer": "Played elsewhere, known from your server",
+  "sleepSpotFromServerApp": "Played in {app}, known from your server",
+  "@sleepSpotFromServerApp": {
+    "placeholders": {
+      "app": {
+        "type": "String"
+      }
+    }
+  },
   "sleepSpotJumped": "You jumped here from {from}",
   "@sleepSpotJumped": {
     "placeholders": {

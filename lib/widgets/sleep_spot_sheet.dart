@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
+import '../providers/auth_provider.dart';
 import '../providers/library_provider.dart';
 import '../services/audio_player_service.dart';
 import '../services/chromecast_service.dart';
+import '../services/download_service.dart';
 import '../services/playback_history_service.dart';
 import '../services/progress_sync_service.dart';
 import '../services/sleep_spot_finder.dart';
 import '../services/sleep_spot_jumps.dart';
+import '../services/sleep_spot_sources.dart';
 import '../services/transcript_line_store.dart';
 import '../services/transcription_service.dart';
 import '../services/watch_sleep.dart';
@@ -80,6 +83,9 @@ class _SleepSpotBodyState extends State<_SleepSpotBody>
 
   // Sessions listed before "Show earlier".
   static const _sessionsShown = 4;
+  static const _othersShown = 6;
+
+  final _listenCardKey = GlobalKey();
 
   SleepSpotFinder? _finder;
   List<ListeningSession> _sessions = const [];
@@ -94,6 +100,7 @@ class _SleepSpotBodyState extends State<_SleepSpotBody>
   // Jumps made from here, on this and earlier visits, and this visit's.
   List<SleepSpotJump> _jumps = [];
   DateTime? _jumpedAt;
+  List<OtherListening> _others = const [];
   bool _showAllSessions = false;
   bool _showShortPlays = false;
   SleepSpot? _clockSpot;
@@ -171,14 +178,17 @@ class _SleepSpotBodyState extends State<_SleepSpotBody>
         ? widget.player.speed
         : (saved ?? await PlayerSettings.getDefaultSpeed());
     final adjusted = await PlayerSettings.getSpeedAdjustedTime();
-    final finder = SleepSpotFinder(
-      history,
-      speed: speed,
-      livePosition: _isActive || _isCasting ? _livePosition : null,
-      livePlaying: _isCasting
-          ? ChromecastService().isPlaying
-          : _isActive && widget.player.isPlaying,
-    );
+    // With what the server adds, once that is in.
+    SleepSpotFinder find([List<Map<String, dynamic>> server = const []]) =>
+        SleepSpotFinder(
+          SleepSpotSources.merge(history, server, widget.itemId, widget.episodeId),
+          speed: speed,
+          livePosition: _isActive || _isCasting ? _livePosition : null,
+          livePlaying: _isCasting
+              ? ChromecastService().isPlaying
+              : _isActive && widget.player.isPlaying,
+        );
+    final finder = find();
     final jumps = await SleepSpotJumps.load(_key);
     final sessions = finder.sessions(jumps: jumps);
     final watch = await WatchSleep.access();
@@ -198,6 +208,53 @@ class _SleepSpotBodyState extends State<_SleepSpotBody>
     });
     final start = _selected;
     if (start != null) await _showTextForSession(start);
+    if (mounted) await _addElsewhere(find);
+  }
+
+  /// Other books, and what was played outside this app. Comes after the rest,
+  /// since it may have to wait for the server.
+  Future<void> _addElsewhere(
+      SleepSpotFinder Function(List<Map<String, dynamic>>) find) async {
+    final api = context.read<AuthProvider?>()?.apiService;
+    Future<List<OtherListening>> others(List<Map<String, dynamic>> server) =>
+        SleepSpotSources.others(server,
+            itemId: widget.itemId, episodeId: widget.episodeId);
+    final known = await others(const []);
+    if (!mounted) return;
+    setState(() => _others = known);
+    final server = await SleepSpotSources.fetch(api);
+    if (server.isEmpty) return;
+    final all = await others(server);
+    // Not under their finger: what they are listening to refers to this.
+    if (!mounted) return;
+    final before = _selected;
+    setState(() {
+      _others = all;
+      final finder = _finder = find(server);
+      _sessions = finder.sessions(jumps: _jumps);
+      _verdicts = _verdictsFor(finder, _sessions, _watchData);
+      _selected = (_picked || _listeningFrom != null
+              ? _sessions.where((s) => s.start == before?.start).firstOrNull
+              : null) ??
+          SleepSpotFinder.likelySleepSession(_sessions, _verdicts, _jumps.lastOrNull);
+    });
+    final now = _selected;
+    if (now != null && now.start != before?.start) await _showTextForSession(now);
+  }
+
+  String _otherTitle(OtherListening o, AppLocalizations l) {
+    final key = o.episodeId == null ? o.itemId : '${o.itemId}-${o.episodeId}';
+    return o.title ?? DownloadService().getInfo(key).title ?? l.sleepSpotOtherUnknown;
+  }
+
+  void _openOther(OtherListening o) {
+    final nav = Navigator.of(context);
+    nav.pop();
+    showSleepSpotSheet(nav.context,
+        itemId: o.itemId,
+        episodeId: o.episodeId,
+        accent: widget.accent,
+        player: widget.player);
   }
 
   // A little over the week of listening shown.
@@ -263,6 +320,15 @@ class _SleepSpotBodyState extends State<_SleepSpotBody>
     setState(() {
       _selected = s;
       _picked = true;
+    });
+    // Its times are what was wanted, and they may be below the edge.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final card = _listenCardKey.currentContext;
+      if (card == null) return;
+      Scrollable.ensureVisible(card,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+          alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
     });
     await _showTextForSession(s);
   }
@@ -594,15 +660,20 @@ class _SleepSpotBodyState extends State<_SleepSpotBody>
                   const SizedBox(height: 12),
                 ],
                 _sessionsCard(l, cs, tt),
+                if (_selected != null) ...[
+                  const SizedBox(height: 12),
+                  KeyedSubtree(
+                      key: _listenCardKey, child: _listenCard(l, cs, tt, _selected!)),
+                ],
+                if (_others.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _othersCard(l, cs, tt),
+                ],
                 if (_watch == WatchSleepAccess.granted) ...[
                   const SizedBox(height: 12),
                   _watchCard(l, cs, tt),
                 ],
                 const SizedBox(height: 12),
-                if (_selected != null) ...[
-                  _listenCard(l, cs, tt, _selected!),
-                  const SizedBox(height: 12),
-                ],
                 _clockCard(l, cs, tt),
                 const SizedBox(height: 20),
                 ..._textSection(l, cs, tt),
@@ -620,7 +691,12 @@ class _SleepSpotBodyState extends State<_SleepSpotBody>
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: widget.accent.withValues(alpha: 0.15)),
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
+        // Taps show on this rather than under the card's colour.
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start, children: children),
+        ),
       );
 
   Widget _cardTitle(IconData icon, String text, TextTheme tt) => Row(children: [
@@ -631,6 +707,33 @@ class _SleepSpotBodyState extends State<_SleepSpotBody>
               style: tt.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
         ),
       ]);
+
+  /// The night may well have been in another book: this sheet opens for the
+  /// one on the card, which in the morning can be the next in the queue.
+  Widget _othersCard(AppLocalizations l, ColorScheme cs, TextTheme tt) {
+    final small = tt.bodySmall?.copyWith(color: cs.onSurfaceVariant);
+    return _card(cs, [
+      _cardTitle(Icons.library_books_rounded, l.sleepSpotOthersTitle, tt),
+      const SizedBox(height: 4),
+      Text(l.sleepSpotOthersHint, style: small),
+      for (final o in _others.take(_othersShown))
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          onTap: () => _openOther(o),
+          title: Text(_otherTitle(o, l),
+              maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodyMedium),
+          subtitle: Text(
+              '${dateLabel(o.session.start, l)} ${_clock(o.session.start)}–${_clock(o.session.end)}',
+              style: small),
+          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            // The watch saw them doze off in this one.
+            if (o.finder.watchVerdict(o.session, _watchData.asleep)?.onset != null)
+              Icon(Icons.bedtime_rounded, size: 18, color: widget.accent),
+            const Icon(Icons.chevron_right_rounded),
+          ]),
+        ),
+    ]);
+  }
 
   Widget _jumpCard(
           AppLocalizations l, ColorScheme cs, TextTheme tt, SleepSpotJump jump) =>
@@ -733,6 +836,9 @@ class _SleepSpotBodyState extends State<_SleepSpotBody>
       const SizedBox(height: 4),
       if (_sessions.isEmpty)
         Text(l.sleepSpotNoAwake,
+            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant))
+      else if (shortCount == _sessions.length)
+        Text(l.sleepSpotOnlyShort,
             style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
       const SizedBox(height: 6),
       for (final s in shown) _sessionTile(l, cs, tt, s, identical(s, selected)),
@@ -838,7 +944,7 @@ class _SleepSpotBodyState extends State<_SleepSpotBody>
     if (s.stillPlaying) {
       icon = Icons.play_arrow_rounded;
       ended = l.sleepSpotSessionOngoing;
-    } else if (s.endEvent == null) {
+    } else if (s.endEvent == null || s.serverApp != null) {
       // Stopped without a pause on record: only the position says when.
       icon = Icons.stop_rounded;
       ended = l.sleepSpotSessionStopped(_pos(s.endPosition));
@@ -852,11 +958,13 @@ class _SleepSpotBodyState extends State<_SleepSpotBody>
       icon = Icons.pause_rounded;
       ended = l.sleepSpotSessionPaused(_pos(s.endPosition));
     }
-    return InkWell(
+    final from = verdict?.onset ?? s.spot;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () => _select(s),
-      child: Container(
-        margin: const EdgeInsets.only(top: 4),
+      child: Ink(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(12),
@@ -889,12 +997,29 @@ class _SleepSpotBodyState extends State<_SleepSpotBody>
                         : l.watchFellAsleep(_clock(verdict.onset!.at),
                             _pos(verdict.onset!.positionSeconds)),
                     style: small?.copyWith(color: widget.accent)),
+              if (s.serverApp case final app?)
+                Text(
+                    app.isEmpty
+                        ? l.sleepSpotFromServer
+                        : l.sleepSpotFromServerApp(app),
+                    style: small),
               if (s.isShort) Text(l.sleepSpotSessionShort, style: small),
               if (s.fromMediaButton)
                 Text(l.sleepSpotSessionFromButton, style: small),
+              if (selected)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: FilledButton.icon(
+                    onPressed: _loadingBook ? null : () => _listen(from.positionSeconds),
+                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                    label: Text(l.sleepSpotListenFrom(_pos(from.positionSeconds))),
+                    style: FilledButton.styleFrom(backgroundColor: widget.accent),
+                  ),
+                ),
             ]),
           ),
         ]),
+      ),
       ),
     );
   }

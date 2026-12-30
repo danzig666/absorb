@@ -17988,6 +17988,32 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String sleepSpotListenFrom(String position) {
+    return 'Listen from $position';
+  }
+
+  @override
+  String get sleepSpotOnlyShort =>
+      'Only short plays of this one in the past week.';
+
+  @override
+  String get sleepSpotOthersTitle => 'In your other books';
+
+  @override
+  String get sleepSpotOthersHint => 'Tap one to find the spot in it.';
+
+  @override
+  String get sleepSpotOtherUnknown => 'Another book';
+
+  @override
+  String get sleepSpotFromServer => 'Played elsewhere, known from your server';
+
+  @override
+  String sleepSpotFromServerApp(String app) {
+    return 'Played in $app, known from your server';
+  }
+
+  @override
   String sleepSpotJumped(String from) {
     return 'You jumped here from $from';
   }

@@ -30365,6 +30365,48 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{Show 1 record} other{Show all {count} records}}'**
   String watchSleepAll(int count);
 
+  /// No description provided for @sleepSpotListenFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen from {position}'**
+  String sleepSpotListenFrom(String position);
+
+  /// No description provided for @sleepSpotOnlyShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Only short plays of this one in the past week.'**
+  String get sleepSpotOnlyShort;
+
+  /// No description provided for @sleepSpotOthersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'In your other books'**
+  String get sleepSpotOthersTitle;
+
+  /// No description provided for @sleepSpotOthersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap one to find the spot in it.'**
+  String get sleepSpotOthersHint;
+
+  /// No description provided for @sleepSpotOtherUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Another book'**
+  String get sleepSpotOtherUnknown;
+
+  /// No description provided for @sleepSpotFromServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Played elsewhere, known from your server'**
+  String get sleepSpotFromServer;
+
+  /// No description provided for @sleepSpotFromServerApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Played in {app}, known from your server'**
+  String sleepSpotFromServerApp(String app);
+
   /// No description provided for @sleepSpotJumped.
   ///
   /// In en, this message translates to:

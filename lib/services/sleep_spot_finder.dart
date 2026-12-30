@@ -28,6 +28,8 @@ class ListeningSession {
   final bool fromMediaButton;
   /// How long it actually played.
   final Duration played;
+  /// Known from the server only: the app it was played in, or ''.
+  final String? serverApp;
 
   const ListeningSession({
     required this.start,
@@ -40,6 +42,7 @@ class ListeningSession {
     required this.untouchedUntil,
     required this.fromMediaButton,
     required this.played,
+    this.serverApp,
   });
 
   /// Under three minutes of actual playback: a button pressed by accident or
@@ -51,10 +54,12 @@ class ListeningSession {
 
   /// Ended with nobody there to end it: the sleep timer ran out, playback
   /// simply died, or the book played out.
+  /// The server doesn't say how a session ended.
   bool get endedUnattended =>
-      endedBySleepTimer ||
-      (endEvent == null && !stillPlaying) ||
-      SleepSpotFinder._isBookEnd(endEvent);
+      serverApp == null &&
+      (endedBySleepTimer ||
+          (endEvent == null && !stillPlaying) ||
+          SleepSpotFinder._isBookEnd(endEvent));
 }
 
 /// What a watch says about a listening session: the wearer dozed off at
@@ -95,6 +100,9 @@ class _Segment {
 /// and position. Between two of them playback either sat still or ran at the
 /// listening speed, which is enough to fill in the gaps.
 class SleepSpotFinder {
+  /// Starts the detail of entries made up from a session on the server.
+  static const serverMark = 'server:';
+
   /// Oldest first.
   final List<PlaybackEvent> events;
   final List<_Segment> _segments;
@@ -409,6 +417,7 @@ class SleepSpotFinder {
     final still = to == null && isLatest && _livePlaying;
 
     var fromButton = false;
+    String? serverApp;
     final signs = <DateTime>[start];
     for (final e in events) {
       if (e.timestamp.isBefore(start.subtract(const Duration(seconds: 3)))) continue;
@@ -417,6 +426,9 @@ class SleepSpotFinder {
           !(e.detail ?? '').contains('suppressed') &&
           e.timestamp.difference(start).inSeconds <= 3) {
         fromButton = true;
+      }
+      if (e.timestamp == start && (e.detail ?? '').startsWith(serverMark)) {
+        serverApp = e.detail!.substring(serverMark.length);
       }
       if (_isSign(e, starts) && e.timestamp.isAfter(start) && !identical(e, stopper)) {
         signs.add(e.timestamp);
@@ -456,6 +468,7 @@ class SleepSpotFinder {
       untouchedUntil: until(pick),
       fromMediaButton: fromButton,
       played: played,
+      serverApp: serverApp,
     );
   }
 
