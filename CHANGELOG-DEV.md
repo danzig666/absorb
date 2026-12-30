@@ -7,9 +7,11 @@ Based on upstream Absorb 1.16.5 Beta 1 (build 323).
 ## 30 December 2026
 
 - Fell asleep: the picked night has a button that plays from where you dozed off, and tapping a night brings its times into view
-- Fell asleep: lists the past week's listening in your other books too, with a moon on those your watch saw you doze off in; tap one to look for the spot there
+- Fell asleep: every night your watch recorded in the past month, with the book you fell asleep to; tap one to go to that spot, whichever book it was
+- Fell asleep: looks back a month instead of a week
+- Fell asleep: places in the book read "2h 50m into the book", so they can't be mistaken for a time of night
 - Fell asleep: includes nights played in another app or on another device, or before a reinstall, from your server
-- Fell asleep: picked the wrong spot? Open it again any time in the next week: it still shows that night, and one button takes you back to where the book was before you jumped
+- Fell asleep: picked the wrong spot? Open it again later: it still shows that night, and one button takes you back to where the book was before you jumped
 - Fell asleep: the night no longer disappears into the morning's listening when the book was still playing as you woke up
 - Fell asleep: shows what has arrived from your watch (the latest night, the times, and which app sent it), or says that nothing has and what to turn on
 - Fell asleep: also says when you only dozed off after the book had stopped

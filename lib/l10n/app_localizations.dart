@@ -29912,7 +29912,7 @@ abstract class AppLocalizations {
   /// No description provided for @sleepSpotNoAwake.
   ///
   /// In en, this message translates to:
-  /// **'Nothing recorded for this one in the past week.'**
+  /// **'Nothing recorded for this one in the past month.'**
   String get sleepSpotNoAwake;
 
   /// No description provided for @sleepSpotClockTitle.
@@ -29930,7 +29930,7 @@ abstract class AppLocalizations {
   /// No description provided for @sleepSpotAtTime.
   ///
   /// In en, this message translates to:
-  /// **'At {time} the book was at {position}'**
+  /// **'At {time} the book was {position} in'**
   String sleepSpotAtTime(String time, String position);
 
   /// No description provided for @sleepSpotTextTitle.
@@ -30116,13 +30116,13 @@ abstract class AppLocalizations {
   /// No description provided for @sleepSpotSessionTimer.
   ///
   /// In en, this message translates to:
-  /// **'Sleep timer stopped it at {position}'**
+  /// **'Sleep timer stopped it, {position} into the book'**
   String sleepSpotSessionTimer(String position);
 
   /// No description provided for @sleepSpotSessionPaused.
   ///
   /// In en, this message translates to:
-  /// **'Paused at {position}'**
+  /// **'Paused {position} into the book'**
   String sleepSpotSessionPaused(String position);
 
   /// No description provided for @sleepSpotSessionOngoing.
@@ -30146,7 +30146,7 @@ abstract class AppLocalizations {
   /// No description provided for @sleepSpotSessionStopped.
   ///
   /// In en, this message translates to:
-  /// **'Stopped at {position}'**
+  /// **'Stopped {position} into the book'**
   String sleepSpotSessionStopped(String position);
 
   /// No description provided for @appExitsTitle.
@@ -30182,7 +30182,7 @@ abstract class AppLocalizations {
   /// No description provided for @sleepSpotSessionLastSign.
   ///
   /// In en, this message translates to:
-  /// **'Last sign of you {time}, at {position}'**
+  /// **'Last sign of you {time}, {position} into the book'**
   String sleepSpotSessionLastSign(String time, String position);
 
   /// No description provided for @sleepSpotNothingAtTime.
@@ -30230,7 +30230,7 @@ abstract class AppLocalizations {
   /// No description provided for @sleepSpotListening.
   ///
   /// In en, this message translates to:
-  /// **'Listening from {position}'**
+  /// **'Playing from {position} into the book'**
   String sleepSpotListening(String position);
 
   /// No description provided for @sleepSpotGoBack.
@@ -30329,16 +30329,10 @@ abstract class AppLocalizations {
   /// **'Fell asleep at {time}, after this one stopped.'**
   String watchSleepAfter(String time);
 
-  /// No description provided for @watchSleepNight.
-  ///
-  /// In en, this message translates to:
-  /// **'{day} {from}–{to}, from {app}'**
-  String watchSleepNight(String day, String from, String to, String app);
-
   /// No description provided for @watchSleepEmpty.
   ///
   /// In en, this message translates to:
-  /// **'Absorb is allowed to read your sleep, but Health Connect has none from the past week. Turn on sharing sleep with Health Connect in your watch\'s app (in Zepp: Profile, 3rd-party account linking, Health Connect), then let the watch sync.'**
+  /// **'Absorb is allowed to read your sleep, but Health Connect has none from the past month. Turn on sharing sleep with Health Connect in your watch\'s app (in Zepp: Profile, 3rd-party account linking, Health Connect), then let the watch sync.'**
   String get watchSleepEmpty;
 
   /// No description provided for @watchSleepError.
@@ -30362,32 +30356,62 @@ abstract class AppLocalizations {
   /// No description provided for @watchSleepAll.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, one{Show 1 record} other{Show all {count} records}}'**
+  /// **'{count, plural, one{Show 1 night} other{Show all {count} nights}}'**
   String watchSleepAll(int count);
+
+  /// No description provided for @sleepSpotListenOnset.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen from where I fell asleep'**
+  String get sleepSpotListenOnset;
+
+  /// No description provided for @sleepSpotServerMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Your server couldn\'t be reached, so listening outside this app may be missing.'**
+  String get sleepSpotServerMissing;
+
+  /// No description provided for @watchSleepHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Your nights, from {app}. Tap one to go to where you fell asleep, whichever book it was.'**
+  String watchSleepHint(String app);
+
+  /// No description provided for @watchNightNothing.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing was playing'**
+  String get watchNightNothing;
+
+  /// No description provided for @watchNightAsleep.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, asleep at {time}'**
+  String watchNightAsleep(String title, String time);
+
+  /// No description provided for @watchNightStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'{title}, stopped at {time} before you slept'**
+  String watchNightStopped(String title, String time);
 
   /// No description provided for @sleepSpotListenFrom.
   ///
   /// In en, this message translates to:
-  /// **'Listen from {position}'**
-  String sleepSpotListenFrom(String position);
+  /// **'Listen from {time}'**
+  String sleepSpotListenFrom(String time);
 
   /// No description provided for @sleepSpotOnlyShort.
   ///
   /// In en, this message translates to:
-  /// **'Only short plays of this one in the past week.'**
+  /// **'Only short plays of this one in the past month.'**
   String get sleepSpotOnlyShort;
 
-  /// No description provided for @sleepSpotOthersTitle.
+  /// No description provided for @sleepSpotThisBook.
   ///
   /// In en, this message translates to:
-  /// **'In your other books'**
-  String get sleepSpotOthersTitle;
-
-  /// No description provided for @sleepSpotOthersHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Tap one to find the spot in it.'**
-  String get sleepSpotOthersHint;
+  /// **'This book'**
+  String get sleepSpotThisBook;
 
   /// No description provided for @sleepSpotOtherUnknown.
   ///
@@ -30410,7 +30434,7 @@ abstract class AppLocalizations {
   /// No description provided for @sleepSpotJumped.
   ///
   /// In en, this message translates to:
-  /// **'You jumped here from {from}'**
+  /// **'You jumped here from {from} into the book'**
   String sleepSpotJumped(String from);
 
   /// No description provided for @sleepSpotJumpedHint.
@@ -30428,13 +30452,13 @@ abstract class AppLocalizations {
   /// No description provided for @sleepSpotSessionJumped.
   ///
   /// In en, this message translates to:
-  /// **'You jumped away at {position}'**
+  /// **'You jumped away {position} into the book'**
   String sleepSpotSessionJumped(String position);
 
   /// No description provided for @watchFellAsleep.
   ///
   /// In en, this message translates to:
-  /// **'Watch: asleep from {time}, at {position}'**
+  /// **'Watch: asleep from {time}, {position} into the book'**
   String watchFellAsleep(String time, String position);
 
   /// No description provided for @watchSleptThrough.

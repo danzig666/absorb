@@ -17684,7 +17684,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get sleepSpotNoAwake =>
-      'Nothing recorded for this one in the past week.';
+      'Nothing recorded for this one in the past month.';
 
   @override
   String get sleepSpotClockTitle => 'Remember the time?';
@@ -17694,7 +17694,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String sleepSpotAtTime(String time, String position) {
-    return 'At $time the book was at $position';
+    return 'At $time the book was $position in';
   }
 
   @override
@@ -17809,12 +17809,12 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String sleepSpotSessionTimer(String position) {
-    return 'Sleep timer stopped it at $position';
+    return 'Sleep timer stopped it, $position into the book';
   }
 
   @override
   String sleepSpotSessionPaused(String position) {
-    return 'Paused at $position';
+    return 'Paused $position into the book';
   }
 
   @override
@@ -17828,7 +17828,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String sleepSpotSessionStopped(String position) {
-    return 'Stopped at $position';
+    return 'Stopped $position into the book';
   }
 
   @override
@@ -17850,7 +17850,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String sleepSpotSessionLastSign(String time, String position) {
-    return 'Last sign of you $time, at $position';
+    return 'Last sign of you $time, $position into the book';
   }
 
   @override
@@ -17888,7 +17888,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String sleepSpotListening(String position) {
-    return 'Listening from $position';
+    return 'Playing from $position into the book';
   }
 
   @override
@@ -17950,13 +17950,8 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String watchSleepNight(String day, String from, String to, String app) {
-    return '$day $from–$to, from $app';
-  }
-
-  @override
   String get watchSleepEmpty =>
-      'Absorb is allowed to read your sleep, but Health Connect has none from the past week. Turn on sharing sleep with Health Connect in your watch\'s app (in Zepp: Profile, 3rd-party account linking, Health Connect), then let the watch sync.';
+      'Absorb is allowed to read your sleep, but Health Connect has none from the past month. Turn on sharing sleep with Health Connect in your watch\'s app (in Zepp: Profile, 3rd-party account linking, Health Connect), then let the watch sync.';
 
   @override
   String watchSleepError(String error) {
@@ -17974,26 +17969,48 @@ class AppLocalizationsEl extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Show all $count records',
-      one: 'Show 1 record',
+      other: 'Show all $count nights',
+      one: 'Show 1 night',
     );
     return '$_temp0';
   }
 
   @override
-  String sleepSpotListenFrom(String position) {
-    return 'Listen from $position';
+  String get sleepSpotListenOnset => 'Listen from where I fell asleep';
+
+  @override
+  String get sleepSpotServerMissing =>
+      'Your server couldn\'t be reached, so listening outside this app may be missing.';
+
+  @override
+  String watchSleepHint(String app) {
+    return 'Your nights, from $app. Tap one to go to where you fell asleep, whichever book it was.';
+  }
+
+  @override
+  String get watchNightNothing => 'Nothing was playing';
+
+  @override
+  String watchNightAsleep(String title, String time) {
+    return '$title, asleep at $time';
+  }
+
+  @override
+  String watchNightStopped(String title, String time) {
+    return '$title, stopped at $time before you slept';
+  }
+
+  @override
+  String sleepSpotListenFrom(String time) {
+    return 'Listen from $time';
   }
 
   @override
   String get sleepSpotOnlyShort =>
-      'Only short plays of this one in the past week.';
+      'Only short plays of this one in the past month.';
 
   @override
-  String get sleepSpotOthersTitle => 'In your other books';
-
-  @override
-  String get sleepSpotOthersHint => 'Tap one to find the spot in it.';
+  String get sleepSpotThisBook => 'This book';
 
   @override
   String get sleepSpotOtherUnknown => 'Another book';
@@ -18008,7 +18025,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String sleepSpotJumped(String from) {
-    return 'You jumped here from $from';
+    return 'You jumped here from $from into the book';
   }
 
   @override
@@ -18023,12 +18040,12 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String sleepSpotSessionJumped(String position) {
-    return 'You jumped away at $position';
+    return 'You jumped away $position into the book';
   }
 
   @override
   String watchFellAsleep(String time, String position) {
-    return 'Watch: asleep from $time, at $position';
+    return 'Watch: asleep from $time, $position into the book';
   }
 
   @override

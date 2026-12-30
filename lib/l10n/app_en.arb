@@ -8926,10 +8926,10 @@
   "sleepSpotButton": "Fell asleep?",
   "sleepSpotTitle": "Where did I fall asleep?",
   "sleepSpotIntro": "Pick the stretch you dozed off in, then listen in at a few points until you hear the last bit you remember.",
-  "sleepSpotNoAwake": "Nothing recorded for this one in the past week.",
+  "sleepSpotNoAwake": "Nothing recorded for this one in the past month.",
   "sleepSpotClockTitle": "Remember the time?",
   "sleepSpotPickTime": "Pick a time",
-  "sleepSpotAtTime": "At {time} the book was at {position}",
+  "sleepSpotAtTime": "At {time} the book was {position} in",
   "@sleepSpotAtTime": {
     "placeholders": {
       "time": {
@@ -9022,7 +9022,7 @@
   "bookTranscribeBatteryNotif": "Stopped: battery low. Plug in to carry on.",
   "bookTranscribeFailedNotif": "Transcription stopped after repeated errors.",
   "sleepSpotSessionsTitle": "Recent listening",
-  "sleepSpotSessionTimer": "Sleep timer stopped it at {position}",
+  "sleepSpotSessionTimer": "Sleep timer stopped it, {position} into the book",
   "@sleepSpotSessionTimer": {
     "placeholders": {
       "position": {
@@ -9030,7 +9030,7 @@
       }
     }
   },
-  "sleepSpotSessionPaused": "Paused at {position}",
+  "sleepSpotSessionPaused": "Paused {position} into the book",
   "@sleepSpotSessionPaused": {
     "placeholders": {
       "position": {
@@ -9041,7 +9041,7 @@
   "sleepSpotSessionOngoing": "Still playing",
   "sleepSpotSessionFromButton": "Started from the headphones",
   "sleepSpotShowEarlier": "Show earlier",
-  "sleepSpotSessionStopped": "Stopped at {position}",
+  "sleepSpotSessionStopped": "Stopped {position} into the book",
   "@sleepSpotSessionStopped": {
     "placeholders": {
       "position": {
@@ -9054,7 +9054,7 @@
   "appExitsHint": "When playback stopped with nothing in the history, the reason is usually here: a crash, low memory, or the system closing the app.",
   "appExitsNone": "Nothing recorded.",
   "sleepSpotHideShort": "Hide short plays",
-  "sleepSpotSessionLastSign": "Last sign of you {time}, at {position}",
+  "sleepSpotSessionLastSign": "Last sign of you {time}, {position} into the book",
   "@sleepSpotSessionLastSign": {
     "placeholders": {
       "time": {
@@ -9086,7 +9086,7 @@
   "sleepSpotListenHint": "Go down the times until it stops sounding familiar, then go back one. This stays open, and Go back undoes it all.",
   "sleepSpotEnd": "End",
   "sleepSpotCantPlay": "Couldn't start this one. Check your connection, or press play first.",
-  "sleepSpotListening": "Listening from {position}",
+  "sleepSpotListening": "Playing from {position} into the book",
   "@sleepSpotListening": {
     "placeholders": {
       "position": {
@@ -9124,24 +9124,7 @@
       }
     }
   },
-  "watchSleepNight": "{day} {from}–{to}, from {app}",
-  "@watchSleepNight": {
-    "placeholders": {
-      "day": {
-        "type": "String"
-      },
-      "from": {
-        "type": "String"
-      },
-      "to": {
-        "type": "String"
-      },
-      "app": {
-        "type": "String"
-      }
-    }
-  },
-  "watchSleepEmpty": "Absorb is allowed to read your sleep, but Health Connect has none from the past week. Turn on sharing sleep with Health Connect in your watch's app (in Zepp: Profile, 3rd-party account linking, Health Connect), then let the watch sync.",
+  "watchSleepEmpty": "Absorb is allowed to read your sleep, but Health Connect has none from the past month. Turn on sharing sleep with Health Connect in your watch's app (in Zepp: Profile, 3rd-party account linking, Health Connect), then let the watch sync.",
   "watchSleepError": "Health Connect couldn't be read: {error}",
   "@watchSleepError": {
     "placeholders": {
@@ -9152,7 +9135,7 @@
   },
   "watchSleepRefresh": "Check again",
   "watchSleepOpen": "Open Health Connect",
-  "watchSleepAll": "{count, plural, one{Show 1 record} other{Show all {count} records}}",
+  "watchSleepAll": "{count, plural, one{Show 1 night} other{Show all {count} nights}}",
   "@watchSleepAll": {
     "placeholders": {
       "count": {
@@ -9160,17 +9143,49 @@
       }
     }
   },
-  "sleepSpotListenFrom": "Listen from {position}",
-  "@sleepSpotListenFrom": {
+  "sleepSpotListenOnset": "Listen from where I fell asleep",
+  "sleepSpotServerMissing": "Your server couldn't be reached, so listening outside this app may be missing.",
+  "watchSleepHint": "Your nights, from {app}. Tap one to go to where you fell asleep, whichever book it was.",
+  "@watchSleepHint": {
     "placeholders": {
-      "position": {
+      "app": {
         "type": "String"
       }
     }
   },
-  "sleepSpotOnlyShort": "Only short plays of this one in the past week.",
-  "sleepSpotOthersTitle": "In your other books",
-  "sleepSpotOthersHint": "Tap one to find the spot in it.",
+  "watchNightNothing": "Nothing was playing",
+  "watchNightAsleep": "{title}, asleep at {time}",
+  "@watchNightAsleep": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "watchNightStopped": "{title}, stopped at {time} before you slept",
+  "@watchNightStopped": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "sleepSpotListenFrom": "Listen from {time}",
+  "@sleepSpotListenFrom": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "sleepSpotOnlyShort": "Only short plays of this one in the past month.",
+  "sleepSpotThisBook": "This book",
   "sleepSpotOtherUnknown": "Another book",
   "sleepSpotFromServer": "Played elsewhere, known from your server",
   "sleepSpotFromServerApp": "Played in {app}, known from your server",
@@ -9181,7 +9196,7 @@
       }
     }
   },
-  "sleepSpotJumped": "You jumped here from {from}",
+  "sleepSpotJumped": "You jumped here from {from} into the book",
   "@sleepSpotJumped": {
     "placeholders": {
       "from": {
@@ -9208,7 +9223,7 @@
       }
     }
   },
-  "sleepSpotSessionJumped": "You jumped away at {position}",
+  "sleepSpotSessionJumped": "You jumped away {position} into the book",
   "@sleepSpotSessionJumped": {
     "placeholders": {
       "position": {
@@ -9216,7 +9231,7 @@
       }
     }
   },
-  "watchFellAsleep": "Watch: asleep from {time}, at {position}",
+  "watchFellAsleep": "Watch: asleep from {time}, {position} into the book",
   "@watchFellAsleep": {
     "placeholders": {
       "time": {
